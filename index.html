@@ -1351,7 +1351,7 @@ const Storage = {
    Die Statistik liest nur: kein Math.random (Kennungen kommen aus crypto), kein Eingriff ins Spiel, jeder Fehler bleibt still.
    ============================================================ */
 const STATS_ON = true;               // false: es wird nie etwas gesendet (der Datenschutz-Bildschirm bleibt)
-const GAME_VERSION = '7.40';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
+const GAME_VERSION = '7.41';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
 const STATS_STORE = 'blobfischSurvivorsStats';
 const STATS_Q_MAX = 12000;           // Zeichen: so gross darf die Warteschlange in localStorage höchstens werden
 const STATS_EV_MAX = 40;             // Ereignisse pro Paket (wie der Server)
@@ -2528,6 +2528,7 @@ const I18N_DATA = [["Blobfish Survivors – Blobigames","Blobfish Survivors – 
 ["Dein Konto ist gesperrt.", "Your account is locked.", "Твій акаунт заблоковано."],
 ["Dein Konto ist gesperrt: {}", "Your account is locked: {}", "Твій акаунт заблоковано: {}"],
 ["Der Server hat diesen Spielstand abgelehnt. Lade die Seite neu.", "The server refused this save. Reload the page.", "Сервер відхилив це збереження. Онови сторінку."],
+["Der Server hat deinen Spielstand abgelehnt: Perlen oder Basis passen nicht zur gespielten Zeit. Er wird nicht gespeichert.", "The server refused your save: pearls or base do not fit the time you played. It is not saved.", "Сервер відхилив твоє збереження: перлини або база не відповідають зіграному часу. Його не збережено."],
 ["Bitte wähle einen neuen Anzeigenamen.", "Please choose a new display name.", "Вибери нове ім'я для показу."],
 ["Der Login-Name braucht 3–24 Zeichen: Buchstaben, Ziffern, Punkt, Strich.", "The login name needs 3–24 characters: letters, digits, dot, dash.", "Логін має містити 3–24 символи: літери, цифри, крапку, риску."],
 ["Diesen Anzeigenamen kann man nicht nehmen.", "This display name can't be used.", "Таке ім'я не можна використати."],
@@ -13570,7 +13571,7 @@ function accUpload(claim, keep) {
     if (r.status === 409 && r.body.error === 'stale') { accApplySave(r.body.save); return false; }
     if (r.status === 401) { accLocalLogout(); showToast('Deine Anmeldung ist abgelaufen – bitte melde dich neu an.'); return false; }
     if (r.status === 403) { accBlocked = true; showToast('Dein Konto ist gesperrt' + (r.body.reason ? ': ' + r.body.reason : '.')); return false; }
-    if (r.status === 422) { accBlocked = true; showToast('Der Server hat diesen Spielstand abgelehnt. Lade die Seite neu.'); return false; }
+    if (r.status === 422) { accBlocked = true; showToast(/^(pearls-rate|pearls-run|base)/.test(r.body.reason || '') ? 'Der Server hat deinen Spielstand abgelehnt: Perlen oder Basis passen nicht zur gespielten Zeit. Er wird nicht gespeichert.' : 'Der Server hat diesen Spielstand abgelehnt. Lade die Seite neu.'); return false; }      // 7.41: Schummelschutz nennt den Grund (docs/plans/anti-cheat.md)
     accDirty = true; setTimeout(function(){ accUpload(false); }, 30000); return false;      // Serverfehler: später nochmal
   });
 }
