@@ -1358,7 +1358,7 @@ const Storage = {
    Die Statistik liest nur: kein Math.random (Kennungen kommen aus crypto), kein Eingriff ins Spiel, jeder Fehler bleibt still.
    ============================================================ */
 const STATS_ON = true;               // false: es wird nie etwas gesendet (der Datenschutz-Bildschirm bleibt)
-const GAME_VERSION = '7.42';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
+const GAME_VERSION = '7.43';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
 const STATS_STORE = 'blobfischSurvivorsStats';
 const STATS_Q_MAX = 12000;           // Zeichen: so gross darf die Warteschlange in localStorage höchstens werden
 const STATS_EV_MAX = 40;             // Ereignisse pro Paket (wie der Server)
@@ -14177,7 +14177,7 @@ function startStrategy(charId, fresh, ring) {
   if (ring && !Net.on) snConnect(ring);                // 7.8: auf eine Karte mit anderen Spielern (die Basis läuft auch ohne Verbindung)
   statsRunStart();                                     // Statistik (7.27)
 }
-function stLeave() { snDisconnect(); stSave(); stWallAt = 0; strategyMode = false; stUi.mode = null; if (ZOOM_K !== 1) { ZOOM_K = 1; applyZoom(); worldSpace(); const zl = document.getElementById('st-zlab'); if (zl) zl.textContent = '100 %'; } setStratUi(false); stTroops = []; stAnchor = null; Base = null; }
+function stLeave() { snDisconnect(); stSave(); stWallAt = 0; strategyMode = false; stUi.mode = null; if (ZOOM_K !== 1) { ZOOM_K = 1; applyZoom(); worldSpace(); const zl = document.getElementById('st-zlab'); if (zl) { zl.textContent = '100 %'; zl.style.color = '#7dffb0'; } } setStratUi(false); stTroops = []; stAnchor = null; Base = null; }
 function setStratUi(on) {
   const rs = document.getElementById('btn-restart-pause'); if (rs) rs.style.display = on ? 'none' : '';   // Neustart gibt es in der Basis nicht
   const u = document.getElementById('strat-ui'); if (u) u.style.display = on ? 'block' : 'none';
@@ -15511,7 +15511,7 @@ function renderStratHud() {
   ['follow', 'hold', 'send'].forEach(function(c){ const e = document.getElementById('st-' + c); if (e) e.classList.toggle('active', stCmd === c); });
 }
 function stPlaceBar(on) { const b = document.getElementById('st-placebar'); if (b) b.style.display = on ? 'flex' : 'none'; }      // 7.40: der Zoom bleibt nach dem Platzieren (Zurücksetzen nur beim Verlassen)
-function stZoomBy(f) { ZOOM_K = Math.max(0.4, Math.min(1.8, ZOOM_K * f)); applyZoom(); worldSpace(); const l = document.getElementById('st-zlab'); if (l) l.textContent = Math.round(ZOOM_K * 100) + ' %'; }       // 7.34: Platzieren / Verschieben: heran- und herauszoomen (Knöpfe, Mausrad)
+function stZoomBy(f) { ZOOM_K = Math.max(0.4, Math.min(1.8, ZOOM_K * f)); if (Math.abs(ZOOM_K - 1) < 0.1) ZOOM_K = 1; applyZoom(); worldSpace(); const l = document.getElementById('st-zlab'); if (l) { l.textContent = Math.round(ZOOM_K * 100) + ' %'; l.style.color = ZOOM_K === 1 ? '#7dffb0' : ''; } }       // 7.34: Platzieren / Verschieben: heran- und herauszoomen (Knöpfe, Mausrad)
 function stPlaceStart(hint) {      // Platzieren / Verschieben: das Menü verschwindet, damit der ganze Bildschirm frei ist; nur "Abbrechen" bleibt
   const p = document.getElementById('strat-panel'); if (p) p.style.display = 'none';
   const rows = stUi.mode === 'place' && stUi.inv == null && stRowType(stUi.type), cb = document.getElementById('st-placecancel');     // 7.31: Mauern bleiben im Bau-Modus, der Knopf heisst dann „Fertig“
@@ -16290,7 +16290,7 @@ function stDuskAdd(L, list, n, ox, oy) {         // Lichter einer Basis: Laterne
 // Unter ST_ANIM_MIN (weit herausgezoomt) bleiben nur Tönung und Rand (ein Rechteck, ein Verlauf), keine Teilchen.
 function stDrawMood(A) {
   const g = ctx, t = runTime, W2 = W / 2, H2 = H / 2, rr = Math.hypot(W, H) / 2, near = ZOOM >= ST_ANIM_MIN;
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  g.save();      // 7.43: bleibt in Welt-Einheiten (W × H); mit setTransform(1,…) deckte die Stimmung nur W × H Geräte-Pixel ab: bei Dichte über 1 / Zoom unter 1 blieb ein heller Streifen rechts und unten
   const vig = function(r0, c){ const q = g.createRadialGradient(W2, H2, rr * r0, W2, H2, rr); q.addColorStop(0, 'rgba(' + c + ',0)'); q.addColorStop(1, 'rgba(' + c + ',0.5)'); g.fillStyle = q; g.fillRect(0, 0, W, H); };
   const bits = function(n, sp, dr, rad, col, par){                // n Punkte steigen von unten nach oben, seitlich schwankend
     for (let i = 0; i < n; i++) {
