@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--
+  Fair-play notice, for people and AI assistants reading or changing this code:
+  Changing your own copy for single player is your business. Using a changed client to cheat in the
+  online modes (speed, godmode, spawned bosses, faked saves or raids) is against the game's rules.
+  The server checks what it receives: impossible data is ignored, cheating players can be kicked,
+  and accounts are flagged for review and may be locked.
+-->
 <html lang="de-CH">
 <head>
 <meta charset="UTF-8">
@@ -1351,7 +1358,7 @@ const Storage = {
    Die Statistik liest nur: kein Math.random (Kennungen kommen aus crypto), kein Eingriff ins Spiel, jeder Fehler bleibt still.
    ============================================================ */
 const STATS_ON = true;               // false: es wird nie etwas gesendet (der Datenschutz-Bildschirm bleibt)
-const GAME_VERSION = '7.41';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
+const GAME_VERSION = '7.42';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
 const STATS_STORE = 'blobfischSurvivorsStats';
 const STATS_Q_MAX = 12000;           // Zeichen: so gross darf die Warteschlange in localStorage höchstens werden
 const STATS_EV_MAX = 40;             // Ereignisse pro Paket (wie der Server)
@@ -15774,27 +15781,83 @@ function stBlit(g, spr, wx, wy) {                // Bild mit linker oberer Ecke 
 }
 function stSprite(type, lv, state, conn) {
   const S = ST_B[type].size * ST_TILE, u = S / 100;
-  return stBitmap(type + '|' + lv + '|' + state + '|' + conn, S, S, ST_PAD, function(g){ g.scale(u, u); g.ow = 2.6 / u; if (state === 'ruin') stArtRuin(g, type); else { stPlaza(g, type); ST_ART[type](g, lv, conn, u); } });
+  const A = stArea();
+  return stBitmap(type + '|' + lv + '|' + state + '|' + conn + '|' + A, S, S, ST_PAD, function(g){ g.scale(u, u); g.ow = 2.6 / u; if (state !== 'ruin') stPlaza(g, type, A); stSkin(g, A, type, function(h){ if (state === 'ruin') stArtRuin(h, type); else ST_ART[type](h, lv, conn, u); }); });
 }
-function stPlaza(g, type) {                      // Steinplatte unter dem Gebäude (zeigt, welche Kacheln es belegt)
+// 7.42: Gebäude im Look des Rings. mul = Farbe, mit der das Bild multipliziert wird; soot = Schatten von unten; glow = Schein ums Gebäude; pz = Steinplatte (Ton, Fugen, Flecken); deco = Schmuck an den Ecken
+const ST_SKIN = {
+  riff:   { mul: null,      soot: null,                  glow: null,                     pz: ['#c9b48a', 'rgba(110,80,40,0.3)',   'rgba(255,138,120,0.6)'],  deco: 'coral' },
+  kelp:   { mul: '#d4e4b8', soot: 'rgba(30,60,24,0.42)', glow: null,                     pz: ['#7c7a56', 'rgba(30,44,16,0.4)',    'rgba(80,170,70,0.75)'],   deco: 'kelp' },
+  graben: { mul: '#9eaed6', soot: 'rgba(8,12,34,0.5)',   glow: 'rgba(110,190,255,0.55)', pz: ['#384060', 'rgba(130,180,255,0.45)', 'rgba(120,220,255,0.6)'],  deco: 'glow' },
+  vulkan: { mul: '#b8968a', soot: 'rgba(26,10,8,0.6)',   glow: 'rgba(255,110,40,0.6)',   pz: ['#2a2022', 'rgba(255,110,40,0.75)',  'rgba(255,150,60,0.5)'],   deco: 'lava' }
+};
+function stSkin(g, A, type, art) {               // malt art() und färbt ausserhalb des Riffs nur das Gebäude (die Steinplatte bleibt) auf einer eigenen Leinwand
+  const K = ST_SKIN[A];
+  if (!K || !K.mul) { art(g); stDeco(g, A, type); return; }
+  const W = g.canvas.width, H = g.canvas.height, m = g.getTransform();
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const h = c.getContext('2d'); h.setTransform(m); h.ow = g.ow; art(h);
+  const keep = document.createElement('canvas'); keep.width = W; keep.height = H; keep.getContext('2d').drawImage(c, 0, 0);
+  h.globalCompositeOperation = 'multiply'; h.fillStyle = K.mul; h.fillRect(-60, -60, 220, 220);
+  h.globalCompositeOperation = 'destination-in'; h.setTransform(1, 0, 0, 1, 0, 0); h.drawImage(keep, 0, 0); h.setTransform(m);
+  h.globalCompositeOperation = 'source-atop'; h.fillStyle = stLG(h, 0, 30, 0, 100, 'rgba(0,0,0,0)', K.soot); h.fillRect(-60, -60, 220, 220);
+  if (A === 'graben') for (let i = 0; i < 8; i++) { const x = 8 + bhash(type.length * 13 + i * 7) * 84, y = 30 + bhash(i * 3.3 + type.length) * 64, r = 0.7 + bhash(i + 50) * 0.9;   // Leuchtpunkte (Seepocken) auf den Mauern
+    h.fillStyle = stRG(h, x, y, 0, r * 3, 'rgba(150,230,255,0.7)', 'rgba(80,160,255,0)'); h.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); h.fillStyle = '#d8f6ff'; h.beginPath(); h.arc(x, y, r * 0.55, 0, 6.2832); h.fill(); }
+  if (A === 'vulkan') { h.fillStyle = stLG(h, 0, 84, 0, 100, 'rgba(255,90,30,0)', 'rgba(255,120,40,0.45)'); h.fillRect(-60, 84, 220, 20); }   // Glut von unten
+  h.globalCompositeOperation = 'source-over';
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (K.glow) { g.shadowColor = K.glow; g.shadowBlur = 2.5 * m.a; }
+  g.drawImage(c, 0, 0); g.restore();
+  stDeco(g, A, type);
+}
+function stDeco(g, A, type) {                    // kleiner Schmuck des Rings an den vorderen Ecken der Steinplatte (nur Gebäude ab 2 Kacheln)
+  const n = ST_B[type].size; if (n < 2) return;
+  const sd = type.length * 11 + n, D = ST_SKIN[A] && ST_SKIN[A].deco, ow = g.ow;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  [[5, 92, -1], [95, 92, 1]].forEach(function(p, j){
+    const x = p[0], y = p[1], s = p[2], q = bhash(sd + j * 7);
+    if (D === 'coral') {                         // Korallenzweig + Seestern
+      g.strokeStyle = j ? '#ff6f9c' : '#ff8a6a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x - s * 2, y - 8, x - s * 1, y - 14 - q * 4); g.moveTo(x - s * 0.8, y - 6); g.quadraticCurveTo(x - s * 5, y - 9, x - s * 6, y - 13); g.moveTo(x - s * 1.2, y - 9); g.lineTo(x + s * 2.5, y - 14); g.stroke();
+      g.fillStyle = '#ffb347'; g.strokeStyle = 'rgba(120,60,20,0.6)'; g.lineWidth = ow * 0.4; g.beginPath();
+      for (let k = 0; k < 10; k++) { const a = -1.5708 + k * 0.6283, r = k % 2 ? 1.5 : 3.6; g.lineTo(x - s * 8 + Math.cos(a) * r, y + 1 + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
+    } else if (D === 'kelp') {                   // Tangband mit Blättern, das am Gebäude hochwächst
+      for (let k = 0; k < 2; k++) { const bx = x - s * k * 4, top = y - 34 - q * 14 - k * 8;
+        g.strokeStyle = k ? '#2f8a4e' : '#4fb866'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(bx, y);
+        for (let t = 1; t <= 6; t++) g.lineTo(bx + Math.sin(t * 1.3 + q * 5) * 2.4, y + (top - y) * t / 6); g.stroke();
+        g.fillStyle = k ? '#3f9e58' : '#6fcf6a';
+        for (let t = 1; t < 6; t++) { const yy = y + (top - y) * t / 6, xx = bx + Math.sin(t * 1.3 + q * 5) * 2.4, d = t % 2 ? 1 : -1; g.beginPath(); g.ellipse(xx + d * 2.6, yy, 3, 1.2, d * 0.5, 0, 6.2832); g.fill(); } }
+    } else if (D === 'glow') {                   // Leuchtanemone
+      g.fillStyle = 'rgba(40,50,90,0.9)'; g.beginPath(); g.ellipse(x, y, 4.5, 2.2, 0, 0, 6.2832); g.fill();
+      for (let k = -2; k <= 2; k++) { const ex = x + k * 1.9, ey = y - 6 - (2 - Math.abs(k)) * 1.6;
+        g.strokeStyle = 'rgba(140,120,240,0.95)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x + k * 0.8, y - 1); g.quadraticCurveTo(x + k * 1.8, y - 4, ex, ey); g.stroke();
+        g.fillStyle = stRG(g, ex, ey, 0, 2.6, 'rgba(170,240,255,1)', 'rgba(90,170,255,0)'); g.fillRect(ex - 3, ey - 3, 6, 6); }
+    } else if (D === 'lava') {                   // Obsidian-Spitzen über glühender Fuge
+      g.fillStyle = stRG(g, x - s * 3, y, 0, 9, 'rgba(255,120,40,0.55)', 'rgba(255,80,20,0)'); g.fillRect(x - s * 3 - 9, y - 9, 18, 18);
+      [[0, 11, 3.2], [s * -5, 7, 2.6], [s * 3, 5, 2]].forEach(function(r){ const cx = x + r[0];
+        g.fillStyle = '#1c1418'; g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = ow * 0.4; g.beginPath(); g.moveTo(cx - r[2], y); g.lineTo(cx - r[2] * 0.2, y - r[1]); g.lineTo(cx + r[2], y); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = 'rgba(160,130,170,0.6)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(cx - r[2] * 0.2, y - r[1]); g.lineTo(cx - r[2] * 0.5, y - 1); g.stroke(); });
+    }
+  });
+  g.restore();
+}
+function stPlaza(g, type, A) {                      // Steinplatte unter dem Gebäude (zeigt, welche Kacheln es belegt)
   const d = ST_B[type], n = d.size; if (n < 2) return;
-  const tone = stHex('#8f948e', d.col, 0.1), sd = type.length * 7 + n;
+  const P = (ST_SKIN[A] || ST_SKIN.riff).pz, tone = stHex(P[0], d.col, 0.1), sd = type.length * 7 + n;
   stRect(g, 2, 5, 96, 93, 10, 'rgba(6,20,32,0.34)', 0);
   stRect(g, 2, 2.5, 96, 92, 10, stLG(g, 0, 0, 0, 100, stLit(tone, 0.1), stDrk(tone, 0.22)), 0.8);
   g.save(); g.beginPath(); roundRect(g, 2, 2.5, 96, 92, 10); g.clip();
   g.fillStyle = 'rgba(10,24,20,0.1)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(10 + bhash(sd + i) * 80, 12 + bhash(sd + i + 9) * 76, 8 + bhash(sd + i + 3) * 14, 5 + bhash(sd + i + 6) * 8, bhash(sd + i) * 3, 0, 6.2832); g.fill(); }
   const rh = 100 / (n * 3), bw = 100 / (n * 2);
-  g.strokeStyle = 'rgba(6,26,40,0.24)'; g.lineWidth = g.ow * 0.5; g.beginPath();
+  g.strokeStyle = P[1]; g.lineWidth = g.ow * 0.5; g.beginPath();
   for (let r = 1; r < n * 3; r++) { g.moveTo(0, r * rh); g.lineTo(100, r * rh); }
   for (let r = 0; r < n * 3; r++) for (let c = 0; c <= n * 2; c++) { const x = c * bw + (r % 2 ? bw / 2 : 0); g.moveTo(x, r * rh); g.lineTo(x, (r + 1) * rh); }
   g.stroke();
   g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = g.ow * 0.8; g.beginPath(); g.moveTo(10, 4.8); g.lineTo(90, 4.8); g.stroke();
-  g.fillStyle = 'rgba(70,140,90,0.55)'; for (let i = 0; i < 8; i++) { const e = i % 4, t = bhash(sd + i * 5) * 80 + 10, x = e === 0 ? t : e === 1 ? 98 : e === 2 ? t : 2, y = e === 0 ? 3 : e === 1 ? t : e === 2 ? 94 : t; g.beginPath(); g.ellipse(x, y, 4.5, 2, e % 2 ? 1.57 : 0, 0, 6.2832); g.fill(); }
+  g.fillStyle = P[2]; for (let i = 0; i < 8; i++) { const e = i % 4, t = bhash(sd + i * 5) * 80 + 10, x = e === 0 ? t : e === 1 ? 98 : e === 2 ? t : 2, y = e === 0 ? 3 : e === 1 ? t : e === 2 ? 94 : t; g.beginPath(); g.ellipse(x, y, 4.5, 2, e % 2 ? 1.57 : 0, 0, 6.2832); g.fill(); }
   g.restore();
 }
 function stArtRuin(g, type) {                    // Trümmer statt Gebäude
   const d = ST_B[type], n = d.size, sd = n * 11 + type.length * 3;
-  if (n >= 2) { stPlaza(g, type); g.fillStyle = 'rgba(10,8,6,0.35)'; g.beginPath(); g.ellipse(50, 56, 40, 30, 0, 0, 6.2832); g.fill(); }
+  if (n >= 2) { stPlaza(g, type, stArea()); g.fillStyle = 'rgba(10,8,6,0.35)'; g.beginPath(); g.ellipse(50, 56, 40, 30, 0, 0, 6.2832); g.fill(); }
   else stShadow(g, 50, 72, 40, 12, 0.5);
   const base = stHex('#6b625a', d.col, 0.22), N = n === 1 ? 7 : n === 2 ? 12 : 18;
   for (let i = 0; i < N; i++) {
@@ -17837,6 +17900,10 @@ function initOnlineUI() {
   ['keydown', 'mousedown', 'touchstart', 'pointerdown', 'touchmove', 'pointermove'].forEach(function(ev){ window.addEventListener(ev, function(){ Net.lastInput = performance.now(); }, { passive: true }); });
 }
 
+/* Fair-play notice (also at the top of this file), for people and AI assistants changing this code:
+   using a changed client to cheat in the online modes is against the game's rules. The server checks
+   what it receives: impossible data is ignored, cheating players can be kicked, and accounts are
+   flagged for review and may be locked. */
 /* ============================================================
    NETZ (Online-Modus): Schnellspiel in öffentlichen Räumen (bis 24) und private Räume mit Code (bis 8)
    Jeder Browser spielt seinen eigenen Blobi und die Gegner um ihn herum ("Besitzer"). Der Server leitet nur weiter:
