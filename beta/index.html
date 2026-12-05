@@ -4531,6 +4531,7 @@ function applyDamageToEnemy(en, dmg, flags, src) {
   if (en.isPlayer) { netQueuePvp(en, dmg, flags || 0); en.hitFlash = 0.12; Sfx.hit(); return; }   // PvP: ein Mitspieler (sein Spiel zieht die HP ab)
   if (!src && player && player.swallow) dmg = swallowBonus(en, dmg);              // verschluckt: deine Treffer zählen dreifach
   if (!src && Legend && isLegend(en)) { Legend.dealt += dmg; Legend.maxHp = en.maxHp; }   // Legende: dein Anteil zählt für die Belohnung
+  if (en.sf) { sfQueueHit(en, dmg); en.hitFlash = 0.12; if (!src) Sfx.hit(); netPredictHit(en, dmg); return; }   // N2: gemeinsamer Gegner der Strategiekarte: der Besitzer zieht die HP ab
   if (en.remote) {                                                                // Gegner eines Mitspielers: sein Spiel zieht die HP ab …
     netQueueHit(en, dmg, flags || 0); en.hitFlash = 0.12; if (!src) Sfx.hit();
     netPredictHit(en, dmg);                                                       // … hier sieht man es aber gleich (Vorhersage)
@@ -5065,7 +5066,7 @@ function flinkStep(en, dt, tg, d) {
   return { mx: Math.cos(en.dAng), my: Math.sin(en.dAng), spd: Math.max(FLINK_DASH_SPEED, en.speed * 2.5) };
 }
 function vampirHeal(en) {
-  if (en.remote) { netQueueHit(en, 0, NET_HIT_VAMPIR); return; }
+  if (en.remote) { if (!en.sf) netQueueHit(en, 0, NET_HIT_VAMPIR); return; }
   en.hp = Math.min(en.maxHp, en.hp + en.maxHp * VAMPIR_HEAL);
   spawnBurst(en.x, en.y, CHAMPION_TRAITS.vampir.color, 8);
 }
@@ -16231,7 +16232,7 @@ function snOpenWith(tk) {
   ws.onerror = function(){};
 }
 function snDisconnect() {
-  raidAbort(); SNR = null; raidBanner(); stLegendReset();
+  raidAbort(); SNR = null; raidBanner(); stLegendReset(); sfClear();
   SN.want = false; SN.on = false; SN.peers.clear(); SN.plot = -1; SN.pl = null; SN.lastLay = ''; SN.noRaid.clear(); SN.pick = 0; SN.shields = {}; SN.fights = []; SN.top = null;
   if (SN.ws) { const ws = SN.ws; SN.ws = null; try { ws.close(1000, 'bye'); } catch (e) {} }
   snMapOpen(false);
@@ -16251,15 +16252,17 @@ function snReceive(data) {
   if (!m) return;
   if (m.t === 'welcome') {
     SN.id = m.id; SN.plot = m.plot | 0; SN.lastPlot = SN.plot; SN.pl = Array.isArray(m.pl) ? m.pl : null; SN.title = m.title || ''; SN.on = !!SN.pl && SN.plot >= 0; SN.tries = 0;
-    SN.peers.clear(); (m.players || []).forEach(snAddPeer); SN.cm = false; SN.cp = [];
+    SN.peers.clear(); (m.players || []).forEach(snAddPeer); SN.cm = false; SN.cp = []; sfClear();
     SN.sendAt = 0; SN.layAt = 0; SN.lastLay = '';
     if (SN.on) showToast('🗺️ ' + SN.title + ' – dein Platz ist Nr. ' + (SN.plot + 1));
   }
   else if (m.t === 'join') { const pe = snAddPeer(m.p); if (pe) { SN.layAt = 0; SN.lastLay = ''; showToast('👋 ' + pe.name + ' ist auf der Karte'); Sfx.ping(); } }   // der Neue bekommt meinen Umriss gleich vom Server nicht: noch einmal schicken
-  else if (m.t === 'leave') { if (RD && RD.id === m.id) raidAbort(); SN.peers.delete(m.id); }
+  else if (m.t === 'leave') { if (RD && RD.id === m.id) raidAbort(); sfDrop(m.id); SN.peers.delete(m.id); }
   else if (m.t === 'raid') raidReceive(m);
   else if (m.t === 'lg') stLegendMsg(m);
   else if (m.t === 'camp') campNetMsg(m);
+  else if (m.t === 'fo') sfIn(m);
+  else if (m.t === 'fh') sfHits(m);
   else if (m.t === 'base') { const pe = SN.peers.get(m.id) || snAddPeer({ id: m.id, plot: m.plot, mb: m.mb }); if (pe && Array.isArray(m.gd)) pe.gd = m.gd.slice(0, 16); if (pe) pe.pz = m.pz ? 1 : 0; if (pe && RD && RD.id === pe.id) { pe.mb = m.mb || pe.mb; } else if (pe) { pe.plot = m.plot; pe.mb = m.mb || pe.mb; pe.lay = snCleanLay(m.lay); } }
   else if (m.t === 's' || m.t === 'p') {
     const pe = SN.peers.get(m.f); if (!pe || !(typeof m.x === 'number' && isFinite(m.x) && typeof m.y === 'number' && isFinite(m.y))) return;
@@ -16269,6 +16272,58 @@ function snReceive(data) {
   }
 }
 function snSend(o) { const ws = SN.ws; if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (e) {} } }
+// ---- N2: gemeinsame Gegner der Strategiekarte (HANDOFF 0.71). Der Besitzer meldet seine Gegner in der Nähe von Mitspielern ('fo', Weltkoordinaten),
+// die sehen sie (wie Mitspieler-Gegner im Koop: remoteEnemyList) und melden Treffer ('fh') zurück; der Besitzer zieht die HP ab.
+const SF = { out: new Map(), at: 0, hitAt: 0, R: 1500, MAX: 40, peers: new Map() };
+function sfClear() { SF.out.clear(); SF.peers.clear(); remoteEnemyList = []; }
+function sfDrop(id) { SF.peers.delete(id); sfRebuild(); }
+function sfRebuild() { const l = []; SF.peers.forEach(function(g){ g.enemies.forEach(function(en){ if (!en.dead) l.push(en); }); }); remoteEnemyList = l; }
+function sfQueueHit(en, dmg) { const k = en.owner + ':' + en.rid, h = SF.out.get(k); if (h) h[2] += dmg; else SF.out.set(k, [en.owner, en.rid, dmg]); }
+function sfIn(m) {
+  if (!SN.sf || !Array.isArray(m.e) || !SN.peers.has(m.f)) return;
+  const o = snOrigin(), now = performance.now(); let g = SF.peers.get(m.f);
+  if (!g) { g = { id: m.f, enemies: new Map(), at: 0, peer: SN.peers.get(m.f) }; g.peer.enemies = g.enemies; SF.peers.set(m.f, g); }
+  g.at = now;
+  const list = m.e.slice(0, SF.MAX).map(function(r){ const c = r.slice(); c[2] -= o.x; c[3] -= o.y; return c; });
+  netApplyEnemies(g.peer, list, now);
+  g.enemies.forEach(function(en){ en.sf = true; en.owner = m.f; if (!en.sx) { en.sx = en.x; en.sy = en.y; } });
+  list.forEach(function(r){ const en = g.enemies.get(r[0]); if (en) { en.sx = r[2]; en.sy = r[3]; } });
+  sfRebuild();
+}
+function sfHits(m) {                                   // Mitspieler haben meine Gegner getroffen
+  if (!Array.isArray(m.h) || gameState !== 'playing') return;
+  for (let i = 0; i < Math.min(8, m.h.length); i++) {
+    const r = m.h[i]; if (!Array.isArray(r) || !(r[1] > 0)) continue;
+    const en = enemies.find(function(e){ return e.id === r[0] && !e.dead && !e.remote; });
+    if (en) applyDamageToEnemy(en, r[1], 0, 'sf');
+  }
+}
+function sfTick(dt, now, o) {
+  if (!SN.sf) return;
+  SF.peers.forEach(function(g){ if (now - g.at > 1500) { SF.peers.delete(g.id); g.peer.enemies = null; sfRebuild(); } });
+  remoteEnemyList.forEach(function(en){ const k = Math.min(1, dt * 10); en.x += (en.sx - en.x) * k; en.y += (en.sy - en.y) * k; if (en.hitFlash > 0) en.hitFlash -= dt; en.wobble += dt * 8; });
+  if (gameState === 'playing') netRemoteUpdate(dt);
+  if (now - SF.at < 250) return; SF.at = now;
+  const near = [];
+  SN.peers.forEach(function(pe){ if (pe.seen && !pe.ghost) near.push(pe); });
+  if (near.length) {
+    const rec = [];
+    for (let i = 0; i < enemies.length && rec.length < SF.MAX; i++) {
+      const en = enemies[i];
+      if (en.dead || en.remote || en.proxyOf || en.stLegend || en.v2 || en.raidB || en.raidG || en.inkG || NET_TYPE_IDX[en.type] === undefined || !(en.maxHp > 0)) continue;
+      if (!near.some(function(pe){ return distXY(pe.x - o.x, pe.y - o.y, en.x, en.y) <= SF.R; })) continue;
+      const fl = (en.elite ? 1 : 0) | (en.hitFlash > 0 ? 2 : 0) | (en.shell ? 4 : 0);
+      const r = netFullRec(en, fl, netR1(en.maxHp), netR1(en.r), netR1(en.dmg * (en.lead ? LEADER_DMG : 1)));
+      r[2] = Math.round(en.x + o.x); r[3] = Math.round(en.y + o.y); rec.push(r);
+    }
+    if (rec.length || SF.sent) snSend({ t: 'fo', e: rec });
+    SF.sent = rec.length > 0;
+  }
+  if (SF.out.size) {
+    const by = new Map(); SF.out.forEach(function(h){ (by.get(h[0]) || by.set(h[0], []).get(h[0])).push([h[1], Math.round(h[2])]); }); SF.out.clear();
+    by.forEach(function(h, owner){ for (let i = 0; i < h.length; i += 8) snSend({ t: 'fh', o: owner, h: h.slice(i, i + 8) }); });
+  }
+}
 function snTick(dt) {
   if (!SN.on || !Base) return;
   const o = snOrigin(), now = performance.now();
@@ -16281,6 +16336,7 @@ function snTick(dt) {
     SN.sendAt = now;
     snSend({ t: 's', x: Math.round(player.x + o.x), y: Math.round(player.y + o.y), lv: runLevel, hp: Math.round(player.hp), mh: Math.round(player.maxHp), fl: 0, ch: selectedCharacterId, tr: snTroopsOut(o) });
   }
+  sfTick(dt, now, o);
   if (now - SN.claimAt >= 60000) { SN.claimAt = now; snSend({ t: 'raid', op: 'claim' }); }       // Überfälle auf deine schlafende Basis abholen
   if (now - SN.layAt >= 2000) {
     const lay = snLayout(), gd = snGuards(), pz = stPaused() ? 1 : 0, txt = JSON.stringify(lay) + Base.mb + JSON.stringify(gd) + pz;
@@ -19053,7 +19109,7 @@ function campNetMsg(m) {                               // N1: die gemeinsamen La
       if (was) { delete c.g; delete c.p; delete c.gt; delete c.pt; }
       if (RD && RD.camp === i) RD.targets.forEach(function(t){ const q = c.q ? c.q[t.raidB.k] : 1; if (q == null || t.dead) return; if (q <= 0) { t.hp = 0; t.dead = true; t.raidB.ruin = true; RD.destroyed++; spawnBurst(t.x, t.y, '#ffd76a', 18); } else if (t.hp / t.maxHp > q) t.hp = q * t.maxHp; });
     }
-    SN.cp = Array.isArray(m.pt) ? m.pt.slice(0, 8) : [];
+    SN.cp = Array.isArray(m.pt) ? m.pt.slice(0, 8) : []; SN.sf = Array.isArray(m.ho); SN.ho = new Map(Array.isArray(m.ho) ? m.ho.filter(function(r){ return Array.isArray(r); }) : []);   // N2: Protokoll 16: der Server nennt je Lager den Wirt
   } else if (m.op === 'party') { const i = m.i | 0; if (campsOn() && STRAT_CAMPS[i] && !Party && gameState === 'playing' && !stPaused() && !SNR && !RD) partyLaunch(i); }
   else if (m.op === 'paid') { const i = m.i | 0; if (STRAT_CAMPS[i] && Base) campSackLocal(i, { sz: Math.max(0, Math.min(2, m.sz | 0)), sh: Math.max(0, Math.min(1, +m.sh || 0)), k: Math.max(0, Math.min(1e6, m.k | 0)), c: Math.max(0, Math.min(1e6, m.c | 0)) }); }
   else if (m.op === 'sack') { const i = m.i | 0; if (!STRAT_CAMPS[i] || !Base || m.by === SN.id) return; campDrop(i); partyAbort(i); Base.camps[i] = { s: 0, a: 0, d: CAMP_DEAD }; showToast('🔥 Ein anderer Spieler hat ein Lager der Tintenbande geplündert.'); }
@@ -20721,7 +20777,7 @@ function initOnlineUI() {
    ============================================================ */
 // Adresse des Online-Servers: nach dem Einrichten bei Cloudflare hier eintragen (siehe blobfisch-online/README.md)
 const ONLINE_SERVER = 'https://blobfisch-online.blobfish-survivors.workers.dev';
-const NET_PROTOCOL = 15;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
+const NET_PROTOCOL = 16;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
 const NET_NEAR = 1600;              // Sync-Reichweite: deine Gegner jagen einen Mitspieler nur, wenn er so nah ist (er sieht sie dann sicher)
 const NET_LIVE = 2400;              // ab dieser Nähe gehen deine Gegner, Schüsse und Zonen an den Mitspieler (wie beim Server)
 const NET_TICK_NEAR = 100, NET_TICK_FAR = 1000, NET_TICK_IDLE = 2000;   // ms zwischen zwei Nachrichten: Freund in der Nähe / sonst / Pause, Menü
@@ -22562,6 +22618,22 @@ function netEnemyKilled(en, k) {
   if (Net.live) netLootHint();
 }
 // Gegner-Angaben für alle, die sie sehen können (auch Mitspieler weit weg von mir, z. B. bei einem Weltboss): sie kommen in "to"
+function netFullRec(en, fl, mh, rr, dm) {                 // ein vollständiger Gegnereintrag (Mitspieler-Kampf und gemeinsame Gegner der Strategiekarte, N2)
+  const r = [en.id, NET_TYPE_IDX[en.type], Math.round(en.x), Math.round(en.y), netR1(Math.max(0, en.hp)), mh, rr, dm, fl];
+  let ex = null;
+  if (en.champ) (ex = ex || {}).c = en.champ.map(function(t){ return CHAMPION_TRAIT_KEYS.indexOf(t); });
+  if (en.cst) { ex = ex || {}; ex.cs = NET_CST.indexOf(en.cst); ex.da = netR2(en.dAng || 0); }
+  if (en.lead && !en.lead.dead) (ex = ex || {}).ld = en.lead.id;
+  if (en.isBoss) {
+    ex = ex || {};
+    ex.s = Math.max(0, NET_STATES.indexOf(en.state)); ex.st = netR2(en.stT || 0); ex.ph = en.phase; ex.an = netR2(en.ang || 0); ex.gp = netR2(en.gap || 0);
+    ex.n = en.encounterNumber; ex.tg = (en.tg && en.tg !== player && en.tg.id) ? en.tg.id : 0;
+    if (en.twin && !en.twin.dead) ex.tw = en.twin.id;
+  }
+  if (en.vv) { ex = ex || {}; ex.vv = netR2(en.vv); }               // Aussehen (aufgebläht, Schatten, Truhe …)
+  if (ex) r.push(ex);
+  return r;
+}
 function netEnemyRecords() {
   const near = [];
   Net.peers.forEach(function(pe){ if (pe.seen && !pe.asleep && !(pe.fl & NF_DEAD)) near.push(pe); });
@@ -22584,19 +22656,7 @@ function netEnemyRecords() {
       continue;
     }
     en.netSig = sig;
-    const r = [en.id, NET_TYPE_IDX[en.type], Math.round(en.x), Math.round(en.y), netR1(Math.max(0, en.hp)), mh, rr, dm, fl];
-    let ex = null;
-    if (en.champ) (ex = ex || {}).c = en.champ.map(function(t){ return CHAMPION_TRAIT_KEYS.indexOf(t); });
-    if (en.cst) { ex = ex || {}; ex.cs = NET_CST.indexOf(en.cst); ex.da = netR2(en.dAng || 0); }
-    if (en.lead && !en.lead.dead) (ex = ex || {}).ld = en.lead.id;
-    if (en.isBoss) {
-      ex = ex || {};
-      ex.s = Math.max(0, NET_STATES.indexOf(en.state)); ex.st = netR2(en.stT || 0); ex.ph = en.phase; ex.an = netR2(en.ang || 0); ex.gp = netR2(en.gap || 0);
-      ex.n = en.encounterNumber; ex.tg = (en.tg && en.tg !== player && en.tg.id) ? en.tg.id : 0;
-      if (en.twin && !en.twin.dead) ex.tw = en.twin.id;
-    }
-    if (en.vv) { ex = ex || {}; ex.vv = netR2(en.vv); }               // Aussehen (aufgebläht, Schatten, Truhe …)
-    if (ex) r.push(ex);
+    const r = netFullRec(en, fl, mh, rr, dm);
     out.push(r);
   }
   return out;
