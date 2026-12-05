@@ -7595,7 +7595,7 @@ const LEG_V2 = { atollon: false, tangmutter: false, abyssos: false, magmaros: fa
 const LEG_NET = { atollon: true, tangmutter: false, abyssos: false, magmaros: false };
 const LGN = { off: -1e15, ts: 0, mvq: [], bdT: 0 };
 function lgNetOn() { return typeof strategyMode !== 'undefined' && strategyMode && SN.on && SN.lgNet === true; }
-function legV2On(type) { return !!LEG_V2[type] || (LEG_NET[type] === true && lgNetOn()); }
+function legV2On(type) { if (Net.on) return false; return !!LEG_V2[type] || (LEG_NET[type] === true && lgNetOn()); }      // N1c: im Co-op der Ueberleben-Runde (Net.on) gibt es noch keine v2-Wiederholung auf den Gaesten (kein Bosssatz mit Zug-Feldern): dort bleiben die alten Legenden
 function srvNow() { return performance.now() + LGN.off; }
 function lgSelf() { return lgNetOn() ? SN.id : Net.id; }
 function lgCd() { return lgNetOn() && SN.lgCd === SN.id; }
