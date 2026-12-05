@@ -19047,8 +19047,9 @@ function campMissingUnit(c, role, i) {                 // welche Art fehlt unter
 // Zustand für den Server (N1): c.w (s bis zum nächsten Trupp), c.st (geraubte Güter), Base.pcd (Pause nach einem Trupp); der Trupp selbst gehört dem Spiel des Ziels und wird nicht gespeichert.
 const PARTY = { clock: [540, 780], cool: 540, warn: 60, warnL: 90, reach: 4600, stay: 150, size: 0.9, sf: [0.7, 1, 1.4], cap: 0.04, scoutCap: 20, scoutMb: 3, ptk: [0.8, 0.65, 0.5], max: 40, lead: 5, leadDm: 1.5 };
 const ST_WAVE_GAP_F = 210, ST_WAVE_SIZE_F = 0.8, ST_BOSS_EVERY_F = 5;        // Plan 4.4: mit Lagern seltener und kleiner (8,6 x 0,8 W statt 12 x 1,0 W je 30 min); Boss alle 5 Wellen = 17,5 min
-function stWaveGap() { return campsOn() ? ST_WAVE_GAP_F : ST_WAVE_GAP; }
-function stWaveSize() { return campsOn() ? ST_WAVE_SIZE_F : 1; }
+function stWaveCut() { return campsOn() && Base.mb >= 3; }        // Spieltest 12-05: der Anfang (Muschelburg 0-2) bekommt die alten Wellen, sonst kommt 1 Gegner je Welle und es gibt kaum Korallen
+function stWaveGap() { return stWaveCut() ? ST_WAVE_GAP_F : ST_WAVE_GAP; }
+function stWaveSize() { return stWaveCut() ? ST_WAVE_SIZE_F : 1; }
 function stBossEvery() { return campsOn() ? ST_BOSS_EVERY_F : ST_BOSS_EVERY; }
 let Party = null;
 function partyReach(i) { const p = campPos(i); return Math.hypot(p.x, p.y); }
