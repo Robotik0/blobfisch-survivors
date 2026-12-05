@@ -2689,6 +2689,9 @@ const I18N_DATA = [["Blobfish Survivors – Blobigames","Blobfish Survivors – 
 ["🔥 Ein anderer Spieler hat ein Lager der Tintenbande geplündert.", "🔥 Another player has looted an Ink Gang camp.", "🔥 Інший гравець пограбував табір Чорнильної банди."],
 ["◆ Lager der Tintenbande", "◆ Ink Gang camp", "◆ Табір Чорнильної банди"],
 ["⚔ Kriegstrupp", "⚔ War party", "⚔ Бойовий загін"],
+["🏴 Tintenbande-Trupp {}: abgewehrt", "🏴 Ink Gang war party {}: repelled", "🏴 Загін Чорнильної банди {}: відбито"],
+["🏴 Tintenbande-Trupp {}: geraubt −{} 🪸 · −{} 💎 (im Lager zurückholen)", "🏴 Ink Gang war party {}: looted −{} 🪸 · −{} 💎 (take it back at the camp)", "🏴 Загін Чорнильної банди {}: вкрадено −{} 🪸 · −{} 💎 (поверни в таборі)"],
+["🔎 Das sind nur Späher: sie nehmen höchstens 20 🪸. Ab Muschelburg 3 kommen richtige Kriegstrupps – bau früh Türme!", "🔎 These are only scouts: they take 20 🪸 at most. From Shell Castle 3 real war parties come – build towers early!", "🔎 Це лише розвідники: вони забирають щонайбільше 20 🪸. Від Мушлевого замку 3 приходять справжні загони – будуй вежі завчасно!"],
 ["⏳ Im Strudel müssen mindestens 3 Spieler sein, sonst schläft die Legende.", "⏳ At least 3 players must be in the Maelstrom, otherwise the legend sleeps.", "⏳ У вирі має бути щонайменше 3 гравці, інакше легенда спить."],
 ["🏆 Belohnung vom Großen Strudel: {} 💎 und {} XP.", "🏆 Reward from the Great Maelstrom: {} 💎 and {} XP.", "🏆 Нагорода з Великого виру: {} 💎 і {} XP."],
 ["Das Lager ist voll – nicht alle Kristalle passen hinein.", "The storehouse is full – not all the crystals fit.", "Склад повний – не всі кристали влізли."],
@@ -3870,6 +3873,7 @@ const Sfx = {
   crack: function(){ if (!sfxReady('crack', 80)) return; sn({ bp: 1900, f2: 700, d: 0.12, v: 0.07, q: 1.2, rv: 0.15 }); sv({ w: 'square', f: 230, f2: 110, d: 0.09, v: 0.035, lp: 1400 }); },
   ping: function(){ if (!sfxReady('ping', 120)) return; sv({ f: 1046, d: 0.1, v: 0.045, rv: 0.3 }); sv({ f: 1318, d: 0.14, v: 0.045, t: 0.08, rv: 0.3 }); },
   // Schwarmruf: ein Muschelhorn (der Filter öffnet sich langsam)
+  warDrum: function(){ if (!sfxReady('wardrum', 800)) return; for (let i = 0; i < 3; i++) { sv({ f: 96, f2: 48, d: 0.32, v: 0.13, a: 0.004, lp: 380, t: i * 0.28 }); sn({ lp: 300, d: 0.12, v: 0.05, t: i * 0.28 }); } },      // F3 (Platzhalter): drei dumpfe Trommelschläge, wenn ein Trupp der Tintenbande kommt oder ankommt
   horn: function(){ if (!sfxReady('horn', 500)) return; sv({ w: 'sawtooth', f: 147, f2: 165, d: 1.1, v: 0.07, a: 0.12, lp: 900, glide: 0.4, vib: 5, rv: 0.5 }); sv({ w: 'sawtooth', f: 220, f2: 247, d: 1.0, v: 0.035, a: 0.15, lp: 1100, glide: 0.4, t: 0.05, rv: 0.5 }); sv({ f: 73, d: 1.1, v: 0.06, a: 0.1 }); },
   // Anlauf: Wasser wirbelt
   whoosh: function(){ if (!sfxReady('whoosh', 200)) return; sn({ bp: 380, f2: 2400, d: 0.55, v: 0.07, a: 0.2, q: 1.1, rv: 0.3 }); },
@@ -15859,12 +15863,16 @@ function stSave() {
 // Wellen, die kamen, während du weg warst: eine je 2 Stunden, höchstens 6 pro Tag (Plan: „Offline waves“). Stark genug = nichts verloren, kleine Belohnung;
 // zu schwach = bis 10 % der Rohstoffe weg, eine Truppe verloren, mit der Lücke als Wahrscheinlichkeit ein Gebäude in Ruinen. Gibt je Welle einen Eintrag zurück.
 function stOfflineWaveCount(secs) { return Math.max(0, Math.min(Math.floor(secs / 7200), 6 * Math.max(1, Math.ceil(secs / 86400)), 24)); }
+function stOffPower(base) {         // Welle und Wache der Offline-Rechnung (Wellen und Kriegstrupps)
+  const defs = ['harpunenturm', 'blasenkanone', 'tintenwerfer', 'elektroaal', 'stachelfalle', 'korallenspeer', 'leuchtturm'];      // 7.31: der Leuchtturm zählt mit
+  let dl = 0; base.buildings.forEach(function(b){ if (defs.indexOf(b.type) !== -1 && !b.ruin) dl += b.lv; });
+  return { wave: base.mb * 3 + dl, guard: base.mb * 2 + dl * 2 + (base.troops || []).length * 1.5 };
+}
 function stOfflineWaves(base, n, rnd) {     // 7.39: zählt base.waves nicht weiter (Champion- und Bossrhythmus und Boss-Stärke gehören nur den Wellen, die du erlebst)
   rnd = rnd || Math.random;
-  const log = [], defs = ['harpunenturm', 'blasenkanone', 'tintenwerfer', 'elektroaal', 'stachelfalle', 'korallenspeer', 'leuchtturm'];      // 7.31: der Leuchtturm zählt mit
+  const log = [];
   for (let i = 0; i < n; i++) {
-    let dl = 0; base.buildings.forEach(function(b){ if (defs.indexOf(b.type) !== -1 && !b.ruin) dl += b.lv; });
-    const wave = base.mb * 3 + dl, guard = base.mb * 2 + dl * 2 + (base.troops || []).length * 1.5, e = { n: i + 1, won: guard >= wave, k: 0, c: 0, troop: false, ruin: '' };
+    const pw = stOffPower(base), wave = pw.wave, guard = pw.guard, e = { n: i + 1, won: guard >= wave, k: 0, c: 0, troop: false, ruin: '' };
     if (e.won) { e.k = 10 * base.mb; base.res.k += e.k; }
     else {
       const gap = Math.min(1, (wave - guard) / wave), cut = 0.1 * gap + 0.02;
@@ -15879,6 +15887,22 @@ function stOfflineWaves(base, n, rnd) {     // 7.39: zählt base.waves nicht wei
   }
   return log;
 }
+function stOfflineParties(base, secs, rnd) {       // F3 (Rest): Kriegstrupps, während du weg warst: einer je 2 h (höchstens 3) von einem stehenden Lager in Reichweite; gleiche Wache wie bei den Wellen; was die Looter holen, liegt im Lager (Lager plündern bringt es zurück)
+  rnd = rnd || Math.random; const log = [];
+  if (!campsOn() || SN.on || !base.camps) return log;
+  const n = Math.min(3, Math.floor(secs / 7200)), cp = stCaps(), scout = base.mb < PARTY.scoutMb;
+  for (let i = 0; i < n; i++) {
+    const cand = []; for (let j = 0; j < STRAT_CAMPS.length; j++) if (!(campC(j).d > 0) && partyReach(j) <= PARTY.reach) cand.push(j);
+    if (!cand.length) break;
+    const c = campC(cand[Math.floor(rnd() * cand.length)]), pw = stOffPower(base), wave = pw.wave * PARTY.size * PARTY.sf[c.s], e = { n: i + 1, party: true, won: pw.guard >= wave, k: 0, c: 0 };
+    if (!e.won) {
+      const gap = Math.min(1, (wave - pw.guard) / wave), st = c.st || (c.st = { k: 0, c: 0 });
+      ['k', 'c'].forEach(function(r){ const free = Math.max(0, base.res[r] - RAID_PROTECT * cp[r]), cap = scout ? (r === 'k' ? Math.min(PARTY.scoutCap, free) : 0) : free * PARTY.cap, v = Math.floor(cap * Math.max(0.25, gap)); base.res[r] -= v; st[r] += v; e[r] = v; });
+    }
+    log.push(e);
+  }
+  return log;
+}
 function stAwayLines(away, off, waves) {
   const L = [], h = Math.floor(away / 3600), m = Math.floor(away / 60) % 60;
   L.push('Du warst ' + (h ? h + ' h ' : '') + m + ' min weg.');
@@ -15886,6 +15910,7 @@ function stAwayLines(away, off, waves) {
   if (off.troops) L.push('Ausgebildet: ' + off.troops + ' 🐟');
   if (off.built) L.push('🏗️ Fertig: ' + off.built);
   waves.forEach(function(w){
+    if (w.party) { L.push(w.won ? '🏴 Tintenbande-Trupp ' + w.n + ': abgewehrt' : '🏴 Tintenbande-Trupp ' + w.n + ': geraubt −' + w.k + ' 🪸 · −' + w.c + ' 💎 (im Lager zurückholen)'); return; }
     if (w.won) { L.push('🌊 Welle ' + w.n + ': abgewehrt, +' + w.k + ' 🪸'); return; }
     L.push('🌊 Welle ' + w.n + ': Verluste −' + w.k + ' 🪸 · −' + w.c + ' 💎');
     if (w.troop) L.push('🐟 Eine Truppe ging verloren.');
@@ -15977,7 +16002,7 @@ function startStrategy(charId, fresh, ring) {
   strategyMode = true;
   Base = stLoad();
   const away = Math.max(0, (Date.now() - (Base.lastAt || Date.now())) / 1000);
-  const off = stTickAway(away, true), waves = stOfflineWaves(Base, stOfflineWaveCount(away));
+  const off = stTickAway(away, true), waves = stOfflineWaves(Base, stOfflineWaveCount(away)).concat(stOfflineParties(Base, away));
   if (ring && ST_RING[ring]) Base.ring = ring;         // 7.10: der Ring bestimmt Hintergrund, Gegner und Beute
   selectedStageId = 'riff';
   startRun(charId || selectedCharacterId, 'riff');
@@ -16822,10 +16847,11 @@ function stWallCatch(dt) {
   if (!(gap > 2) || !Base) return null;
   const off = stTickAway(gap, false), n = stOfflineWaveCount(gap);
   let waves = [];
+  waves = stOfflineParties(Base, gap);
   if (n) {
     const live = stTroops.filter(function(t){ return !t.dead; });
     Base.troops = live.map(function(t){ return { type: t.type, hp: Math.round(t.hp) }; });
-    waves = stOfflineWaves(Base, n);
+    waves = stOfflineWaves(Base, n).concat(waves);
     for (let i = Base.troops.length; i < live.length; i++) live[i].dead = true;     // verlorene Truppen: stOfflineWaves nimmt die letzten der Liste
   }
   stSave();
@@ -19048,9 +19074,9 @@ function partyUnit(ty, m, x, y, lead, P) {
   e.pm = { x: P.wp.x + (Math.random() - 0.5) * 240, y: P.wp.y + (Math.random() - 0.5) * 240, r: 20 };
   enemies.push(e); return e;
 }
-function partyLaunch(i) {
+function partyLaunch(i, rs) {
   const c = campC(i), S = stStrength(), m = { hp: 1 + 0.07 * S, dm: ST_FOE_DMG }, p = campPos(i), dir = { x: p.x / (partyReach(i) || 1), y: p.y / (partyReach(i) || 1) }, scout = Base.mb < PARTY.scoutMb, cp = stCaps();
-  const warn = stLv('leuchtturm') ? PARTY.warnL : PARTY.warn, R = (stHalf() + 0.5) * ST_TILE * 1.4143 + 580, wp = { x: dir.x * R, y: dir.y * R };
+  const warn = rs ? Math.max(30, rs.l) : stLv('leuchtturm') ? PARTY.warnL : PARTY.warn, R = (stHalf() + 0.5) * ST_TILE * 1.4143 + 580, wp = { x: dir.x * R, y: dir.y * R };
   const free = function(r){ return Math.max(0, Base.res[r] - RAID_PROTECT * cp[r]); };
   const list = scout ? ['looter', 'looter', 'inkspitter'] : partyList(c), side = partySide(dir);
   Party = { base: Base, ci: i, left: warn, warn: warn, stay: PARTY.stay, scout: scout, side: side, wp: wp, n: list.length, looters: list.filter(function(t){ return t === 'looter'; }).length || 1,
@@ -19060,13 +19086,15 @@ function partyLaunch(i) {
     const a = n * 2.4, e = partyUnit(ty, m, p.x - dir.x * 60 + Math.cos(a) * 90, p.y - dir.y * 60 + Math.sin(a) * 90, c.s === 2 && n === 0 && !scout, Party);
     e.speed = v;
   });
+  if (rs) { Party.stay = Math.max(30, rs.s); raidBanner(); return; }            // nach dem Laden: derselbe Trupp am Lagertor (Uhr, Pause und Ansage gab es schon)
   c.w = PARTY.clock[0] + Math.random() * (PARTY.clock[1] - PARTY.clock[0]); Base.pcd = PARTY.cool;
   if (SN.on) { Party.net = true; snSend({ t: 'camp', op: 'pack', i: i, ck: Party.cap.k, cc: Party.cap.c, warn: warn }); }      // N1: der Server hat den Trupp erlaubt; hier die Obergrenze, nach der er sie noch einmal pruefen darf
-  showToast(PARTY_TXT[side][scout ? 1 : 0]); Sfx.boss(); raidBanner();
+  showToast(PARTY_TXT[side][scout ? 1 : 0]); Sfx.warDrum(); raidBanner();
+  if (scout && !Base.scoutHint) { Base.scoutHint = 1; showToast('🔎 Das sind nur Späher: sie nehmen höchstens 20 🪸. Ab Muschelburg 3 kommen richtige Kriegstrupps – bau früh Türme!'); }
 }
 function partyHudText() { return Party.left > 0 ? PARTY_TXT[Party.side][2] + Math.ceil(Party.left) + ' s' : '⚔ Tintenbande-Trupp greift an: ' + enemies.filter(function(e){ return e.party && !e.dead; }).length + ' Gegner'; }
 function partyEnd(clear) {
-  const P = Party; if (!P) return; Party = null;
+  const P = Party; if (!P) return; Party = null; delete P.base.pty;
   if (P.net) snSend({ t: 'camp', op: 'pend', i: P.ci });
   if (clear) { enemies.forEach(function(e){ if (e.party) e.dead = true; }); raidBanner(); return; }
   raidBanner();
@@ -19085,6 +19113,7 @@ function partyTick(dt) {
   if (!campsOn()) { if (Party) partyClear(); return; }
   if (Party && Party.base !== Base) partyClear();
   if (Party) return partyStep(dt);
+  if (Base.pty) { const t = Base.pty; delete Base.pty; if (!SN.on && !(campC(t.i).d > 0)) partyLaunch(t.i, t); return; }      // Neuladen: ein laufender Trupp kommt wieder (gespeichert: Lager, Rest der Ansage, Rest des Kampfs)
   if (SN.on) return;                       // N1: online schickt der Server den Trupp ('party'), nicht die eigene Uhr
   if (gameState !== 'playing' || stPaused() || SNR || RD) return;
   if (Base.pcd > 0) Base.pcd -= dt;
@@ -19099,7 +19128,8 @@ function partyTick(dt) {
 }
 function partyStep(dt) {
   const P = Party, cp = campPos(P.ci); let alive = 0;
-  if (P.left > 0) P.left -= dt; else P.stay -= dt;
+  if (P.left > 0) { P.left -= dt; if (P.left <= 0) Sfx.warDrum(); } else P.stay -= dt;
+  if (!P.net) Base.pty = { i: P.ci, l: Math.max(0, Math.round(P.left)), s: Math.round(P.stay) };
   const go = P.left <= 0;
   for (let i = 0; i < enemies.length; i++) {
     const u = enemies[i]; if (!u.party || u.dead) continue;
