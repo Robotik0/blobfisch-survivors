@@ -351,6 +351,10 @@ body:has(#screen-levelup.active, #screen-pause.active, #screen-gameover.active) 
 .st-bar { height: 8px; border-radius: 99px; background: rgba(0,0,0,0.3); overflow: hidden; margin: 5px 0 2px; }
 .st-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffb84d, #ffd76a); }
 .st-bstat { color: #ffe7a6; }
+.st-base { color: #9dffc4; }
+.st-base.st-bad { color: #ff9a8a; }
+.st-base.st-alarm { color: #fff; background: rgba(255,50,50,0.55); border-radius: 8px; padding: 0 5px; animation: stBaseFlash 0.5s infinite alternate; }
+@keyframes stBaseFlash { to { background: rgba(255,50,50,0.15); } }
 .st-up { background: rgba(255,255,255,0.06); border-radius: 8px; padding: 6px 9px; margin: 6px 0; font-size: 12.5px; color: var(--foam); }
 .st-stat { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; }
 .st-val { font-weight: 600; white-space: nowrap; }
@@ -3228,6 +3232,12 @@ const I18N_DATA = [["Blobfish Survivors – Blobigames","Blobfish Survivors – 
   ["Vorposten", "Outpost", "Форпост"],
   ["Kriegslager", "War Camp", "Військовий табір"],
   ["Festung", "Fortress", "Фортеця"],
+  ["{} m", "{} m", "{} м"],
+  ["⚠️ Deine Basis wird angegriffen!", "⚠️ Your base is under attack!", "⚠️ Твою базу атакують!"],
+  ["Zustand der Basis", "Base condition", "Стан бази"],
+  ["🏰 Die Muschelburg ist fast zerstört – verteidige sie!", "🏰 The Shell Castle is almost destroyed – defend it!", "🏰 Мушляний замок майже зруйновано – захисти його!"],
+  ["🏴 Lager-Pfeile an (M schaltet um)", "🏴 Camp arrows on (M toggles)", "🏴 Стрілки до таборів увімкнено (M перемикає)"],
+  ["🏴 Lager-Pfeile aus (M schaltet um)", "🏴 Camp arrows off (M toggles)", "🏴 Стрілки до таборів вимкнено (M перемикає)"],
   ["🏴 Du greifst ein Lager der Tintenbande an – vier Minuten!", "🏴 You attack an Ink Gang camp – four minutes!", "🏴 Ти нападаєш на табір Чорнильної банди – чотири хвилини!"],
   ["💰 Lager geplündert: +{} 🪸 · +{} 💎", "💰 Camp looted: +{} 🪸 · +{} 💎", "💰 Табір пограбовано: +{} 🪸 · +{} 💎"],
   ["🔥 Das Lager brennt – in 25 Minuten steht ein neues da.", "🔥 The camp is burning – a new one stands there in 25 minutes.", "🔥 Табір горить – за 25 хвилин там постане новий."],
@@ -3251,6 +3261,16 @@ const I18N_DATA = [["Blobfish Survivors – Blobigames","Blobfish Survivors – 
   ["🏴 Du hast den Trupp der Tintenbande besiegt!", "🏴 You defeated the Ink Gang war party!", "🏴 Ти розбив загін Чорнильної банди!"],
   ["🏴 Der Trupp der Tintenbande zieht ab.", "🏴 The Ink Gang war party withdraws.", "🏴 Загін Чорнильної банди відступає."],
   ["⚔ Tintenbande", "⚔ Ink Gang", "⚔ Чорнильна банда"],
+  ["🔎 Späher aus dem Norden – Ankunft in {} s", "🔎 Scouts from the north – arriving in {} s", "🔎 Розвідники з півночі – прибуття за {} с"],
+  ["🔎 Späher aus dem Osten – Ankunft in {} s", "🔎 Scouts from the east – arriving in {} s", "🔎 Розвідники з сходу – прибуття за {} с"],
+  ["🔎 Späher aus dem Süden – Ankunft in {} s", "🔎 Scouts from the south – arriving in {} s", "🔎 Розвідники з півдня – прибуття за {} с"],
+  ["🔎 Späher aus dem Westen – Ankunft in {} s", "🔎 Scouts from the west – arriving in {} s", "🔎 Розвідники з заходу – прибуття за {} с"],
+  ["🔎 Späher der Tintenbande greifen an: {} Gegner", "🔎 Ink Gang scouts attack: {} foes", "🔎 Розвідники Чорнильної банди атакують: {} ворогів"],
+  ["🏴 Tintenbande-Späher {}: abgewehrt", "🏴 Ink Gang scouts {}: repelled", "🏴 Розвідники Чорнильної банди {}: відбито"],
+  ["🏴 Tintenbande-Späher {}: geraubt −{} 🪸 · −{} 💎 (im Lager zurückholen)", "🏴 Ink Gang scouts {}: looted −{} 🪸 · −{} 💎 (take it back at the camp)", "🏴 Розвідники Чорнильної банди {}: вкрадено −{} 🪸 · −{} 💎 (поверни в таборі)"],
+  ["🏴 Du hast die Späher der Tintenbande besiegt!", "🏴 You defeated the Ink Gang scouts!", "🏴 Ти розбив розвідників Чорнильної банди!"],
+  ["🏴 Die Späher der Tintenbande ziehen ab.", "🏴 The Ink Gang scouts withdraw.", "🏴 Розвідники Чорнильної банди відступають."],
+  ["🔎 Späher", "🔎 Scouts", "🔎 Розвідники"],
   ["Lager hält {} 🪸 · {} 💎 von dir", "Camp holds {} 🪸 · {} 💎 of yours", "Табір тримає {} 🪸 · {} 💎 твоїх"],
   ["Wenn du einen Startcode eingibst, schickt das Spiel nur diesen Code zur Prüfung an den Server. Die Netzadresse wird kurz für die Versuchsgrenze im Speicher gehalten; gezählt wird nur, wie oft ein Code richtig oder falsch war, ohne dich. Dass du das Abzeichen hast, steht in deinem Spielstand.", "When you type a launch code, the game only sends that code to the server to be checked. The network address is kept briefly in memory for the try limit; only how often a code was right or wrong is counted, without you. That you have the badge is kept in your save.", "Коли ти вводиш стартовий код, гра надсилає на сервер для перевірки лише цей код. Мережева адреса ненадовго зберігається в пам'яті для ліміту спроб; рахується лише, скільки разів код був правильним чи неправильним, без тебе. Те, що в тебе є значок, зберігається у твоєму збереженні."],
 ];
@@ -3870,6 +3890,7 @@ const Sfx = {
   ko: function(){ if (!sfxReady('ko', 250)) return; sv({ f: 160, f2: 45, d: 0.3, v: 0.15, rv: 0.25 }); sn({ bp: 900, f2: 200, d: 0.2, v: 0.08 }); sv({ w: 'square', f: 523, d: 0.1, v: 0.03, t: 0.08, lp: 2200, rv: 0.3 }); sv({ w: 'square', f: 784, d: 0.22, v: 0.03, t: 0.17, lp: 2200, rv: 0.4 }); },
   // Truhe: Perlen klimpern heraus
   chest: function(){ if (!sfxReady('chest', 200)) return; sv({ f: 140, f2: 90, d: 0.15, v: 0.08 }); [880, 1175, 1568, 2093, 1760, 2349].forEach(function(f, i){ sv({ w: 'triangle', f: f * rnd(0.02), d: 0.16, v: 0.045, t: 0.04 + i * 0.05, rv: 0.35 }); }); sn({ hp: 4200, d: 0.5, v: 0.022, t: 0.05, a: 0.05, rv: 0.5 }); },
+  alarm: function(){ if (!sfxReady('alarm', 3000)) return; [0, 0.18].forEach(function(t){ sv({ w: 'square', f: 880, f2: 640, d: 0.14, v: 0.035, t: t, lp: 2200 }); }); },       // 8.1: Basis wird angegriffen (höchstens alle 3 s)
   crack: function(){ if (!sfxReady('crack', 80)) return; sn({ bp: 1900, f2: 700, d: 0.12, v: 0.07, q: 1.2, rv: 0.15 }); sv({ w: 'square', f: 230, f2: 110, d: 0.09, v: 0.035, lp: 1400 }); },
   ping: function(){ if (!sfxReady('ping', 120)) return; sv({ f: 1046, d: 0.1, v: 0.045, rv: 0.3 }); sv({ f: 1318, d: 0.14, v: 0.045, t: 0.08, rv: 0.3 }); },
   // Schwarmruf: ein Muschelhorn (der Filter öffnet sich langsam)
@@ -9598,7 +9619,8 @@ function drawEdgeArrows() {
   if (bossEntity) edgeArrow(bossEntity.x, bossEntity.y, '255,92,114', 1);
   if (typeof RD !== 'undefined' && RD && RD.sent && stLv('leuchtturm')) { const al = stTroops.filter(function(t){ return !t.dead; }); if (al.length) edgeArrow(al.reduce(function(s, t){ return s + t.x; }, 0) / al.length, al.reduce(function(s, t){ return s + t.y; }, 0) / al.length, '126,224,255', 1, '🐟'); }       // 7.13: mit Leuchtturm siehst du, wo deine ausgesandten Truppen sind
   if (typeof strategyMode !== 'undefined' && strategyMode && Base && ((SNR && !SNR.duel) || (stLv('leuchtturm') && enemies.some(function(e){ return e.wave && !e.dead; })))) edgeArrow(0, 0, '112,232,170', 1, '🏠');      // 7.12: Pfeil nach Hause, wenn die Basis überfallen wird oder (mit Leuchtturm) eine Welle kommt
-  if (typeof strategyMode !== 'undefined' && campsOn() && player && !stInBase(player.x, player.y)) campArrow();
+  if (typeof strategyMode !== 'undefined' && campsOn() && player) campArrow();
+  if (typeof strategyMode !== 'undefined' && strategyMode && Base) stAlarmDraw();
   if (typeof strategyMode !== 'undefined' && Party) partyArrow();       // 8.0 (F3): Pfeil zum Trupp       // 8.0 (F2): Pfeil zum nächsten Lager
   for (let i = 0; i < pickups.length; i++) {          // Schatztruhen (Boss-Schatz, Champion-Truhen) zeigen sich am Rand, bis du sie holst
     const pk = pickups[i];
@@ -15894,7 +15916,7 @@ function stOfflineParties(base, secs, rnd) {       // F3 (Rest): Kriegstrupps, w
   for (let i = 0; i < n; i++) {
     const cand = []; for (let j = 0; j < STRAT_CAMPS.length; j++) if (!(campC(j).d > 0) && partyReach(j) <= PARTY.reach) cand.push(j);
     if (!cand.length) break;
-    const c = campC(cand[Math.floor(rnd() * cand.length)]), pw = stOffPower(base), wave = pw.wave * PARTY.size * PARTY.sf[c.s], e = { n: i + 1, party: true, won: pw.guard >= wave, k: 0, c: 0 };
+    const c = campC(cand[Math.floor(rnd() * cand.length)]), pw = stOffPower(base), wave = pw.wave * PARTY.size * PARTY.sf[c.s], e = { n: i + 1, party: true, scout: scout, won: pw.guard >= wave, k: 0, c: 0 };
     if (!e.won) {
       const gap = Math.min(1, (wave - pw.guard) / wave), st = c.st || (c.st = { k: 0, c: 0 });
       ['k', 'c'].forEach(function(r){ const free = Math.max(0, base.res[r] - RAID_PROTECT * cp[r]), cap = scout ? (r === 'k' ? Math.min(PARTY.scoutCap, free) : 0) : free * PARTY.cap, v = Math.floor(cap * Math.max(0.25, gap)); base.res[r] -= v; st[r] += v; e[r] = v; });
@@ -15910,7 +15932,7 @@ function stAwayLines(away, off, waves) {
   if (off.troops) L.push('Ausgebildet: ' + off.troops + ' 🐟');
   if (off.built) L.push('🏗️ Fertig: ' + off.built);
   waves.forEach(function(w){
-    if (w.party) { L.push(w.won ? '🏴 Tintenbande-Trupp ' + w.n + ': abgewehrt' : '🏴 Tintenbande-Trupp ' + w.n + ': geraubt −' + w.k + ' 🪸 · −' + w.c + ' 💎 (im Lager zurückholen)'); return; }
+    if (w.party) { const nm = w.scout ? '🏴 Tintenbande-Späher ' : '🏴 Tintenbande-Trupp '; L.push(w.won ? nm + w.n + ': abgewehrt' : nm + w.n + ': geraubt −' + w.k + ' 🪸 · −' + w.c + ' 💎 (im Lager zurückholen)'); return; }
     if (w.won) { L.push('🌊 Welle ' + w.n + ': abgewehrt, +' + w.k + ' 🪸'); return; }
     L.push('🌊 Welle ' + w.n + ': Verluste −' + w.k + ' 🪸 · −' + w.c + ' 💎');
     if (w.troop) L.push('🐟 Eine Truppe ging verloren.');
@@ -16789,6 +16811,7 @@ function renderStratMenu() {
   });
 }
 window.addEventListener('keydown', function(e){
+  if ((e.key === 'm' || e.key === 'M') && strategyMode && Base && campsOn() && !SN.on && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) { campCompass = !campCompass; showToast(campCompass ? '🏴 Lager-Pfeile an (M schaltet um)' : '🏴 Lager-Pfeile aus (M schaltet um)'); }
   if ((e.key === 'm' || e.key === 'M') && strategyMode && SN.on && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || '')) { const v = document.getElementById('st-mapview'); snMapOpen(!v || v.style.display === 'none'); }
 });
 
@@ -17003,7 +17026,7 @@ function stratContact(en, dt) {
   }
 }
 function stHurt(b, dmg) {
-  b.hp -= dmg; b.hitT = runTime;
+  b.hp -= dmg; b.hitT = runTime; stAlarmHit(b);
   if (b.hp <= 0) {
     const w = stWorld(b);
     if (b.type === 'muschelburg') { b.hp = 1; return; }       // die Muschelburg wird nie zur Ruine
@@ -17420,6 +17443,10 @@ function renderStratHud() {
   stHudEls.k.textContent = stK(Base.res.k) + '/' + stK(cp.k); stHudEls.c.textContent = stK(Base.res.c) + '/' + stK(cp.c); stHudEls.xp.textContent = stK(Base.res.xp) + '/' + stK(cp.xp);
   stHudEls.army.textContent = stTroops.length + '/' + stArmyCap() + (Base.train.length ? ' (+' + Base.train.length + ')' : ''); stHudEls.wave.textContent = stPaused() ? '⏸' : Math.max(0, Math.ceil(stWaveT)) + ' s';
   const bl = stBuilds(); stHudEls.buildBox.style.display = bl.length ? '' : 'none'; if (bl.length) stHudEls.build.textContent = bl.map(function(x){ return stDur((x.upUntil - Date.now()) / 1000); }).join(' · ');
+  const bh = stBaseHealth(), hot = runTime - stAlarm.t < 4, low = bh.mb < 25, bt = '🏠 ' + bh.pct + ' %' + (bh.ruins ? ' 🏚' + bh.ruins : '') + (low ? ' 🏰 ' + bh.mb + ' %' : '');
+  if (stHudEls.base.textContent !== bt) stHudEls.base.textContent = bt;
+  stHudEls.base.classList.toggle('st-bad', bh.pct < 60 || bh.ruins > 0 || low); stHudEls.base.classList.toggle('st-alarm', hot);
+  if (low && !stAlarm.lowShown) { stAlarm.lowShown = true; showToast('🏰 Die Muschelburg ist fast zerstört – verteidige sie!'); } else if (bh.mb >= 40) stAlarm.lowShown = false;
   const inBase = stInBase(player.x, player.y);
   const vis = function(id, on){ const e = document.getElementById(id); if (e) e.style.display = on ? '' : 'none'; };
   stGoalShow(); const gl = document.getElementById('st-goal'); if (gl) gl.style.top = Math.round(h.getBoundingClientRect().bottom + 6) + 'px';
@@ -19055,10 +19082,10 @@ let Party = null;
 function partyReach(i) { const p = campPos(i); return Math.hypot(p.x, p.y); }
 function partySide(dir) { return Math.abs(dir.x) > Math.abs(dir.y) ? (dir.x > 0 ? 'E' : 'W') : (dir.y > 0 ? 'S' : 'N'); }
 const PARTY_TXT = {
-  N: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Norden.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Norden.', '⚔ Tintenbande aus dem Norden – Ankunft in '],
-  E: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Osten.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Osten.', '⚔ Tintenbande aus dem Osten – Ankunft in '],
-  S: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Süden.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Süden.', '⚔ Tintenbande aus dem Süden – Ankunft in '],
-  W: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Westen.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Westen.', '⚔ Tintenbande aus dem Westen – Ankunft in ']
+  N: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Norden.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Norden.', '⚔ Tintenbande aus dem Norden – Ankunft in ', '🔎 Späher aus dem Norden – Ankunft in '],
+  E: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Osten.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Osten.', '⚔ Tintenbande aus dem Osten – Ankunft in ', '🔎 Späher aus dem Osten – Ankunft in '],
+  S: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Süden.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Süden.', '⚔ Tintenbande aus dem Süden – Ankunft in ', '🔎 Späher aus dem Süden – Ankunft in '],
+  W: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Westen.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Westen.', '⚔ Tintenbande aus dem Westen – Ankunft in ', '🔎 Späher aus dem Westen – Ankunft in ']
 };
 function partyList(c) {                               // Einheiten nach Punkten: 0,9 x Wellengrösse von heute (ohne den Abschlag) x Lagergrösse, reihum aus der Wachenliste des Lagers (ohne Trommler)
   const S = stStrength(), pts = (4 + S * 1.2) * ST_RING[stArea()].f * PARTY.size * PARTY.sf[c.s] * PARTY.ptk[c.s], roster = CAMP_GUARDS[CAMP_SZ[c.s]].filter(function(t){ return t !== 'drummer'; });
@@ -19093,14 +19120,14 @@ function partyLaunch(i, rs) {
   showToast(PARTY_TXT[side][scout ? 1 : 0]); Sfx.warDrum(); raidBanner();
   if (scout && !Base.scoutHint) { Base.scoutHint = 1; showToast('🔎 Das sind nur Späher: sie nehmen höchstens 20 🪸. Ab Muschelburg 3 kommen richtige Kriegstrupps – bau früh Türme!'); }
 }
-function partyHudText() { return Party.left > 0 ? PARTY_TXT[Party.side][2] + Math.ceil(Party.left) + ' s' : '⚔ Tintenbande-Trupp greift an: ' + enemies.filter(function(e){ return e.party && !e.dead; }).length + ' Gegner'; }
+function partyHudText() { return Party.left > 0 ? PARTY_TXT[Party.side][Party.scout ? 3 : 2] + Math.ceil(Party.left) + ' s' : (Party.scout ? '🔎 Späher der Tintenbande greifen an: ' : '⚔ Tintenbande-Trupp greift an: ') + enemies.filter(function(e){ return e.party && !e.dead; }).length + ' Gegner'; }
 function partyEnd(clear) {
   const P = Party; if (!P) return; Party = null; delete P.base.pty;
   if (P.net) snSend({ t: 'camp', op: 'pend', i: P.ci });
   if (clear) { enemies.forEach(function(e){ if (e.party) e.dead = true; }); raidBanner(); return; }
   raidBanner();
   if (P.stolen.k || P.stolen.c) showToast('🪸 Die Tintenbande hat ' + P.stolen.k + ' 🪸 · ' + P.stolen.c + ' 💎 geraubt – im Lager zurückholen!');
-  else showToast(!P.home ? '🏴 Du hast den Trupp der Tintenbande besiegt!' : '🏴 Der Trupp der Tintenbande zieht ab.');
+  else showToast(P.scout ? (!P.home ? '🏴 Du hast die Späher der Tintenbande besiegt!' : '🏴 Die Späher der Tintenbande ziehen ab.') : !P.home ? '🏴 Du hast den Trupp der Tintenbande besiegt!' : '🏴 Der Trupp der Tintenbande zieht ab.');
 }
 function partyClear() { partyEnd(true); }
 function partyAbort(i) { if (Party && Party.ci === i) partyEnd(true); }             // das Lager ist gefallen: sein Trupp löst sich auf (die geraubten Güter kommen aus dem Lager zurück)
@@ -19154,13 +19181,41 @@ function partyDraw(en, sx, sy) {
 }
 function partyArrow() {                                 // ⚔-Pfeil zum Trupp (Mitte der lebenden Einheiten), solange er noch nicht im Bild ist
   let x = 0, y = 0, n = 0; for (let i = 0; i < enemies.length; i++) { const e = enemies[i]; if (e.party && !e.dead) { x += e.x; y += e.y; n++; } }
-  if (n) edgeArrow(x / n, y / n, '230,90,160', 1, tr('⚔ Tintenbande'));
+  if (n) edgeArrow(x / n, y / n, '230,90,160', 1, tr(Party.scout ? '🔎 Späher' : '⚔ Tintenbande'));
 }
-function campArrow() {                                 // Pfeil am Bildschirmrand zum nächsten Lager, solange du draussen bist und es nicht schon im Bild ist
-  const n = campNearest(); if (!n || n.d > 3600) return;
-  const p = campPos(n.i), c = campC(n.i);
-  if (!Base.campHint && n.d < 3400) { Base.campHint = 1; showToast('🏴 Die Tintenbande hat ein Lager in der Nähe – folge dem Pfeil am Bildschirmrand.'); }
-  edgeArrow(p.x, p.y, '176,120,230', 0.9, tr(campDef(c).name));
+let campCompass = true;                                // M (allein): Lager-Pfeile an / aus
+function campArrow() {                                 // Pfeile am Bildschirmrand zu den 3 nächsten Lagern (stehend: lila, brennend 🔥: blass), mit Grösse ◆ und Abstand; auch in der Basis
+  if (!campCompass) return;
+  const ls = []; for (let i = 0; i < STRAT_CAMPS.length; i++) { const p = campPos(i); ls.push({ i: i, p: p, d: distXY(player.x, player.y, p.x, p.y) }); }
+  ls.sort(function(a, b){ return a.d - b.d; });
+  const n = campNearest();
+  if (n && !Base.campHint && n.d < 3400 && !stInBase(player.x, player.y)) { Base.campHint = 1; showToast('🏴 Die Tintenbande hat ein Lager in der Nähe – folge dem Pfeil am Bildschirmrand.'); }
+  for (let k = 0; k < 3; k++) {
+    const q = ls[k], c = campC(q.i), burn = c.d > 0, name = tr(campDef(c).name) + ' · ' + tr('{} m').replace('{}', Math.round(q.d / 100) * 100);
+    edgeArrow(q.p.x, q.p.y, burn ? '140,110,170' : '176,120,230', k ? 0.75 : 0.95, '◆'.repeat(c.s + 1) + (burn ? ' 🔥 ' : ' ') + name);
+  }
+}
+// Basis-Alarm (allein / online im Strategiemodus): letzter Treffer auf ein Gebäude, Zustand der Basis für die Leiste
+let stAlarm = { t: -99, x: 0, y: 0, name: '', hits: 0 };
+function stBaseHealth() {                              // { pct: Anteil der Lebenspunkte aller Gebäude, ruins, mb: Muschelburg in % }
+  let hp = 0, mx = 0, ruins = 0, mb = 100;
+  for (let i = 0; i < Base.buildings.length; i++) {
+    const b = Base.buildings[i]; if (b.nb) continue;
+    const m = stMaxHp(b); mx += m; if (b.ruin) ruins++; else hp += Math.min(m, Math.max(0, b.hp));
+    if (b.type === 'muschelburg') mb = Math.round(100 * Math.max(0, b.hp) / m);
+  }
+  return { pct: mx ? Math.round(100 * hp / mx) : 100, ruins: ruins, mb: mb };
+}
+function stAlarmHit(b) {                               // von stHurt: Position merken, beim ersten Treffer nach Ruhe Meldung + Ton
+  const w = stWorld(b), quiet = runTime - stAlarm.t > 8;
+  stAlarm.t = runTime; stAlarm.x = w.x; stAlarm.y = w.y; stAlarm.name = ST_B[b.type].name;
+  if (quiet) { showToast('⚠️ Deine Basis wird angegriffen!'); Sfx.alarm(); }
+}
+function stAlarmDraw() {                               // roter Rand + Pfeil zum getroffenen Gebäude, 4 s nach dem letzten Treffer
+  const a = 1 - (runTime - stAlarm.t) / 4; if (a <= 0) return;
+  const pul = 0.5 + 0.5 * Math.sin(runTime * 10);
+  ctx.save(); ctx.strokeStyle = 'rgba(255,50,50,' + (a * (0.25 + 0.3 * pul)) + ')'; ctx.lineWidth = 16; ctx.strokeRect(0, 0, SW, SH); ctx.restore();
+  edgeArrow(stAlarm.x, stAlarm.y, '255,70,70', 1.1, '⚠ ' + tr(stAlarm.name));
 }
 function campGround(sz) { const R = INK_CAMP[sz].R * ST_TILE; return stBitmap('inkg|' + sz, 2 * R, 2 * R, 0, function(g){ g.translate(R, R); inkCampGround(g, R, sz.length * 7 + 3); }); }
 function campText(g, t, x, y, col, size) {
@@ -19971,7 +20026,8 @@ function stHudBuild(h) {                         // die Leiste einmal bauen: Sym
   [['k', 'coral'], ['c', 'crystal'], ['xp', 'xp'], ['army', 'fish'], ['wave', 'wave']].forEach(function(p){
     const s = el('span', 'st-stat'), v = el('span', 'st-val'); s.appendChild(stHudIcon(p[1], 17)); s.appendChild(v); h.appendChild(s); stHudEls[p[0]] = v;
   });
-  const bs = el('span', 'st-stat st-bstat'), bv = el('span', 'st-val'); bs.appendChild(el('span', null, '🏗️')); bs.appendChild(bv); h.appendChild(bs); stHudEls.build = bv; stHudEls.buildBox = bs;     // 7.23: laufender Bau
+  const bs = el('span', 'st-stat st-bstat'), bv = el('span', 'st-val'); bs.appendChild(el('span', null, '🏗️')); bs.appendChild(bv); h.appendChild(bs); stHudEls.build = bv; stHudEls.buildBox = bs;
+  const hb = el('span', 'st-stat st-base'); hb.title = tr('Zustand der Basis'); h.appendChild(hb); stHudEls.base = hb;       // 8.1: Zustand der Basis (Gebäude heil, Ruinen, Muschelburg)     // 7.23: laufender Bau
 }
 function renderStageGrid() {
   const grid = UI['stage-grid'];
