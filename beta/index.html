@@ -4524,14 +4524,14 @@ const NET_HIT_SLOW = 2, NET_HIT_VAMPIR = 4;
 function applyDamageToEnemy(en, dmg, flags, src) {
   if (en.dead || en.predDead) return;
   if (en.raidB) { raidHit(en, dmg); return; }
-  if (en.inkG) { campFoeHit(en, dmg); return; }
-  if (en.front && (player.x - en.x) * en.face > 0) dmg *= 1 - en.front;                 // 8.0 (F3): Schildträger eines Trupps: -70 % von vorn (zum Blobi hin)                                          // 8.0 (F2): Wache oder Streife eines Lagers
+  if (en.inkG) { campFoeHit(en, dmg, src); return; }
+  if (en.front && !src && (player.x - en.x) * en.face > 0) dmg *= 1 - en.front;                 // 8.0 (F3): Schildträger eines Trupps: -70 % von vorn (zum Blobi hin)                                          // 8.0 (F2): Wache oder Streife eines Lagers
   if (en.raidG) { raidGuardHit(en, dmg); return; }                                      // Strategie-Überfall: ein Gebäude der überfallenen Basis
   if (!src && Net.sgMult !== 1) dmg *= Net.sgMult;                               // Schwarmgeist: +15 % auf deine eigenen Treffer
   if (en.isPlayer) { netQueuePvp(en, dmg, flags || 0); en.hitFlash = 0.12; Sfx.hit(); return; }   // PvP: ein Mitspieler (sein Spiel zieht die HP ab)
   if (!src && player && player.swallow) dmg = swallowBonus(en, dmg);              // verschluckt: deine Treffer zählen dreifach
   if (!src && Legend && isLegend(en)) { Legend.dealt += dmg; Legend.maxHp = en.maxHp; }   // Legende: dein Anteil zählt für die Belohnung
-  if (en.sf) { sfQueueHit(en, dmg); en.hitFlash = 0.12; if (!src) Sfx.hit(); netPredictHit(en, dmg); return; }   // N2: gemeinsamer Gegner der Strategiekarte: der Besitzer zieht die HP ab
+  if (en.sf) { sfQueueHit(en, dmg); en.hitFlash = 0.12; if (!src) Sfx.hit(); netPredictHit(en, dmg); if (en.predDead && !en.xpPaid) sfKillShare(en); return; }   // N2: gemeinsamer Gegner der Strategiekarte: der Besitzer zieht die HP ab
   if (en.remote) {                                                                // Gegner eines Mitspielers: sein Spiel zieht die HP ab …
     netQueueHit(en, dmg, flags || 0); en.hitFlash = 0.12; if (!src) Sfx.hit();
     netPredictHit(en, dmg);                                                       // … hier sieht man es aber gleich (Vorhersage)
@@ -16252,7 +16252,7 @@ function snReceive(data) {
   if (!m) return;
   if (m.t === 'welcome') {
     SN.id = m.id; SN.plot = m.plot | 0; SN.lastPlot = SN.plot; SN.pl = Array.isArray(m.pl) ? m.pl : null; SN.title = m.title || ''; SN.on = !!SN.pl && SN.plot >= 0; SN.tries = 0;
-    SN.peers.clear(); (m.players || []).forEach(snAddPeer); SN.cm = false; SN.cp = []; sfClear();
+    SN.peers.clear(); (m.players || []).forEach(snAddPeer); SN.cm = false; SN.cp = []; SN.sf = false; SN.ho = null; sfClear();
     SN.sendAt = 0; SN.layAt = 0; SN.lastLay = '';
     if (SN.on) showToast('🗺️ ' + SN.title + ' – dein Platz ist Nr. ' + (SN.plot + 1));
   }
@@ -16274,7 +16274,7 @@ function snReceive(data) {
 function snSend(o) { const ws = SN.ws; if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); } catch (e) {} } }
 // ---- N2: gemeinsame Gegner der Strategiekarte (HANDOFF 0.71). Der Besitzer meldet seine Gegner in der Nähe von Mitspielern ('fo', Weltkoordinaten),
 // die sehen sie (wie Mitspieler-Gegner im Koop: remoteEnemyList) und melden Treffer ('fh') zurück; der Besitzer zieht die HP ab.
-const SF = { out: new Map(), at: 0, hitAt: 0, R: 1500, MAX: 40, peers: new Map() };
+const SF = { uid: 0, out: new Map(), at: 0, hitAt: 0, R: 1500, MAX: 40, peers: new Map() };
 function sfClear() { SF.out.clear(); SF.peers.clear(); remoteEnemyList = []; }
 function sfDrop(id) { SF.peers.delete(id); sfRebuild(); }
 function sfRebuild() { const l = []; SF.peers.forEach(function(g){ g.enemies.forEach(function(en){ if (!en.dead) l.push(en); }); }); remoteEnemyList = l; }
@@ -16290,13 +16290,24 @@ function sfIn(m) {
   list.forEach(function(r){ const en = g.enemies.get(r[0]); if (en) { en.sx = r[2]; en.sy = r[3]; } });
   sfRebuild();
 }
+const SF_XP = { bud: 400, at: 0 };                      // Beute fuer Helfer: wer den Gegner eines Mitspielers erledigt, bekommt die XP; Obergrenze 40 XP / s (ein falscher Besitzer kann keine XP-Fabrik bauen)
+function sfKillShare(en) {
+  en.xpPaid = true; const now = performance.now(), def = ENEMY_TYPES[en.type];
+  SF_XP.bud = Math.min(400, SF_XP.bud + (now - SF_XP.at) / 1000 * 40); SF_XP.at = now;
+  const xp = Math.min(SF_XP.bud, Math.min(120, en.xp || (def && def.xp) || 0)); if (!(xp > 0) || gameState !== 'playing') return;
+  SF_XP.bud -= xp; spawnXpOrb(en.x, en.y, Math.round(xp));
+}
 function sfHits(m) {                                   // Mitspieler haben meine Gegner getroffen
   if (!Array.isArray(m.h) || gameState !== 'playing') return;
   for (let i = 0; i < Math.min(8, m.h.length); i++) {
     const r = m.h[i]; if (!Array.isArray(r) || !(r[1] > 0)) continue;
-    const en = enemies.find(function(e){ return e.id === r[0] && !e.dead && !e.remote; });
+    const en = enemies.find(function(e){ return e.id === r[0] && !e.dead && !e.remote; }) || campFoes.find(function(e){ return e.id === r[0] && !e.dead; });
     if (en) applyDamageToEnemy(en, r[1], 0, 'sf');
   }
+}
+function sfInkRec(u, ty, mode, dmg, o, ex) {            // Einheit der Tintenbande: Typnummer 1000 + Index, ex = { f: Blickrichtung, m: 0 steht / 1 schwimmt / 2 greift an / 3 traegt, ci, ro }
+  ex.f = u.face < 0 ? -1 : 1; ex.m = mode;
+  return [u.id, SF_INK + INK_KEYS.indexOf(ty), Math.round(u.x + o.x), Math.round(u.y + o.y), netR1(Math.max(0, u.hp)), netR1(u.maxHp), netR1(u.r), netR1(dmg), u.hitFlash > 0 ? 2 : 0, ex];
 }
 function sfTick(dt, now, o) {
   if (!SN.sf) return;
@@ -16307,11 +16318,17 @@ function sfTick(dt, now, o) {
   const near = [];
   SN.peers.forEach(function(pe){ if (pe.seen && !pe.ghost) near.push(pe); });
   if (near.length) {
-    const rec = [];
+    const rec = [], seen = function(en){ return near.some(function(pe){ return distXY(pe.x - o.x, pe.y - o.y, en.x, en.y) <= SF.R; }); };
+    for (let i = 0; i < campFoes.length && rec.length < SF.MAX; i++) {          // Wachen und Streifen des Lagers, dessen Wirt ich bin (campFoes gibt es nur dann)
+      const u = campFoes[i]; if (u.dead || !seen(u)) continue;
+      if (!u.id) u.id = 1e6 + (++SF.uid);
+      rec.push(sfInkRec(u, u.ty, u.atk > 0 ? 2 : Math.hypot(u.vx, u.vy) > 14 ? 1 : 0, u.dm, o, { ci: u.ci, ro: u.role }));
+    }
     for (let i = 0; i < enemies.length && rec.length < SF.MAX; i++) {
       const en = enemies[i];
-      if (en.dead || en.remote || en.proxyOf || en.stLegend || en.v2 || en.raidB || en.raidG || en.inkG || NET_TYPE_IDX[en.type] === undefined || !(en.maxHp > 0)) continue;
-      if (!near.some(function(pe){ return distXY(pe.x - o.x, pe.y - o.y, en.x, en.y) <= SF.R; })) continue;
+      if (en.dead || en.remote || en.proxyOf || en.stLegend || en.v2 || en.raidB || en.raidG || en.inkG || !(en.maxHp > 0)) continue;
+      if (en.party) { if (INK_TYPES[en.type] && seen(en)) rec.push(sfInkRec(en, en.type, en.carry ? 3 : en.contactTimer > 0.5 ? 2 : Math.hypot(en.pvx || 0, en.pvy || 0) > 14 ? 1 : 0, en.dmg, o, {})); continue; }
+      if (NET_TYPE_IDX[en.type] === undefined || !seen(en)) continue;
       const fl = (en.elite ? 1 : 0) | (en.hitFlash > 0 ? 2 : 0) | (en.shell ? 4 : 0);
       const r = netFullRec(en, fl, netR1(en.maxHp), netR1(en.r), netR1(en.dmg * (en.lead ? LEADER_DMG : 1)));
       r[2] = Math.round(en.x + o.x); r[3] = Math.round(en.y + o.y); rec.push(r);
@@ -18625,6 +18642,7 @@ const INK_TYPES = {
   drummer:     { name: 'Trommler',         pts: 2,   job: 'drum',   r: 13, hp: 26,  speed: 62,  dmg: 3,  xp: 4,  behavior: 'chase',  skin: '#7a3f94', aura: 0.2, auraR: 320 }, // +20 % Tempo für die Truppe um ihn
   chieftain:   { name: 'Häuptling',        pts: 12,  job: 'lead',   r: 30, hp: 900, speed: 52,  dmg: 26, xp: 60, behavior: 'chase',  skin: '#40205f' }                         // F5: Festungs-Boss (hier nur das Bild)
 };
+const INK_KEYS = Object.keys(INK_TYPES), SF_INK = 1000;      // N2: gemeinsame Einheiten der Tintenbande: Typnummer 1000 + Index in INK_KEYS
 const INK_ORDER = ['looter', 'shieldbearer', 'inkspitter', 'rammer', 'drummer', 'chieftain'];
 // Ziele je Aufgabe (plan 4.1): pick = Gebäudetypen, zu denen die Einheit zieht (Abzug in Kacheln vom Abstand), shun = Zuschlag für Truppen und den Blobi
 const INK_JOBS = {
@@ -19057,7 +19075,14 @@ function campSpawn(i, role, ty, n, fromShell) {
   const u = { inkG: true, type: 'inkunit', ty: ty, role: role, ci: i, name: d.name, x: x, y: y, hx: hx, hy: hy, r: d.r, hp: Math.round(d.hp * m.hp), vx: 0, vy: 0, face: 1, cd: 1 + Math.random(), wob: Math.random() * 6, hitFlash: 0, atk: 0, dead: false, a: a, orb: rr, dir: n % 2 ? 1 : -1 };
   u.maxHp = u.hp; u.dm = d.dmg * m.dm; campFoes.push(u);
 }
+function campHost(i) { return !(SN.on && SN.sf) || !SN.ho || SN.ho.get(i) === SN.id; }     // N2: online simuliert nur der Wirt des Lagers (Server, Protokoll 16) seine Wachen und Streifen; die anderen sehen Geister (`fo`)
+function campAdopt(i) {                                // Wirtswechsel: was ich eben als Geister sah, steht weiter (sonst kaemen besiegte Wachen zurueck)
+  const c = campC(i), now = performance.now(), g = [], p = []; let any = false;
+  SF.peers.forEach(function(q){ if (now - q.at > 3000) return; q.enemies.forEach(function(en, id){ if (en.dead || en.ci !== i || !en.ro) return; any = true; (en.ro === 'g' ? g : p).push(en.type); en.dead = true; q.enemies.delete(id); }); });
+  if (!any) return; c.g = g; c.p = p; if (!campMissing(c, 'g')) delete c.g; if (!campMissing(c, 'p')) delete c.p; sfRebuild();
+}
 function campWake(i) {                                 // das Lager ist nah: seine Wachen und Streifen stehen da (aus dem Zustand), ausserhalb gibt es sie nur als Zahl
+  if (SN.on && SN.sf) campAdopt(i);
   const c = campC(i); campAct[i] = 1;
   (c.g || campFull(c, 'g')).forEach(function(ty, n){ campSpawn(i, 'g', ty, n); });
   (c.p || campFull(c, 'p')).forEach(function(ty, n){ if (campFoes.filter(function(u){ return u.role === 'p'; }).length < CAMP_PATROL_MAX) campSpawn(i, 'p', ty, n); });
@@ -19065,9 +19090,9 @@ function campWake(i) {                                 // das Lager ist nah: sei
 function campDrop(i) { if (RD && RD.camp === i) campEnd(true); campFoes = campFoes.filter(function(u){ return u.ci !== i; }); campAct[i] = 0; }
 function campReset() { campEnd(true); campFoes = []; campAct = []; partyClear(); }
 function campHurt(f, dm) { if (f === player) { if (gameState === 'playing') damagePlayer(dm); } else raidFoeHurt(f, dm); }
-function campFoeHit(u, dmg) {
+function campFoeHit(u, dmg, src) {
   if (u.dead) return;
-  const d = INK_TYPES[u.ty]; if (d.front && (player.x - u.x) * u.face > 0) dmg *= 1 - d.front;       // Schildträger: -70 % von vorn
+  const d = INK_TYPES[u.ty]; if (d.front && !src && (player.x - u.x) * u.face > 0) dmg *= 1 - d.front;       // Schildträger: -70 % von vorn
   u.hp -= dmg; u.hitFlash = 0.12; Sfx.hit(); campC(u.ci).a = 0;
   if (u.hp <= 0) { u.dead = true; spawnBurst(u.x, u.y, d.skin, 12); spawnXpOrb(u.x, u.y, d.xp * 2); campKill(campC(u.ci), u.role, u.ty); }
 }
@@ -19179,7 +19204,9 @@ function campTick(dt) {
   for (let i = 0; i < STRAT_CAMPS.length; i++) {
     const c = campC(i), p = campPos(i), d = distXY(player.x, player.y, p.x, p.y);
     if (c.d > 0) { if (campAct[i]) campDrop(i); continue; }
-    if (!campAct[i] && d < CAMP_ACT) campWake(i); else if (campAct[i] && d > CAMP_FAR) campDrop(i);
+    const host = campHost(i);
+    if (campAct[i] && !host && !(RD && RD.camp === i)) campDrop(i);     // ein anderer Spieler ist Wirt geworden: meine Einheiten weichen seinen Geistern
+    if (!campAct[i] && d < CAMP_ACT && host) campWake(i); else if (campAct[i] && d > CAMP_FAR) campDrop(i);
     if (campAct[i] && campRecT <= 0) {                 // zurückgekehrte Wachen und Streifen schwimmen aus der Schlafmuschel
       for (const role of ['g', 'p']) {
         const t = campMissingUnit(c, role, i);
@@ -19192,7 +19219,7 @@ function campTick(dt) {
   if (!RD) {
     if (!alive || stInBase(player.x, player.y)) return;
     for (let i = 0; i < STRAT_CAMPS.length; i++) {
-      const c = campC(i); if (c.d > 0 || !campAct[i] || now < (campCool[i] || 0)) continue;
+      const c = campC(i); if (c.d > 0 || !(campAct[i] || (SN.on && SN.sf)) || now < (campCool[i] || 0)) continue;
       const p = campPos(i); if (distXY(player.x, player.y, p.x, p.y) < campDef(c).reach * ST_TILE + 260) { campBegin(i); break; }
     }
     return;
@@ -19316,7 +19343,7 @@ function partyStep(dt) {
   if (!alive) partyEnd(false);
 }
 function partyDraw(en, sx, sy) {
-  const mv = en.carry ? 'carry' : en.contactTimer > 0.5 ? 'attack' : Math.hypot(en.pvx || 0, en.pvy || 0) > 14 ? 'swim' : 'idle';
+  const mv = en.carry ? 'carry' : en.contactTimer > 0.5 || en.atkV ? 'attack' : Math.hypot(en.pvx || 0, en.pvy || 0) > 14 ? 'swim' : 'idle';
   inkUnitDraw(ctx, en.type, sx, sy, en.face, runTime + en.wobble * 0.1, mv, en.hitFlash > 0);
   if (en.hp < en.maxHp) campBar(ctx, sx - en.r, sy - en.r * 1.9, en.r * 2, en.hp / en.maxHp);
 }
@@ -21219,11 +21246,12 @@ function netApplyEnemies(pe, list, t) {
     }
     let en = pe.enemies.get(r[0]);
     if (!en) {
-      const type = NET_TYPES[r[1]] || 'qualle', isBoss = !!BOSS_TYPES[type], def = isBoss ? BOSS_TYPES[type] : ENEMY_TYPES[type];
-      en = { remote: true, owner: pe.id, peer: pe, rid: r[0], type: type, isBoss: isBoss, name: def.name, color: def.color, accessory: def.accessory,
+      const ik = r[1] >= SF_INK ? INK_KEYS[r[1] - SF_INK] : null, type = ik || NET_TYPES[r[1]] || 'qualle', isBoss = !ik && !!BOSS_TYPES[type], def = ik ? INK_TYPES[ik] : isBoss ? BOSS_TYPES[type] : ENEMY_TYPES[type];
+      en = { remote: true, owner: pe.id, peer: pe, rid: r[0], type: type, isBoss: isBoss, name: def.name, color: ik ? def.skin : def.color, accessory: def.accessory,
         x: r[2], y: r[3], r: 10, hp: 1, maxHp: 1, dmg: 0, hitFlash: 0, orbitHitTimer: 0, contactTimer: 0, slowTimer: 0, wobble: Math.random() * 10,
         phase: 1, state: 'walk', stT: 0, ang: 0, gap: 0, encounterNumber: 1, champ: null, champKey: '', cst: null, dAng: 0, lead: null, tg: null,
         frozen: false, dead: false, snaps: [] };
+      if (ik) { en.party = true; en.ink = true; en.xp = def.xp * 2; en.front = def.front; en.face = 1; en.pvx = 0; en.pvy = 0; }      // N2: Einheit der Tintenbande (gezeichnet wie ein Trupp)
       pe.enemies.set(r[0], en);
     }
     netPushSnap(en.snaps, t, r[2], r[3], 8);
@@ -21244,6 +21272,7 @@ function netApplyEnemies(pe, list, t) {
       }
     } else if (en.champ) { en.champ = null; en.champKey = ''; en.name = en.isBoss ? BOSS_TYPES[en.type].name : ENEMY_TYPES[en.type].name; }
     if (ex && ex.cs != null) { en.cst = NET_CST[ex.cs] || null; en.dAng = ex.da || 0; } else en.cst = null;
+    if (en.ink && ex) { en.face = ex.f === -1 ? -1 : 1; en.pvx = ex.m === 1 ? 30 : 0; en.atkV = ex.m === 2; en.carry = ex.m === 3; en.ci = ex.ci == null ? -1 : ex.ci | 0; en.ro = ex.ro === 'g' || ex.ro === 'p' ? ex.ro : ''; }
     if (en.isBoss && ex) {
       en.state = NET_STATES[ex.s] || 'walk'; en.stT = ex.st || 0; en.phase = ex.ph || 1; en.ang = ex.an || 0; en.gap = ex.gp || 0; en.encounterNumber = ex.n || 1;
       en.tgId = ex.tg || 0;
