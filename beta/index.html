@@ -1490,12 +1490,34 @@ body:has(.screen.active) #toast{top:auto !important;bottom:max(8px, env(safe-are
    Ein Spiel von Blobigames
    ============================================================ */
 
+// ---------- Strategie-Testmodus (Spieltest 12-05): ?strat=1 startet eine WEGWERF-Basis, die nichts liest und nichts speichert ----------
+// Parameter: mb 1-10 (Muschelburg), coral, crystal, xp, bl (Gebäudestufe), towers 0|1, walls N, troops N, camps near|<Abstand>|off,
+// time <Minuten> (Lager altern), party now|<s> (Kriegstrupp), wave now|<s>, waves N (schon bestandene Wellen), god 1. Ohne ?strat=1 ist SBX null und nichts ändert sich.
+// Sicherheit: Storage nur im Speicher (nichts aus localStorage, nichts hinein), accOn() immer false, fetch / WebSocket / sendBeacon aus (kein Server, kein Netz).
+const SBX = (function(){
+  try {
+    const q = new URLSearchParams(location.search); if (q.get('strat') !== '1') return null;
+    const num = function(k, d, lo, hi){ const v = parseFloat(q.get(k)); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+    const sec = function(k){ const v = q.get(k); return v === null ? null : v === 'now' ? 0.5 : Math.max(0.5, parseFloat(v) || 0.5); };
+    const mb = Math.round(num('mb', 3, 1, 10)), cm = q.get('camps'), party = sec('party');
+    const o = { mb: mb, coral: Math.round(num('coral', 500, 0, 1e6)), crystal: Math.round(num('crystal', 50, 0, 1e5)), xp: Math.round(num('xp', 200, 0, 1e6)), bl: Math.round(num('bl', mb, 1, mb)),
+      towers: q.get('towers') !== '0', walls: Math.round(num('walls', 8, 0, 40)), troops: q.get('troops') === null ? -1 : Math.round(num('troops', 0, 0, 36)),
+      near: cm === 'off' ? false : cm === 'near' || (cm === null && party !== null) ? true : parseFloat(cm) > 0 ? parseFloat(cm) : false,
+      time: num('time', 0, 0, 600), party: party, wave: sec('wave'), waves: Math.round(num('waves', 0, 0, 500)), god: q.get('god') === '1' };
+    try { window.fetch = function(){ return Promise.reject(new Error('Testmodus: kein Netz')); }; } catch (e) {}
+    try { window.WebSocket = function(){ throw new Error('Testmodus: kein Netz'); }; } catch (e) {}
+    try { navigator.sendBeacon = function(){ return false; }; } catch (e) {}
+    return o;
+  } catch (e) { return null; }
+})();
+
 // ---------- Persistenter Speicher (mit sicherem Fallback) ----------
 const MemoryFallback = {};
 let storageAvailable = true;
 try { localStorage.setItem('__bs_t', '1'); localStorage.removeItem('__bs_t'); } catch (e) { storageAvailable = false; }
 const Storage = {
   get(key, fallback) {
+    if (SBX) return (key in MemoryFallback) ? MemoryFallback[key] : fallback;      // Testmodus: nur Speicher
     try {
       const raw = localStorage.getItem(key);
       return raw !== null ? JSON.parse(raw) : fallback;
@@ -1505,6 +1527,7 @@ const Storage = {
     }
   },
   set(key, value) {
+    if (SBX) { MemoryFallback[key] = value; return; }
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch (e) {
@@ -1565,7 +1588,7 @@ function statsMode() {
 }
 function statsUrl(path) { return (Stats.test ? netServerBase() : ONLINE_SERVER.replace(/\/+$/, '')) + path; }
 function statsLive() {
-  if (!STATS_ON) return false;
+  if (!STATS_ON || SBX) return false;
   try {
     if (typeof location === 'undefined' || typeof navigator === 'undefined' || typeof crypto === 'undefined' || !crypto.getRandomValues || typeof fetch !== 'function') return false;
     if (/[?&]stats=test(&|$)/.test(location.search || '') && netServerBase() !== ONLINE_SERVER.replace(/\/+$/, '')) { Stats.test = true; return true; }   // nur Tests, nur an localhost
@@ -2151,6 +2174,7 @@ function persistSave() { Storage.set('blobfischSurvivorsSave', save); if (typeof
 const I18N_DATA = [["Blobfish Survivors – Blobigames","Blobfish Survivors – Blobigames","Blobfish Survivors – Blobigames"],
 ["💥 Riffbruch! Der Panzerkern liegt frei – jetzt zuschlagen!","💥 Reef Break! The shell core is exposed – strike now!","💥 Розлом рифу! Ядро панцира відкрите – бий зараз!"],
 ["Eine Legende des Riffs","A legend of the reef","Легенда рифу"],
+["Testmodus – nichts wird gespeichert","Test mode – nothing is saved","Тестовий режим – нічого не зберігається"],
 ["Überlebe endlose Wellen im tiefen Ozean.","Survive endless waves in the deep ocean.","Виживи в нескінченних хвилях глибокого океану."],
 ["⚠ Speichern nicht möglich – Fortschritt geht beim Schliessen verloren.","⚠ Saving is not possible – your progress is lost when you close the game.","⚠ Збереження неможливе – прогрес зникне, коли ти закриєш гру."],
 ["Weiterspielen","Continue","Продовжити"],
@@ -9105,6 +9129,42 @@ const LEG_SFX_M = {
 ['wake', 'growl', 'thud', 'crash', 'stagger', 'death'].forEach(function(n) { const base = LEG_SFX[n]; LEG_SFX[n] = function() { const b = legendBoss(); return b && b.type === 'magmaros' ? LEG_SFX_M[n]() : base(); }; });
 LEG_SFX.steam = function() { if (!sfxReady('lgsteam', 400)) return; sn({ hp: 2200, f2: 1200, d: 0.9, v: 0.05, a: 0.05, rv: 0.2 }); };
 // Sandbox (Entwicklung): ?legend=atollon&v2=1&hp=0.1&god=1&seed=7 startet einen Lauf mit nur dieser Legende; keine Belohnung, kein Abzeichen
+// Strategie-Testmodus (?strat=1, siehe SBX oben): eine Wegwerf-Basis auf Muschelburg `mb` mit passenden Gebäuden, Truppen, Lagern; nichts wird gelesen oder gespeichert
+function stratSandboxBoot() {
+  if (!SBX) return;
+  const o = SBX, b = stNewBase(), h = Math.floor(ST_MB[o.mb].grid / 2), cells = [];
+  b.mb = o.mb; b.lastAt = Date.now(); b.res = { k: o.coral, c: o.crystal, xp: o.xp }; b.waves = o.waves; b.camps = {}; Base = b; campCache = null;
+  for (let y = -h; y <= h; y++) for (let x = -h; x <= h; x++) cells.push([x, y]);
+  const ang = function(c){ return Math.atan2(c[1], c[0]); }, cheb = function(c){ return Math.max(Math.abs(c[0]), Math.abs(c[1])); };
+  const inner = cells.slice().sort(function(a, c){ return cheb(a) - cheb(c) || ang(a) - ang(c); }), outer = cells.filter(function(c){ return cheb(c) >= h - 2; }).sort(function(a, c){ return ang(a) - ang(c); });
+  const put = function(type, spots){ for (const s of spots) if (stFree(type, s[0], s[1])) { b.buildings.push({ id: b.nextId++, type: type, lv: o.bl, x: s[0], y: s[1], hp: 1 }); return true; } return false; };
+  const rot = function(i, n){ const k = Math.floor((i + 0.5) * outer.length / n); return outer.slice(k).concat(outer.slice(0, k)); };
+  const TOWERS = ['harpunenturm', 'blasenkanone', 'tintenwerfer', 'elektroaal', 'korallenspeer'];
+  Object.keys(ST_B).forEach(function(t){
+    const d = ST_B[t]; if (d.from > o.mb || t === 'muschelburg' || t === 'korallenmauer' || t === 'stachelfalle') return;
+    const isT = TOWERS.indexOf(t) >= 0, n = isT ? (o.towers ? d.max(o.mb) : 0) : d.max(o.mb), have = b.buildings.filter(function(x){ return x.type === t; }).length;
+    for (let i = have; i < n; i++) if (!put(t, isT ? rot(i, n) : inner)) break;
+  });
+  if (o.towers && o.mb >= 3) for (let i = 0, n = Math.min(ST_B.stachelfalle.max(o.mb), 6); i < n; i++) put('stachelfalle', rot(i + 0.5, n));
+  if (o.mb >= 2) for (let i = 0; i < o.walls; i++) put('korallenmauer', cells.filter(function(c){ return c[1] === -h; }));
+  b.buildings.forEach(function(x){ x.lv = x.type === 'muschelburg' ? o.mb : Math.min(x.lv, o.mb); x.hp = stMaxHp(x); });
+  const kinds = Object.keys(ST_T).filter(function(t){ return ST_T[t].from <= o.mb; }), nt = o.troops >= 0 ? o.troops : o.mb >= 2 ? Math.min(2 * o.mb + 2, 14) : 0;
+  for (let i = 0; i < nt && kinds.length; i++) b.troops.push({ type: kinds[i % kinds.length] });
+  for (let i = 0; i < STRAT_CAMPS.length; i++) campC(i);
+  if (o.time > 0) campClock(o.time * 60, false);
+  if (o.party !== null) {                                // das nächste Lager schickt nach `party` s einen Trupp
+    let go = -1; for (let i = 0; i < STRAT_CAMPS.length; i++) if (!(campC(i).d > 0) && (go < 0 || partyReach(i) < partyReach(go))) go = i;
+    if (go >= 0) { campC(go).w = o.party; b.pcd = 0; }
+  }
+  Storage.set(STRAT_KEY, b);
+  startStrategy();
+  if (!strategyMode) return;
+  if (o.wave !== null) stWaveT = o.wave;
+  if (o.god) player.hp = player.maxHp = 1e9;
+  const bn = document.createElement('div'); bn.id = 'sbx-banner'; bn.textContent = 'Testmodus – nichts wird gespeichert';
+  bn.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99999;background:#c0392b;color:#fff;font:bold 13px sans-serif;padding:3px 14px;border-radius:0 0 8px 8px;pointer-events:none;opacity:.92';
+  document.body.appendChild(bn);
+}
 function legSandboxBoot() {
   let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
   const t = q.get('legend'); if (!t || !BOSS_TYPES[t] || !BOSS_TYPES[t].legend) return;
@@ -15374,12 +15434,13 @@ function accLoad() {
   if (Acc && !/^[\w-]+\.[\w-]+$/.test(Acc.token || '')) Acc = null;
 }
 function accStore() {
+  if (SBX) return;
   try {
     localStorage.removeItem(ACC_KEY); sessionStorage.removeItem(ACC_KEY);
     if (Acc) (Acc.stay === false ? sessionStorage : localStorage).setItem(ACC_KEY, JSON.stringify(Acc));
   } catch (e) { /* kein Speicher: nur für diese Seite angemeldet */ }
 }
-function accOn() { return !!(Acc && Acc.token); }
+function accOn() { return !SBX && !!(Acc && Acc.token); }
 function accDevice() {
   const ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
   const b = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
@@ -18875,6 +18936,10 @@ function campPos(i) {                                  // Platz des Lagers in de
   if (!campCache || campCache.gi !== key) {
     const a = (gi % 2) * 0.5 / CAMP_RING_N[gi] * 6.2832, o = snOrigin(), px = net ? o.x : Math.round(Math.cos(a) * CAMP_RING_R[gi]), py = net ? o.y : Math.round(Math.sin(a) * CAMP_RING_R[gi]);   // online: dein Platz auf der gemeinsamen Karte
     campCache = { gi: key, pts: STRAT_CAMPS.map(function(q){ return { x: q[0] - px, y: q[1] - py }; }) };
+    if (SBX && SBX.near) {                              // Testmodus: alle Lager rücken zusammen, das nächste liegt dann `near` Pixel von der Basis (Massstab um die Basis)
+      const D = SBX.near > 1 ? SBX.near : Math.max(1200, (stHalf() + 0.5) * ST_TILE + 700), d0 = Math.min.apply(null, campCache.pts.map(function(q){ return Math.hypot(q.x, q.y); })), f = Math.min(1, D / d0);
+      campCache.pts.forEach(function(q){ q.x = Math.round(q.x * f); q.y = Math.round(q.y * f); });
+    }
   }
   return campCache.pts[i];
 }
@@ -22856,6 +22921,7 @@ function netHudBoss() {
 
 document.addEventListener('DOMContentLoaded', function(){
   initUI();
+  stratSandboxBoot();                                  // nur mit ?strat=1: Strategie-Testmodus (Wegwerf-Basis, nichts wird gespeichert)
   legSandboxBoot();                                    // nur mit ?legend=…: Legenden-Sandbox (Entwicklung)
   statsInit();                                         // Statistik (7.27): sendet nie von file://, localhost oder in Tests
   accRefresh();                                        // angemeldet: Spielstand vom Server holen (7.2)
