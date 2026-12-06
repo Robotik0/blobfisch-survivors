@@ -9082,13 +9082,15 @@ function legDrawPicS(e, x, y, ang, s) { ctx.save(); ctx.translate(x, y); ctx.rot
 function kmNeck(P, Rv, st, g, k, dv) {   // Hals: ein fleischiger Stiel durch die Kettenpunkte (Catmull-Rom), zum Kopf schmal, eine Drüsenschwellung, rund schattiert, Ringfalten, Ader (Phase 3 leuchtet sie)
   const Q = [], n0 = P.length, cr = function(a, b, c, d, t) { const t2 = t * t, t3 = t2 * t; return [0.5 * (2 * b[0] + (c[0] - a[0]) * t + (2 * a[0] - 5 * b[0] + 4 * c[0] - d[0]) * t2 + (3 * b[0] - a[0] - 3 * c[0] + d[0]) * t3), 0.5 * (2 * b[1] + (c[1] - a[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1]) * t2 + (3 * b[1] - a[1] - 3 * c[1] + d[1]) * t3)]; };
   for (let i = 0; i < n0 - 1; i++) for (let s = 0; s < 3; s++) Q.push(cr(P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(n0 - 1, i + 2)], s / 3)); Q.push(P[n0 - 1]);
-  const n = Q.length, kf = 0.85 + 0.3 * bhash(k * 3.7 + 1), w0 = Rv * 0.125 * kf * (0.4 + 0.6 * g), w1 = Rv * 0.07 * kf * (0.4 + 0.6 * g), gb = 0.3 + 0.35 * bhash(k * 5.1 + 2), U = [], p = new Path2D(), lo = GFX.ql < 4;
+  const n = Q.length, kf = 0.85 + 0.3 * bhash(k * 3.7 + 1), w0 = Rv * 0.125 * kf * (0.4 + 0.6 * g), w1 = Rv * 0.07 * kf * (0.4 + 0.6 * g), gb = 0.3 + 0.35 * bhash(k * 5.1 + 2), U = [], lo = GFX.ql < 4;
   for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, s = i / (n - 1), w = (w0 + (w1 - w0) * s) * (1 + 0.3 * Math.exp(-(s - gb) * (s - gb) / 0.005)); U.push([(b[0] - a[0]) / l, (b[1] - a[1]) / l, w]); }
-  for (let i = 0; i < n; i++) { const u = U[i]; if (i) p.lineTo(Q[i][0] - u[1] * u[2], Q[i][1] + u[0] * u[2]); else p.moveTo(Q[i][0] - u[1] * u[2], Q[i][1] + u[0] * u[2]); }
-  const aE = Math.atan2(U[n - 1][0], -U[n - 1][1]), a0 = Math.atan2(U[0][0], -U[0][1]);
-  p.arc(Q[n - 1][0], Q[n - 1][1], U[n - 1][2], aE, aE - Math.PI, true);
-  for (let i = n - 1; i >= 0; i--) { const u = U[i]; p.lineTo(Q[i][0] + u[1] * u[2], Q[i][1] - u[0] * u[2]); }
-  p.arc(Q[0][0], Q[0][1], U[0][2], a0 + Math.PI, a0, true); p.closePath();
+  const aE = Math.atan2(U[n - 1][0], -U[n - 1][1]), a0 = Math.atan2(U[0][0], -U[0][1]), rim = Math.max(1.2, Rv * 0.025);
+  const outl = function(d) { const p = new Path2D(), W = function(i) { return Math.max(0.5, U[i][2] - Math.min(d, U[i][2] * 0.4)); };   // Umriss, um d nach innen versetzt (d = 0: der Hals selbst)
+    for (let i = 0; i < n; i++) { const u = U[i], w = W(i); if (i) p.lineTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); else p.moveTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); }
+    p.arc(Q[n - 1][0], Q[n - 1][1], W(n - 1), aE, aE - Math.PI, true);
+    for (let i = n - 1; i >= 0; i--) { const u = U[i], w = W(i); p.lineTo(Q[i][0] + u[1] * w, Q[i][1] - u[0] * w); }
+    p.arc(Q[0][0], Q[0][1], W(0), a0 + Math.PI, a0, true); p.closePath(); return p; };
+  const p = outl(0);
   const line = function(kx, ky) { ctx.beginPath(); for (let i = 0; i < n; i++) { const w = U[i][2], x = Q[i][0] + kx * w, y = Q[i][1] + ky * w; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); };
   ctx.save(); ctx.translate(7, 12); ctx.fillStyle = 'rgba(0,8,4,' + (0.3 * (1 - dv)) + ')'; ctx.fill(p); ctx.restore();
   ctx.save(); ctx.fillStyle = KM.sk[st]; ctx.fill(p); ctx.clip(p); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -9099,7 +9101,7 @@ function kmNeck(P, Rv, st, g, k, dv) {   // Hals: ein fleischiger Stiel durch di
       rp.moveTo(x - u[1] * w, y + u[0] * w); rp.quadraticCurveTo(x + u[0] * w * b, y + u[1] * w * b, x + u[1] * w, y - u[0] * w); lp.moveTo(x - u[1] * w + u[0] * 2, y + u[0] * w + u[1] * 2); lp.quadraticCurveTo(x + u[0] * (w * b + 2), y + u[1] * (w * b + 2), x + u[1] * w + u[0] * 2, y - u[0] * w + u[1] * 2); }
     ctx.strokeStyle = 'rgba(4,10,2,0.42)'; ctx.lineWidth = Math.max(1, w1 * 0.16); ctx.stroke(rp); ctx.strokeStyle = 'rgba(214,230,170,0.16)'; ctx.lineWidth = Math.max(1, w1 * 0.1); ctx.stroke(lp); }
   ctx.strokeStyle = st >= 1 ? 'rgba(' + KM.gl + ',' + (st === 2 ? 0.55 : 0.4) + ')' : 'rgba(80,26,40,0.35)'; ctx.lineWidth = Math.max(1, Rv * 0.014); line(0.12, -0.05);   // Ader
-  ctx.strokeStyle = 'rgba(4,10,2,0.4)'; ctx.lineWidth = Math.max(2.4, Rv * 0.05); ctx.stroke(p);   // kein Umriss: weicher Abfall am Rand
+  const rp = new Path2D(p); rp.addPath(outl(rim)); ctx.fillStyle = 'rgba(4,10,2,0.4)'; ctx.fill(rp, 'evenodd');   // kein Umriss: weicher dunkler Abfall am Rand (Füllung statt Strich: billiger)
   ctx.restore();
   return { Q: Q, U: U, ang: Math.atan2(U[n - 1][1], U[n - 1][0]) };
 }
@@ -9153,7 +9155,7 @@ function drawLegKelp(en, sx, sy) {   // A3: Hälse + Wedel, Stümpfe, Stamm, Fal
         ctx.fillStyle = 'rgba(52,40,20,' + (0.8 * dv) + ')'; ctx.beginPath(); ctx.ellipse(x, y, r * 1.3, r, 0, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(150,130,90,' + (0.35 * dv) + ')'; ctx.beginPath(); ctx.ellipse(x - r * 0.3, y - r * 0.35, r * 0.6, r * 0.35, 0, 0, TAU); ctx.fill(); } }
     ctx.globalAlpha = 1;
     if (dv > 0.5) return;
-    const Q = nk.Q, U = nk.U, m = Q.length, fn = ql >= 4 ? 3 : 5;
+    const Q = nk.Q, U = nk.U, m = Q.length, fn = ql >= 4 ? 3 : 4;
     for (let i = 0; i < fn; i++) { const s = 0.2 + 0.68 * (i + 0.3 * bhash(h.k * 7 + i)) / fn, j = Math.min(m - 1, Math.round(s * (m - 1))), u = U[j], sd = (i + h.k) % 2 ? 1 : -1, a = Math.atan2(u[1], u[0]) + sd * (1.0 + 0.25 * Math.sin(tm * 1.3 + i + h.k) + 0.3 * bhash(h.k + i * 3)) + (sd > 0 ? 0 : 0);
       legDrawPicS(legPartPic(en, 'frond' + ((h.k + i) % 3), st), Q[j][0] - u[1] * u[2] * sd * 0.6, Q[j][1] + u[0] * u[2] * sd * 0.6, a, (1.05 - s * 0.45) * g * (0.75 + 0.4 * bhash(h.k * 3 + i))); nd++; }
   });
