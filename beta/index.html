@@ -4660,7 +4660,7 @@ function bossDeathFx(en) {
   spawnBurst(en.x, en.y, '#ffffff', 18);
   spawnBurst(en.x, en.y, en.color, 30);
   particles.push({ x: en.x, y: en.y, isRing: true, life: 0.9, maxLife: 0.9, r: en.r, grow: 520, color: BOSS_AURA[en.type] || '255,230,180' });
-  bossCorpses.push({ type: en.type, x: en.x, y: en.y, r: en.r, color: en.color, phase: en.phase || 3, face: en.face || 1, t: 0, life: BOSS_CORPSE_LIFE, tilt: en.tilt || 0, ch: en.champ ? en.champ[0] : null });
+  if (!en.v2) bossCorpses.push({ type: en.type, x: en.x, y: en.y, r: en.r, color: en.color, phase: en.phase || 3, face: en.face || 1, t: 0, life: BOSS_CORPSE_LIFE, tilt: en.tilt || 0, ch: en.champ ? en.champ[0] : null });
   Sfx.boss();
 }
 let bossCorpses = [];
