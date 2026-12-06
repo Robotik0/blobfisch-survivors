@@ -9179,7 +9179,7 @@ function drawLegKelp(en, sx, sy) {   // A3: Hälse + Wedel, Stümpfe, Stamm, Fal
     if (dk > 0.5) bkHalo(ctx, bx, by, Rv * (0.6 + 2.2 * (1 - dk)), KM.sp, 0.5 * (dk - 0.5) * 2 * (1 - dk) * 4); }
   en.heads.forEach(function(h) {   // Köpfe: heben sich beim Ausholen (grösser, Schatten weiter weg), Kiefer öffnen sich; festgesteckt = gelber Ring (doppelter Schaden)
     if (h.grow < 0.1) return; const nk = NK[h.k]; if (!nk) return; const Q = nk.Q, t1 = Q[Q.length - 1], tq = h.act ? null : (h.tgt != null ? ps.find(function(p) { return p.id === h.tgt; }) : null);
-    const ta = h.act ? Math.atan2(h.act.ay - oy - t1[1], h.act.ax - ox - t1[0]) : (tq ? Math.atan2(tq.y - oy - t1[1], tq.x - ox - t1[0]) : Math.atan2(t1[1] - by, t1[0] - bx)), fa = KM_FA[h.k], ang = fa == null ? ta : fa + Math.atan2(Math.sin(ta - fa), Math.cos(ta - fa)) * 0.2; KM_FA[h.k] = ang; hs = 0.9 + 0.2 * bhash(h.k * 7.7 + 3), s = (0.5 + 0.5 * h.grow) * (1 + 0.35 * h.lift) * hs;
+    const ta = h.act ? Math.atan2(h.act.ay - oy - t1[1], h.act.ax - ox - t1[0]) : (tq ? Math.atan2(tq.y - oy - t1[1], tq.x - ox - t1[0]) : Math.atan2(t1[1] - by, t1[0] - bx)), fa = KM_FA[h.k], ang = fa == null ? ta : fa + Math.atan2(Math.sin(ta - fa), Math.cos(ta - fa)) * 0.2; KM_FA[h.k] = ang; const hs = 0.9 + 0.2 * bhash(h.k * 7.7 + 3), s = (0.5 + 0.5 * h.grow) * (1 + 0.35 * h.lift) * hs;
     const dv = h.dive || 0, A = h.act, calm = en.collapse > 0 || en.dying > 0;
     let op = 0.06 + 0.05 * Math.sin(tm * 1.7 + h.k * 2.3);   // atmet: ein schmaler leuchtender Spalt
     if (A && A.kind === 'spit') op = Math.max(op, 0.12 + 0.6 * h.lift); else if (A && A.kind === 'pod') op = Math.max(op, 0.55 * h.lift); else if (h.lift > 0) op = Math.max(op, 0.45 * h.lift);
