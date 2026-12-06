@@ -9035,10 +9035,22 @@ function kmThickPaint(g) {   // Wilder Wald (Phase 4): Dickicht über der ganzen
   for (let i = 0; i < 90; i++) { const a = bhash(i + 2200) * TAU, d = R * Math.sqrt(bhash(i + 2201)) * 0.95, x = Math.cos(a) * d, y = Math.sin(a) * d, b = bhash(i + 2202) * TAU, l = 14 + 12 * bhash(i + 2203); g.fillStyle = KM.thorn; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x - Math.sin(b) * 3, y + Math.cos(b) * 3); g.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); g.lineTo(x + Math.sin(b) * 3, y - Math.cos(b) * 3); g.fill(); g.globalAlpha = 1; }
   orgSpots(g, 2300, 40, 0, 0, R * 0.9, R * 0.9, 8, 22, KM.sp, 0.08, 0.2);
 }
+function legFloorBlit(key, e, dx, dy, f, k) {   // A3 Leistung: den gebackenen Boden einmal auf Bildschirmgröße skalieren, dann jedes Bild nur 1:1 kopieren (das skalierte Zeichnen des großen Bildes kostete ohne GPU ~150 ms je Bild); false = altes Zeichnen (Auftritt, Zoom läuft, Drehung)
+  const m = ctx.getTransform(); if (k < 1 || m.b || m.c) return false;
+  const s = f * m.a, q = Math.round(s * 1000); if (legFloorBlit.q !== q) { legFloorBlit.q = q; return false; }   // erst wenn der Maßstab zwei Bilder lang steht
+  const T = 512, w = Math.ceil(e.w * s), h = Math.ceil(e.h * s), kx = e.c.width / w, ky = e.c.height / h, px = Math.round(dx * m.a + m.e), py = Math.round(dy * m.d + m.f), cw = ctx.canvas.width, ch = ctx.canvas.height;   // Kacheln: ein ganzes Bild dieser Grösse bliebe nicht auf der Grafikkarte
+  e.used = renderFrame; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let ty = Math.max(0, Math.floor(-py / T)); ty * T < h && py + ty * T < ch; ty++) for (let tx = Math.max(0, Math.floor(-px / T)); tx * T < w && px + tx * T < cw; tx++) {
+    const tk = key + '|' + q + '|' + tx + '|' + ty, tw = Math.min(T, w - tx * T), th = Math.min(T, h - ty * T); let c = bossPool.get(tk);
+    if (!c) { const cv = document.createElement('canvas'); cv.width = tw; cv.height = th; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(e.c, tx * T * kx, ty * T * ky, tw * kx, th * ky, 0, 0, tw, th); c = { c: cv, g: g, used: 0 }; bossPool.set(tk, c); }
+    c.used = renderFrame; ctx.drawImage(c.c, px + tx * T, py + ty * T);
+  }
+  ctx.restore(); return true;
+}
 function drawKelpFloor(sx, sy, R, er, lb) {   // Lichtung gebacken (nur der sichtbare Ausschnitt), dazu wiegende Tangspitzen am Rand
   const k = Math.min(1, er / 0.4), ph = (lb.phase || 1) >= 3 ? 1 : 0, S = LEG_R + 90, e = atoPic('kfloor' + ph, S * 2, S * 2, S, S, kmFloorPaint(ph)), f = R * (0.7 + 0.3 * k) / LEG_R;
   const dx = sx - e.ox * f, dy = sy - e.oy * f, dw = e.w * f, dh = e.h * f, x0 = Math.max(dx, 0), y0 = Math.max(dy, 0), x1 = Math.min(dx + dw, W), y1 = Math.min(dy + dh, H);
-  if (x1 > x0 && y1 > y0) { const kx = e.c.width / dw, ky = e.c.height / dh; ctx.save(); ctx.globalAlpha = k; ctx.drawImage(e.c, (x0 - dx) * kx, (y0 - dy) * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0); ctx.restore(); }
+  if (x1 > x0 && y1 > y0 && !legFloorBlit('kfloorS' + ph, e, dx, dy, f, k)) { const kx = e.c.width / dw, ky = e.c.height / dh; ctx.save(); ctx.globalAlpha = k; ctx.drawImage(e.c, (x0 - dx) * kx, (y0 - dy) * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0); ctx.restore(); }
   if (k < 1 || GFX.ql >= 4) return;
   const TAU = 6.2832, n = 40, tm = runTime, RR = R; ctx.save(); ctx.lineCap = 'round';
   for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.04, bx = sx + Math.cos(a) * RR, by = sy + Math.sin(a) * RR; if (bx < -150 || by < -150 || bx > W + 150 || by > H + 150) continue;
