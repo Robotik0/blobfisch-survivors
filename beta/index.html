@@ -8104,7 +8104,8 @@ function legPartDef(en, name, Rv) {   // Masse in Welt-Einheiten; Ursprung (ox, 
   if (en.type === 'magmaros') return name === 'torso' ? { w: Rv * 2.8, h: Rv * 3.6, ox: Rv * 1.4, oy: Rv * 2.4, o: {} } : { w: Rv * 1.7, h: Rv * 1.7, ox: Rv * 0.55, oy: Rv * 0.85, o: {} };
   if (en.type === 'tangmutter') { if (name === 'trunk') return { w: Rv * 4, h: Rv * 4, ox: Rv * 2, oy: Rv * 2, o: {} }; if (name === 'head') return { w: Rv * 1.3, h: Rv * 1.3, ox: Rv * 0.65, oy: Rv * 0.65, o: {} }; return { w: Rv * 0.8, h: Rv * 0.5, ox: 0, oy: Rv * 0.25, o: {} }; }
   if (name === 'shell') { const w = Rv * 2.2, h = Rv * 2.3; return { w: w, h: h, ox: w / 2, oy: h / 2, o: { part: 'shell', rot: 1 } }; }
-  if (name === 'head') { const w = Rv * 1.6, h = Rv * 1.6; return { w: w, h: h, ox: w / 2, oy: h / 2, o: { part: 'head', rot: 1 } }; }
+  if (name === 'head') { const w = Rv * 1.9, h = Rv * 1.9;   // A1b: Platz für die vorragende Hakenspitze (0,9 Rv)
+    return { w: w, h: h, ox: w / 2, oy: h / 2, o: { part: 'head', rot: 1 } }; }
   if (name === 'neck') { const len = d.neck.lens[0] * r, wd = Rv * 0.17; return { w: len * 1.2 + pad, h: wd * 2.8, ox: pad / 2, oy: wd * 1.4, o: { part: 'neck', len: len, wd: wd } }; }
   const k = name.slice(0, 2), up = name.slice(3) === 'u', L = d[k], len = L.lens[up ? 0 : 1] * r, hind = k[0] === 'b', wd = Rv * (hind ? (up ? 0.22 : 0.25) : (up ? 0.17 : 0.2)) * (k === 'bl' ? 1.08 : 1);
   return up ? { w: len * 1.2 + pad, h: wd * 2.8, ox: pad / 2, oy: wd * 1.4, o: { part: 'upper', len: len, wd: wd } } : { w: len * 1.9 + pad, h: wd * 4.4, ox: pad / 2, oy: wd * 2.2, o: { part: 'paddle', len: len, wd: wd } };
@@ -8130,115 +8131,158 @@ function legWarm(en) {   // ein Teil-Bild je Schritt vorbacken (alle Schadensstu
   try { if (en.warm.i < n) { const k = en.warm.i++; legPartPic(en, names[k % names.length], (k / names.length) | 0); } else if ((renderFrame & 31) === 0) for (let k = 0; k < n; k++) { const e = bossPool.get('leg|' + en.type + '|' + names[k % names.length] + '|' + ((k / names.length) | 0) + '|' + Math.round(en.r * bossVisOf(en.type)) + '|' + Math.max(0.5, Math.min(2, Math.round(bossBake() * 4) / 4))); if (e) e.used = renderFrame; } } catch (err) { en.warm.i = n; }
 }
 // ---- A1 Kunstdurchgang (HANDOFF 0.72): Atollon im 7.16-Hautstil. Jedes Teil wird einmal gebacken (legPartPic) und nur bewegt; drawAtollon bleibt für den alten Kampf ----
-const ATO = { sk: '#67814f', ln: '#173230', cor: ['#ff7a5c', '#ffae5e', '#ff6fae', '#f6c86a', '#e8605a', '#b98aff', '#ff9a8a'], bl: ['#ecdccb', '#f1e4d2', '#e2d2c2', '#efe2c6', '#dfcabc', '#e6dcea', '#efd8d0'] };
-function atoSk(st) { return { dark: '22,38,18', light: '228,238,186', vein: '120,36,72', va: 0.18 + 0.06 * st, veins: 3, n: 9, gl: 0.16, sh: 0.3 }; }
-function atoLine(g, w) { g.strokeStyle = ATO.ln; g.lineWidth = Math.max(1.2, w); g.lineJoin = 'round'; g.stroke(); }   // farbiger Umriss (Atollon liegt ausserhalb des Gruselleitfadens)
+// A1b (Gruselleitfaden, Plan-Entscheid 8): kein Umriss, kalte nasse Haut, gedämpftes, verkrustetes, teils totes Riff; eigenes Licht türkis
+const ATO = { sk: '#525c4e', ln: 'rgba(22,18,12,0.55)', cor: ['#a8705c', '#b0946a', '#94687a', '#9c9868', '#86564a', '#76708c', '#a08070'], bl: ['#c9c2b4', '#cfc8b8', '#bfb8aa', '#ccc4ae', '#bcb2a6', '#c4beca', '#cabcb2'], dead: '#6a6256', an: ['#a0707e', '#7e6680'] };
+function atoSk(st) { return { dark: '10,18,16', light: '200,208,186', vein: '96,40,58', va: 0.2 + 0.06 * st, veins: 3, n: 12, gl: 0.22, sh: 0.34 }; }
+function atoLine(g, w) { g.save(); g.clip(); g.lineJoin = 'round'; g.strokeStyle = 'rgba(4,10,10,0.36)'; g.lineWidth = Math.max(2.4, w * 3.6); g.stroke(); g.strokeStyle = 'rgba(4,10,10,0.3)'; g.lineWidth = Math.max(1.2, w * 1.3); g.stroke(); g.restore(); }   // kein Umriss: weicher dunkler Abfall nach innen (nur im Pfad)
+function atoWrink(g, seed, cx, cy, rx, ry, n, w) {   // feine Runzeln: kurze gebogene Furchen quer zur Achse, heller nasser Rand
+  const p = new Path2D();
+  for (let i = 0; i < n; i++) { const x = cx + (bhash(seed + i) - 0.5) * 2 * rx, y = cy + (bhash(seed + i * 1.7 + 3) - 0.5) * 2 * ry, a = Math.PI / 2 + (bhash(seed + i * 2.3) - 0.5) * 0.9, l = w * (3 + 4 * bhash(seed + i * 3.1)), c = Math.cos(a) * l, sn = Math.sin(a) * l; p.moveTo(x - c, y - sn); p.quadraticCurveTo(x + sn * 0.35, y - c * 0.35, x + c, y + sn); }
+  g.lineCap = 'round'; g.strokeStyle = 'rgba(6,14,12,0.42)'; g.lineWidth = w; g.stroke(p); g.save(); g.translate(-w * 0.7, -w * 0.7); g.strokeStyle = 'rgba(214,224,208,0.15)'; g.lineWidth = w * 0.6; g.stroke(p); g.restore();
+}
+function atoGlowVeins(g, x, y, a, len, seed, w) { g.save(); g.globalCompositeOperation = 'lighter'; g.beginPath(); orgVeins(g, x, y, a, len, 2, seed, 0.5); g.lineCap = 'round'; g.strokeStyle = 'rgba(94,242,192,0.08)'; g.lineWidth = w * 2.6; g.stroke(); g.strokeStyle = 'rgba(150,255,220,0.2)'; g.lineWidth = w * 0.8; g.stroke(); g.restore(); }   // Phase 3: das alte Licht scheint durch die Haut
 function atoFold(g, x, y, ang, rx, ry, seed) {   // Hautfalte über einer Naht: runzliger Wulst mit Querfurchen
   g.save(); g.translate(x, y); g.rotate(ang);
   const sh = function() { orgBlob(g, 0, 0, rx, ry, 11, 0.1, seed, 0, 0); }, q = g.createLinearGradient(0, -ry, 0, ry);
-  q.addColorStop(0, stLit(ATO.sk, 0.3)); q.addColorStop(0.5, ATO.sk); q.addColorStop(1, stDrk(ATO.sk, 0.45));
-  sh(); g.fillStyle = q; g.fill(); g.strokeStyle = 'rgba(23,50,48,0.4)'; g.lineWidth = Math.max(1, ry * 0.06); g.stroke();   // weicher Rand: die Falte gehört zur Haut, sie liegt nicht obendrauf
+  q.addColorStop(0, stLit(ATO.sk, 0.1)); q.addColorStop(0.5, ATO.sk); q.addColorStop(1, stDrk(ATO.sk, 0.5));
+  sh(); g.fillStyle = q; g.fill(); g.strokeStyle = 'rgba(6,12,10,0.3)'; g.lineWidth = Math.max(1, ry * 0.06); g.stroke();   // weicher Rand: die Falte gehört zur Haut, sie liegt nicht obendrauf
   g.save(); sh(); g.clip(); g.lineCap = 'round';
-  for (let i = 0; i < 4; i++) { const xx = -rx * 0.62 + i * rx * 0.42 + (bhash(seed + i) - 0.5) * rx * 0.14;
-    g.strokeStyle = 'rgba(18,32,14,0.55)'; g.lineWidth = Math.max(1, ry * 0.09); g.beginPath(); g.moveTo(xx, -ry); g.quadraticCurveTo(xx + rx * 0.22, 0, xx, ry); g.stroke();
-    g.strokeStyle = 'rgba(232,242,196,0.3)'; g.lineWidth = Math.max(0.8, ry * 0.05); g.beginPath(); g.moveTo(xx + rx * 0.1, -ry); g.quadraticCurveTo(xx + rx * 0.32, 0, xx + rx * 0.1, ry); g.stroke(); }
+  for (let i = 0; i < 4; i++) { const xx = -rx * 0.62 + i * rx * 0.42 + (bhash(seed + i) - 0.5) * rx * 0.32;
+    g.strokeStyle = 'rgba(8,16,12,' + (0.22 + 0.2 * bhash(seed + i * 3)).toFixed(2) + ')'; g.lineWidth = Math.max(1, ry * 0.09); g.beginPath(); g.moveTo(xx, -ry); g.quadraticCurveTo(xx + rx * 0.22, 0, xx, ry); g.stroke();
+    g.strokeStyle = 'rgba(214,224,206,0.12)'; g.lineWidth = Math.max(0.8, ry * 0.05); g.beginPath(); g.moveTo(xx + rx * 0.1, -ry); g.quadraticCurveTo(xx + rx * 0.32, 0, xx + rx * 0.1, ry); g.stroke(); }
   g.restore(); g.restore();
 }
-function atoBarn(g, x, y, r) { g.fillStyle = '#bfb5a2'; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); g.strokeStyle = 'rgba(40,30,20,0.6)'; g.lineWidth = Math.max(0.8, r * 0.25); g.stroke(); g.fillStyle = '#3a3026'; g.beginPath(); g.arc(x + r * 0.1, y + r * 0.1, r * 0.38, 0, 6.2832); g.fill(); }   // Seepocke
+function atoBarn(g, x, y, r) { g.fillStyle = '#a8a092'; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); g.strokeStyle = 'rgba(40,30,20,0.6)'; g.lineWidth = Math.max(0.8, r * 0.25); g.stroke(); g.fillStyle = '#3a3026'; g.beginPath(); g.arc(x + r * 0.1, y + r * 0.1, r * 0.38, 0, 6.2832); g.fill(); }   // Seepocke
 function atoUpper(g, len, wd, sd, seed, st, Rv) {   // Oberarm: fleischig, hängt durch, wird zum Ellbogen schmaler; Querfalten, Adern bis über das Gelenk
   const Q = qpts([-wd * 0.6, 0], [len * 0.5, wd * 0.25 * sd], [len + wd * 0.2, 0], 12), sh = function() { g.beginPath(); orgLimb(g, Q, wd * 1.02, wd * 0.8, 0.03); };
   const q = g.createLinearGradient(0, -wd, 0, wd); q.addColorStop(0, stLit(ATO.sk, 0.28)); q.addColorStop(0.5, ATO.sk); q.addColorStop(1, stDrk(ATO.sk, 0.5));
-  sh(); g.fillStyle = q; g.fill(); atoLine(g, Rv * 0.022);
+  sh(); g.fillStyle = q; g.fill();
   kelpSkin(g, sh, seed, len * 0.45, 0, len * 0.62, wd, atoSk(st));
   g.save(); sh(); g.clip(); g.lineCap = 'round';
-  for (const s of [0, 0.12, 0.8, 0.92]) { const x = s * len, w = wd * (1.05 - 0.25 * s), a = 0.32;
-    g.strokeStyle = 'rgba(16,30,12,' + a.toFixed(2) + ')'; g.lineWidth = Math.max(1, wd * 0.08); g.beginPath(); g.moveTo(x, -w); g.quadraticCurveTo(x + wd * 0.28, 0, x, w); g.stroke();
-    g.strokeStyle = 'rgba(230,240,190,' + (a * 0.45).toFixed(2) + ')'; g.lineWidth = Math.max(0.8, wd * 0.05); g.beginPath(); g.moveTo(x + wd * 0.1, -w); g.quadraticCurveTo(x + wd * 0.38, 0, x + wd * 0.1, w); g.stroke(); }
+  atoWrink(g, seed + 70, len * 0.45, 0, len * 0.5, wd * 0.8, 14, Math.max(1, wd * 0.05));
+  g.strokeStyle = 'rgba(228,238,232,0.2)'; g.lineWidth = wd * 0.14; g.beginPath(); g.moveTo(len * 0.05, -wd * 0.5); g.quadraticCurveTo(len * 0.5, -wd * (0.55 + 0.25 * sd), len * 0.95, -wd * 0.4); g.stroke();   // nasser Glanz
+  for (const s of [0.04, 0.83]) { const x = s * len, w = wd * (1.05 - 0.25 * s), a = 0.26;
+    g.strokeStyle = 'rgba(8,16,12,' + a.toFixed(2) + ')'; g.lineWidth = Math.max(1, wd * 0.08); g.beginPath(); g.moveTo(x, -w); g.quadraticCurveTo(x + wd * 0.28, 0, x, w); g.stroke();
+    g.strokeStyle = 'rgba(214,224,208,' + (a * 0.22).toFixed(2) + ')'; g.lineWidth = Math.max(0.8, wd * 0.05); g.beginPath(); g.moveTo(x + wd * 0.1, -w); g.quadraticCurveTo(x + wd * 0.38, 0, x + wd * 0.1, w); g.stroke(); }
   g.beginPath(); orgVeins(g, len * 0.1, -wd * 0.25 * sd, 0.06 * sd, len * 0.5, 2, seed + 5, 0.4); orgVeins(g, len * 0.3, wd * 0.35 * sd, -0.05 * sd, len * 0.45, 1, seed + 9, 0.5);
   g.strokeStyle = 'rgba(110,40,70,' + (0.3 + 0.08 * st) + ')'; g.lineWidth = Math.max(1, wd * 0.06); g.stroke();
-  orgSpots(g, seed + 40, 5, len * 0.5, 0, len * 0.5, wd * 0.8, wd * 0.1, wd * 0.3, '66,104,44', 0.22, 0.45);
+  orgSpots(g, seed + 40, 5, len * 0.5, 0, len * 0.5, wd * 0.8, wd * 0.1, wd * 0.3, '70,82,52', 0.22, 0.45);
+  if (st >= 1) atoGlowVeins(g, -wd * 0.3, wd * 0.2 * sd, 0.1 * sd, len * 0.8, seed + 21, Math.max(1, wd * 0.05));
   if (st >= 1) { g.strokeStyle = 'rgba(130,24,24,0.55)'; g.lineWidth = Math.max(1, wd * 0.07); g.beginPath(); g.moveTo(len * 0.45, -wd * 0.7); g.lineTo(len * 0.62, -wd * 0.1); g.moveTo(len * 0.52, -wd * 0.75); g.lineTo(len * 0.68, -wd * 0.2); g.stroke(); }
-  g.restore();
+  g.restore(); sh(); atoLine(g, Rv * 0.022);
 }
 function atoPaddle(g, len, wd, k, seed, st, Rv) {   // Paddel: dicke Vorderkante mit grossen Schilden und Krallen, dünne helle Hinterkante; jede Flosse mit eigenen Narben; Hautfalte am Ellbogen deckt die Naht
-  const hind = k[0] === 'b', lead = k[1] === 'l' ? 1 : -1, tl = (hind ? 0.92 : 1.6) - (st >= 2 ? 0.07 : 0); wd *= hind ? 0.9 : 1.22;   // Vorderflossen deutlich grösser als die hinteren
+  const hind = k[0] === 'b', lead = k[1] === 'l' ? 1 : -1, tl = { fl: 1.6, fr: 1.5, bl: 0.94, br: 0.82 }[k] - (st >= 2 ? 0.07 : 0); wd *= { fl: 1.22, fr: 1.13, bl: 0.94, br: 0.84 }[k];   // jede Flosse anders gross; hinten rechts fehlt die Spitze (alter Stumpf)
   g.save(); g.scale(1, -lead);   // gemalt mit der Vorderkante bei -y; links zeigt sie dann zur Körper-Vorderseite
   const P = hind ? [[0, -wd * 0.8], [len * 0.35, -wd * 1.0], [len * 0.75, -wd * 0.85], [len * 1.0, -wd * 0.38], [len * tl, wd * 0.12], [len * 0.95, wd * 0.75], [len * 0.6, wd * 1.15], [len * 0.25, wd * 1.05], [0, wd * 0.75]]
     : [[0, -wd * 0.78], [len * 0.35, -wd * 0.98], [len * 0.75, -wd * 0.86], [len * 1.08, -wd * 0.5], [len * tl, -wd * 0.12], [len * 1.12, wd * 0.35], [len * 0.78, wd * 0.95], [len * 0.4, wd * 1.12], [len * 0.1, wd * 0.88], [0, wd * 0.7]];
   if (k === 'fr') P.splice(7, 0, [len * 0.6, wd * 0.62]);   // alte Bisskerbe in der Hinterkante
+  if (st >= 1 && !hind) { P.splice(6, 0, [len * 0.98, wd * 0.62], [len * 0.9, wd * 0.28], [len * 0.84, wd * 0.8]); }   // Phase 3: Haut der Flosse zerrissen
+  if (st >= 2) { const i = hind ? 7 : P.length - 2; P.splice(i, 0, [len * 0.34, wd * 1.05], [len * 0.28, wd * 0.62], [len * 0.22, wd * 0.98]); }
   const tip = hind ? 4 : 4, edge = function(s) { return -wd * (0.8 + 0.2 * Math.sin(Math.PI * Math.min(1, s * 1.3))) * (1 - 0.6 * s * s); };
   const sh = function() { g.beginPath(); orgSmooth(g, P, true); };
   const q = g.createLinearGradient(0, -wd, 0, wd * 1.1); q.addColorStop(0, stDrk(ATO.sk, 0.5)); q.addColorStop(0.22, stLit(ATO.sk, 0.14)); q.addColorStop(0.6, ATO.sk); q.addColorStop(1, stDrk(ATO.sk, 0.25));   // rund: dicke Vorderkante mit Grat, Schatten zur Hinterkante
-  sh(); g.fillStyle = q; g.fill(); atoLine(g, Rv * 0.017);
+  sh(); g.fillStyle = q; g.fill();
   kelpSkin(g, sh, seed, len * 0.55, wd * 0.1, len * 0.7, wd, atoSk(st));
-  g.save(); sh(); g.clip(); g.lineCap = 'round'; g.beginPath(); orgSmooth(g, P.slice(0, 5), false); g.strokeStyle = 'rgba(16,30,12,0.4)'; g.lineWidth = wd * 0.4; g.stroke(); g.save(); g.translate(0, wd * 0.2); g.strokeStyle = 'rgba(225,238,180,0.3)'; g.lineWidth = wd * 0.1; g.stroke(); g.restore();
-  g.strokeStyle = 'rgba(255,250,215,0.1)'; g.lineWidth = wd * 0.4; g.beginPath(); g.moveTo(len * 0.1, -wd * 0.15); g.quadraticCurveTo(len * 0.6, -wd * 0.3, len * tl * 0.9, -wd * 0.12); g.stroke();
-  orgSpots(g, seed + 40, 7, len * 0.5, 0, len * 0.5, wd * 0.8, wd * 0.1, wd * 0.28, '66,104,44', 0.22, 0.45);   // Moos
-  g.globalCompositeOperation = 'lighter'; bkHalo(g, wd * 0.2, 0, wd * 1.4, '94,242,192', 0.16); g.globalCompositeOperation = 'source-over'; g.restore();   // Licht des Panzers auf der Haut
+  g.save(); sh(); g.clip(); g.lineCap = 'round'; g.beginPath(); orgSmooth(g, P.slice(0, 5), false); g.strokeStyle = 'rgba(8,16,12,0.42)'; g.lineWidth = wd * 0.4; g.stroke(); g.save(); g.translate(0, wd * 0.2); g.strokeStyle = 'rgba(214,226,214,0.3)'; g.lineWidth = wd * 0.1; g.stroke(); g.restore();
+  atoWrink(g, seed + 90, len * 0.25, wd * 0.1, len * 0.22, wd * 0.6, 10, Math.max(1, wd * 0.045));
+  g.strokeStyle = 'rgba(232,242,236,0.14)'; g.lineWidth = wd * 0.4; g.beginPath(); g.moveTo(len * 0.1, -wd * 0.15); g.quadraticCurveTo(len * 0.6, -wd * 0.3, len * tl * 0.9, -wd * 0.12); g.stroke();
+  orgSpots(g, seed + 40, 7, len * 0.5, 0, len * 0.5, wd * 0.8, wd * 0.1, wd * 0.28, '70,82,52', 0.22, 0.45);   // Algenfilm
+  g.globalCompositeOperation = 'lighter'; bkHalo(g, wd * 0.2, 0, wd * 1.4, '94,242,192', 0.12); g.globalCompositeOperation = 'source-over'; g.restore();   // Licht des Panzers auf der Haut
   g.save(); sh(); g.clip(); g.lineCap = 'round';
   g.strokeStyle = 'rgba(235,240,200,0.16)'; g.lineWidth = Math.max(1, wd * 0.13);   // Fingerknochen unter der Haut
   for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(wd * 0.2, -wd * 0.25 + i * wd * 0.14); g.quadraticCurveTo(len * 0.55, -wd * 0.3 + i * wd * 0.32, len * (tl - 0.12 - i * 0.2), -wd * 0.2 + i * wd * 0.36); g.stroke(); }
   g.beginPath(); orgSmooth(g, P.slice(tip), false); g.strokeStyle = 'rgba(244,240,206,0.14)'; g.lineWidth = wd * 0.3; g.stroke();   // dünne, helle Hinterkante
-  g.strokeStyle = 'rgba(16,30,12,0.22)'; g.lineWidth = Math.max(0.8, wd * 0.04);   // kleine Schuppen
+  g.strokeStyle = 'rgba(8,16,12,0.24)'; g.lineWidth = Math.max(0.8, wd * 0.04);   // kleine Schuppen
   for (let i = 0; i < 26; i++) { const x = len * (0.1 + 0.95 * bhash(seed + i)), y = (bhash(seed + i * 2.3) - 0.3) * wd * 1.2, r = wd * (0.09 + 0.05 * bhash(i)); g.beginPath(); g.arc(x, y, r, 0.3, Math.PI - 0.3); g.stroke(); }
   for (let i = 0; i < 7; i++) {   // Schilde entlang der Vorderkante, ungleich gross
     const s = (i + 0.3 * bhash(seed + i)) / 7, x = len * (0.1 + s * (tl - 0.25)), y = edge(s) * (0.66 + 0.1 * bhash(seed + i * 5)), r = wd * (0.24 - 0.12 * s) * (i % 2 ? 0.75 : 1);
     g.beginPath(); orgRing(x, y, r, r * 0.75, 6, 0.2, seed + i * 3, 0, 0).forEach(function(v) { g.lineTo(v[0], v[1]); }); g.closePath();
-    const pq = g.createRadialGradient(x - r * 0.3, y - r * 0.4, 0, x, y, r * 1.2); pq.addColorStop(0, 'rgba(170,190,136,0.9)'); pq.addColorStop(1, 'rgba(70,98,54,0.75)'); g.fillStyle = pq; g.fill(); g.strokeStyle = 'rgba(18,36,20,0.45)'; g.lineWidth = Math.max(0.8, wd * 0.04); g.stroke(); }
-  const scarA = 'rgba(240,190,175,0.6)'; g.lineWidth = Math.max(1, wd * 0.07);
+    const pq = g.createRadialGradient(x - r * 0.3, y - r * 0.4, 0, x, y, r * 1.2); pq.addColorStop(0, 'rgba(142,148,126,0.9)'); pq.addColorStop(1, 'rgba(52,60,50,0.8)'); g.fillStyle = pq; g.fill(); g.strokeStyle = 'rgba(6,12,10,0.5)'; g.lineWidth = Math.max(0.8, wd * 0.04); g.stroke(); }
+  const scarA = 'rgba(206,178,164,0.55)'; g.lineWidth = Math.max(1, wd * 0.07);
   if (k === 'fl') { g.strokeStyle = scarA; g.beginPath(); for (let i = 0; i < 3; i++) { g.moveTo(len * (0.5 + i * 0.09), -wd * 0.5); g.lineTo(len * (0.68 + i * 0.09), wd * 0.55); } g.stroke(); }   // drei alte Krallennarben
   if (k === 'fr') { g.strokeStyle = scarA; g.beginPath(); g.arc(len * 0.6, wd * 0.62, wd * 0.42, Math.PI * 1.05, Math.PI * 1.95); g.stroke(); }
   if (k === 'br') { g.strokeStyle = scarA; g.beginPath(); g.moveTo(len * 0.2, wd * 0.5); g.quadraticCurveTo(len * 0.5, wd * 0.1, len * 0.85, wd * 0.3); g.stroke(); g.lineWidth = Math.max(0.8, wd * 0.04); g.beginPath(); for (let i = 1; i < 6; i++) { const x = len * (0.2 + i * 0.11); g.moveTo(x, wd * 0.12); g.lineTo(x + wd * 0.05, wd * 0.42); } g.stroke(); }
   if (hind) { g.ow = Math.max(1, wd * 0.05); bkCoral(g, len * 0.3, wd * 0.45, 0.4, wd * 0.5, wd * 0.12, ATO.cor[k === 'bl' ? 2 : 0], 1, seed, 0); }   // kleine Koralle wächst auf der Haut
   if (k === 'bl' || k === 'fr') { atoBarn(g, len * 0.78, wd * 0.25, wd * 0.13); atoBarn(g, len * 0.86, wd * 0.05, wd * 0.1); atoBarn(g, len * 0.7, wd * 0.5, wd * 0.09); atoBarn(g, len * 0.92, wd * 0.35, wd * 0.08); }
+  if (k === 'br') { g.strokeStyle = 'rgba(206,178,164,0.5)'; g.lineWidth = Math.max(1, wd * 0.12); g.beginPath(); g.moveTo(len * tl * 0.93, -wd * 0.45); g.quadraticCurveTo(len * tl * 1.02, 0, len * tl * 0.9, wd * 0.6); g.stroke(); }   // verheilter Stumpf
+  if (st >= 1) { atoGlowVeins(g, wd * 0.1, wd * 0.1, 0.05, len * tl * 0.7, seed + 31, Math.max(1, wd * 0.05)); if (!hind) { g.strokeStyle = 'rgba(120,26,24,0.7)'; g.lineWidth = Math.max(1, wd * 0.08); g.beginPath(); g.moveTo(len * 0.98, wd * 0.62); g.lineTo(len * 0.9, wd * 0.28); g.lineTo(len * 0.84, wd * 0.8); g.stroke(); } }   // rohe Risskante
   if (st >= 1) { g.strokeStyle = 'rgba(130,22,22,0.6)'; g.lineWidth = Math.max(1, wd * 0.09); g.beginPath(); g.moveTo(len * 0.3, -wd * 0.6); g.lineTo(len * 0.42, wd * 0.4); if (st >= 2) { g.moveTo(len * 0.75, -wd * 0.4); g.lineTo(len * 0.95, wd * 0.5); g.moveTo(len * 0.2, wd * 0.2); g.lineTo(len * 0.55, wd * 0.9); } g.stroke(); }
-  g.restore();
-  for (const cx of (hind ? [0.5] : [0.4, 0.6])) {   // Krallen an der Vorderkante
-    const x = len * cx, y = edge(cx) * 0.95; g.fillStyle = '#d9c99a'; g.beginPath(); g.moveTo(x - wd * 0.14, y + wd * 0.08); g.quadraticCurveTo(x + wd * 0.02, y - wd * 0.32, x + wd * 0.3, y - wd * 0.26); g.quadraticCurveTo(x + wd * 0.06, y - wd * 0.08, x + wd * 0.12, y + wd * 0.08); g.closePath(); g.fill(); atoLine(g, wd * 0.06); }
+  g.restore(); sh(); atoLine(g, Rv * 0.017);
+  for (const cx of (hind ? [0.5] : (k === 'fr' ? [0.42] : [0.4, 0.6]))) {   // Krallen an der Vorderkante (vorne rechts eine abgebrochen)
+    const x = len * cx, y = edge(cx) * 0.95; g.fillStyle = '#6e6250'; g.beginPath(); g.moveTo(x - wd * 0.14, y + wd * 0.08); g.quadraticCurveTo(x + wd * 0.02, y - wd * 0.32, x + wd * 0.3, y - wd * 0.26); g.quadraticCurveTo(x + wd * 0.06, y - wd * 0.08, x + wd * 0.12, y + wd * 0.08); g.closePath(); g.fill(); atoLine(g, wd * 0.04); g.strokeStyle = 'rgba(226,214,184,0.45)'; g.lineWidth = Math.max(0.8, wd * 0.04); g.beginPath(); g.moveTo(x - wd * 0.04, y - wd * 0.04); g.quadraticCurveTo(x + wd * 0.06, y - wd * 0.22, x + wd * 0.24, y - wd * 0.23); g.stroke(); }
   atoFold(g, 0, 0, 0, wd * 0.6, wd * 0.98, seed + 3);   // Ellbogenfalte über der Naht zum Oberarm
-  g.beginPath(); orgVeins(g, -wd * 0.5, -wd * 0.2, 0.05, len * 0.42, 2, seed + 11, 0.4); orgVeins(g, -wd * 0.45, wd * 0.3, 0.1, len * 0.35, 1, seed + 13, 0.5); g.strokeStyle = 'rgba(110,40,70,0.32)'; g.lineWidth = Math.max(1, wd * 0.06); g.lineCap = 'round'; g.stroke();   // Adern laufen über das Gelenk
+  g.beginPath(); orgVeins(g, -wd * 0.5, -wd * 0.2, 0.05, len * 0.42, 2, seed + 11, 0.4); orgVeins(g, -wd * 0.45, wd * 0.3, 0.1, len * 0.35, 1, seed + 13, 0.5); g.strokeStyle = 'rgba(96,40,58,0.32)'; g.lineWidth = Math.max(1, wd * 0.06); g.lineCap = 'round'; g.stroke();   // Adern laufen über das Gelenk
   g.restore();
 }
-function atoHead(g, R, st) {   // Kopf von oben, Schnauze nach +x: ein massiger alter Schädel (1,32-fach): Hakenschnabel mit Wachstumsrillen, knöcherne Brauenwülste über tiefen Augenhöhlen, schmale Glutaugen unter schweren Lidern, kantige Schilde, Moos, Seepocken und eine kleine Koralle; Hautkragen hinten deckt die Halsnaht. Augen bei 1,32 x (0.125, ±0.205) (Aufglühen in drawLegV2)
-  const TAU = 6.2832; g.save(); g.scale(1.32, 1.32);
-  for (let k = 0; k < 6; k++) { const s = k < 3 ? -1 : 1, j = k % 3; bkBlade(g, R * 0.04, s * R * (0.15 + 0.035 * j), Math.PI + s * (0.3 + 0.16 * j), R * (0.28 + 0.06 * (j % 2)), R * 0.06, 0, j % 2 ? '#3a6229' : '#4a7a32', k * 1.7); }   // Tangbart
-  const P = [[0.5, 0], [0.45, -0.1], [0.34, -0.18], [0.2, -0.255], [0.03, -0.285], [-0.12, -0.26], [-0.24, -0.18], [-0.29, 0], [-0.24, 0.18], [-0.12, 0.26], [0.03, 0.285], [0.2, 0.255], [0.34, 0.18], [0.45, 0.1]].map(function(v) { return [v[0] * R, v[1] * R]; });
+function atoHead(g, R, st) {   // A1b (Gruselleitfaden): uralter Schädel von oben, Schnauze nach +x, 1,32-fach. Kein Umriss; ungleiche, überwachsene Schilde statt Ziegeln; Hakenschnabel aus dunklem nassem Horn mit Kerben = die Gefahr, im Maulspalt glimmt das Gezeitenlicht; tief eingesunkene ungleiche Augen (links dunkel und nass, rechts milchig blind unter drei alten Furchen). Augen bei 1,32 x (0.125, ±0.205) (Aufglühen in drawLegV2)
+  const TAU = 6.2832, sk = ATO.sk; g.save(); g.scale(1.32, 1.32);
+  for (let k = 0; k < 6; k++) { const s = k < 3 ? -1 : 1, j = k % 3; bkBlade(g, R * 0.04, s * R * (0.15 + 0.035 * j), Math.PI + s * (0.3 + 0.16 * j), R * (0.22 + 0.09 * bhash(k + 3)), R * 0.05, 0, j % 2 ? '#26321f' : '#323e27', k * 1.7); }   // Tangbart, dunkel und ungleich lang
+  const P = [[0.52, 0], [0.46, -0.11], [0.35, -0.2], [0.2, -0.275], [0.03, -0.305], [-0.12, -0.275], [-0.25, -0.19], [-0.3, -0.02], [-0.25, 0.16], [-0.13, 0.245], [0.02, 0.265], [0.19, 0.24], [0.34, 0.17], [0.46, 0.09]].map(function(v) { return [v[0] * R, v[1] * R]; });   // links breiter als rechts
   const sh = function() { g.beginPath(); orgSmooth(g, P, true); };
-  g.save(); g.translate(R * 0.04, R * 0.05); sh(); g.fillStyle = 'rgba(0,12,18,0.3)'; g.fill(); g.restore();   // Schatten auf Hals und Boden
-  const q = g.createRadialGradient(-R * 0.02, -R * 0.1, R * 0.03, R * 0.05, 0, R * 0.45); q.addColorStop(0, stLit(ATO.sk, 0.18)); q.addColorStop(0.55, ATO.sk); q.addColorStop(1, stDrk(ATO.sk, 0.6));
-  sh(); g.fillStyle = q; g.fill(); atoLine(g, R * 0.02);
+  g.save(); g.translate(R * 0.04, R * 0.05); sh(); g.fillStyle = 'rgba(0,10,12,0.34)'; g.fill(); g.restore();   // Schatten auf Hals und Boden
+  const q = g.createRadialGradient(-R * 0.02, -R * 0.12, R * 0.03, R * 0.05, 0, R * 0.46); q.addColorStop(0, stLit(sk, 0.1)); q.addColorStop(0.5, sk); q.addColorStop(1, stDrk(sk, 0.62));
+  sh(); g.fillStyle = q; g.fill();
+  g.save(); sh(); g.clip(); g.lineCap = 'round'; g.lineJoin = 'round';
+  [[0.3, 0, 0.075, 0.1], [0.2, -0.1, 0.06, 0.07], [0.22, 0.085, 0.05, 0.06], [0.06, -0.04, 0.08, 0.075], [0.06, 0.085, 0.055, 0.045], [-0.06, -0.13, 0.065, 0.06], [-0.08, 0.02, 0.075, 0.08], [-0.19, -0.07, 0.06, 0.07], [-0.21, 0.1, 0.045, 0.055], [0.0, -0.225, 0.05, 0.04], [-0.13, -0.225, 0.045, 0.04], [0.34, -0.12, 0.04, 0.035]].forEach(function(p, i) {   // Schilde: ungleich gross, jede für sich, mit dunkler Fuge
+    const x = p[0] * R, y = p[1] * R, rx = p[2] * R, ry = p[3] * R, pq = g.createRadialGradient(x - rx * 0.35, y - ry * 0.45, 0, x, y, Math.max(rx, ry) * 1.15);
+    pq.addColorStop(0, 'rgba(118,124,106,0.7)'); pq.addColorStop(1, 'rgba(62,70,60,0.55)');
+    g.beginPath(); orgRing(x, y, rx * 1.12, ry * 1.12, 5 + (i % 3), 0.28, 300 + i * 7, 0, 0).forEach(function(v) { g.lineTo(v[0], v[1]); }); g.closePath(); g.fillStyle = pq; g.fill();   // flache, kantige Schilde (keine Blasen)
+    g.strokeStyle = 'rgba(4,10,8,0.5)'; g.lineWidth = Math.max(1, R * 0.009); g.stroke(); g.save(); g.translate(R * 0.004, R * 0.005); g.strokeStyle = 'rgba(206,214,196,0.14)'; g.lineWidth = Math.max(0.8, R * 0.005); g.stroke(); g.restore();
+  });
   kelpSkin(g, sh, 41, R * 0.08, 0, R * 0.38, R * 0.26, atoSk(st));
-  g.save(); sh(); g.clip();
-  const gp = new Path2D();   // Schilde als Fugennetz wie auf dem Panzer (keine runden Blasen)
-  for (const y of [-0.17, -0.06, 0.05, 0.16]) { gp.moveTo(-R * 0.3, R * y); for (let k = 1; k <= 6; k++) gp.lineTo(R * (-0.3 + k * 0.11), R * (y * (1 - 0.35 * k / 6) + (bhash(y * 40 + k) - 0.5) * 0.03)); }
-  for (let k = 0; k < 13; k++) { const x = -0.24 + (k % 5) * 0.11 + (bhash(k * 3.3) - 0.5) * 0.04, y0 = [-0.17, -0.06, 0.05, 0.16][k % 3 + (k > 6 ? 1 : 0)]; gp.moveTo(R * x, R * y0); gp.lineTo(R * (x + (bhash(k) - 0.5) * 0.03), R * (y0 + 0.11)); }
-  for (let k = 0; k < 9; k++) bossGloss(g, R * (-0.2 + (k % 5) * 0.1), R * (-0.11 + Math.floor(k / 5) * 0.12 + (k % 2) * 0.03), R * 0.05, 0.12, '235,245,200');
-  g.strokeStyle = 'rgba(12,24,10,0.6)'; g.lineWidth = Math.max(1, R * 0.011); g.lineJoin = 'round'; g.stroke(gp);
-  g.save(); g.translate(-R * 0.006, -R * 0.007); g.strokeStyle = 'rgba(225,238,190,0.22)'; g.lineWidth = Math.max(0.8, R * 0.006); g.stroke(gp); g.restore();
-  orgSpots(g, 71, 9, R * 0.02, 0, R * 0.3, R * 0.24, R * 0.02, R * 0.06, '62,100,40', 0.25, 0.5);   // Moos
-  g.restore();
+  orgSpots(g, 71, 12, -R * 0.02, -R * 0.02, R * 0.3, R * 0.24, R * 0.015, R * 0.05, '70,82,52', 0.3, 0.55);   // Algen über den Schilden
+  orgSpots(g, 77, 7, -R * 0.12, -R * 0.08, R * 0.18, R * 0.16, R * 0.012, R * 0.035, '146,112,112', 0.25, 0.45);   // Kalkkruste
+  atoWrink(g, 51, -R * 0.22, 0, R * 0.05, R * 0.2, 12, Math.max(1, R * 0.008)); atoWrink(g, 57, R * 0.2, R * 0.2, R * 0.08, R * 0.04, 6, Math.max(1, R * 0.007));
+  bossGloss(g, R * 0.02, -R * 0.15, R * 0.13, 0.2, '226,240,236');
+  g.strokeStyle = 'rgba(232,244,240,0.28)'; g.lineWidth = R * 0.016; g.beginPath(); g.moveTo(-R * 0.16, -R * 0.19); g.quadraticCurveTo(R * 0.05, -R * 0.26, R * 0.3, -R * 0.17); g.stroke();   // nasser Glanz
+  const sc = new Path2D(); for (let k = 0; k < 3; k++) { sc.moveTo(R * (-0.05 + k * 0.05), R * (0.05 + k * 0.012)); sc.quadraticCurveTo(R * (0.05 + k * 0.05), R * (0.16 + k * 0.01), R * (0.11 + k * 0.05), R * 0.3); }   // drei alte Furchen über das rechte Auge
+  g.strokeStyle = 'rgba(10,4,4,0.72)'; g.lineWidth = R * 0.022; g.stroke(sc); g.save(); g.translate(-R * 0.006, -R * 0.006); g.strokeStyle = 'rgba(176,154,142,0.4)'; g.lineWidth = R * 0.007; g.stroke(sc); g.restore();
+  if (st >= 1) { atoGlowVeins(g, -R * 0.3, -R * 0.04, 0.3, R * 0.17, 61, Math.max(1, R * 0.009)); atoGlowVeins(g, -R * 0.3, R * 0.08, -0.25, R * 0.14, 67, Math.max(1, R * 0.009));
+    g.strokeStyle = 'rgba(20,10,8,0.8)'; g.lineWidth = Math.max(1, R * 0.014); g.beginPath(); g.moveTo(-R * 0.16, -R * 0.02); g.lineTo(-R * 0.06, R * 0.04); g.lineTo(R * 0.07, R * 0.02); g.stroke(); if (st >= 2) { g.strokeStyle = 'rgba(255,150,70,0.8)'; g.lineWidth = Math.max(1, R * 0.007); g.stroke(); } }
+  g.restore(); sh(); atoLine(g, R * 0.02);
   for (const s of [-1, 1]) {
-    g.fillStyle = 'rgba(6,12,6,0.85)'; g.beginPath(); g.ellipse(R * 0.125, s * R * 0.205, R * 0.08, R * 0.055, s * 0.3, 0, TAU); g.fill();   // tiefe Augenhöhle
-    bossEye(g, R * 0.13, s * R * 0.21, R * 0.05, R * 0.03, '#ff8a22', 1, 0, s * 0.3, true, true);
-    g.save(); g.beginPath(); g.ellipse(R * 0.125, s * R * 0.205, R * 0.08, R * 0.055, s * 0.3, 0, TAU); g.clip(); g.fillStyle = stDrk(ATO.sk, 0.15); g.beginPath(); g.ellipse(R * 0.125, s * R * 0.16, R * 0.1, R * 0.06, s * 0.3, 0, TAU); g.fill();   // schweres Lid bis über die Pupille
-    g.strokeStyle = 'rgba(10,18,8,0.9)'; g.lineWidth = Math.max(1, R * 0.012); g.stroke(); g.restore();
-    g.strokeStyle = 'rgba(16,30,12,0.6)'; g.lineWidth = Math.max(1, R * 0.009); for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(R * 0.125, s * R * 0.205, R * (0.092 + k * 0.018), R * (0.066 + k * 0.014), s * 0.3, s > 0 ? 0.5 : Math.PI + 0.5, s > 0 ? 2.6 : Math.PI + 2.6); g.stroke(); }
-    const bq = g.createLinearGradient(0, s * R * 0.1, 0, s * R * 0.19); bq.addColorStop(0, '#aab585'); bq.addColorStop(1, '#5c7046');   // knöcherner Brauenwulst
-    g.beginPath(); g.moveTo(R * 0.02, s * R * 0.15); g.quadraticCurveTo(R * 0.12, s * R * 0.105, R * 0.25, s * R * 0.15); g.quadraticCurveTo(R * 0.2, s * R * 0.165, R * 0.13, s * R * 0.16); g.quadraticCurveTo(R * 0.07, s * R * 0.165, R * 0.02, s * R * 0.15); g.closePath(); g.fillStyle = bq; g.fill(); atoLine(g, R * 0.01);
-    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = R * 0.016; g.beginPath(); g.moveTo(R * 0.05, s * R * 0.17); g.quadraticCurveTo(R * 0.13, s * R * 0.18, R * 0.22, s * R * 0.165); g.stroke();
+    const ex = R * 0.125, ey = s * R * 0.205, rot = s * 0.3, blind = s > 0, er = R * (blind ? 0.048 : 0.054);
+    const so = g.createRadialGradient(ex, ey, 0, ex, ey, R * 0.085); so.addColorStop(0, 'rgba(0,0,0,0.95)'); so.addColorStop(0.7, 'rgba(2,6,4,0.85)'); so.addColorStop(1, 'rgba(2,6,4,0)');   // tief eingesunkene Höhle, weicher Abfall
+    g.fillStyle = so; g.beginPath(); g.ellipse(ex, ey, R * 0.085, R * 0.065, rot, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(6,12,10,0.6)'; g.lineWidth = Math.max(1, R * 0.009); for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(ex, ey, R * (0.095 + k * 0.02 + 0.004 * s), R * (0.068 + k * 0.015), rot, s > 0 ? 0.4 : Math.PI + 0.6, s > 0 ? 2.7 : Math.PI + 2.5); g.stroke(); }   // Runzeln um die Höhle
+    const eq = g.createRadialGradient(ex + R * 0.012, ey - s * R * 0.01, 0, ex, ey, er);
+    if (blind) { eq.addColorStop(0, '#d0d8d0'); eq.addColorStop(0.55, '#8e9a92'); eq.addColorStop(1, '#3a423c'); }   // milchig, blind
+    else { eq.addColorStop(0, st >= 1 ? '#3a120c' : '#2a2016'); eq.addColorStop(0.7, '#0c0906'); eq.addColorStop(1, st >= 1 ? '#6a1a12' : '#2c261a'); }   // dunkel und nass; Phase 3 blutunterlaufen
+    g.fillStyle = eq; g.beginPath(); g.ellipse(ex, ey, er, er * 0.78, rot, 0, TAU); g.fill();
+    if (!blind) { g.save(); g.globalCompositeOperation = 'lighter'; bkHalo(g, ex, ey, R * 0.07, '94,242,192', st >= 2 ? 0.55 : 0.32); g.restore(); g.strokeStyle = 'rgba(120,250,210,' + (st >= 2 ? 0.85 : 0.6) + ')'; g.lineWidth = Math.max(1.2, R * 0.009); g.beginPath(); g.ellipse(ex, ey, er * 0.55, er * 0.42, rot, 0, TAU); g.stroke();   // ein schwacher Türkisring: sein Licht im Auge
+      g.fillStyle = 'rgba(236,250,242,0.9)'; g.beginPath(); g.arc(ex + R * 0.016, ey - s * R * 0.013, Math.max(0.8, R * 0.009), 0, TAU); g.fill(); }
+    else { g.fillStyle = 'rgba(226,232,224,0.3)'; g.beginPath(); g.ellipse(ex + R * 0.006, ey, er * 0.5, er * 0.3, rot, 0, TAU); g.fill(); }
+    g.save(); g.beginPath(); g.ellipse(ex, ey, R * 0.088, R * 0.062, rot, 0, TAU); g.clip();   // schweres Lid, rechts tiefer
+    const lq = g.createLinearGradient(ex, ey - s * R * 0.09, ex, ey); lq.addColorStop(0, stDrk(sk, 0.1)); lq.addColorStop(1, stDrk(sk, 0.42)); g.fillStyle = lq;
+    g.beginPath(); g.ellipse(ex, ey - s * R * (blind ? 0.066 : 0.062), R * 0.1, R * 0.06, rot, 0, TAU); g.fill(); g.strokeStyle = 'rgba(2,6,4,0.9)'; g.lineWidth = Math.max(1, R * 0.012); g.stroke(); g.strokeStyle = 'rgba(220,232,224,0.3)'; g.lineWidth = Math.max(0.8, R * 0.005); g.stroke();
+    g.strokeStyle = 'rgba(4,8,6,0.55)'; g.lineWidth = Math.max(1, R * 0.01); g.beginPath(); g.ellipse(ex, ey + s * R * 0.05, R * 0.08, R * 0.04, rot, s > 0 ? Math.PI + 0.5 : 0.5, s > 0 ? TAU - 0.5 : Math.PI - 0.5); g.stroke();   // Tränensack
+    g.restore();
+    const bw = blind ? 1.15 : 1, bq = g.createLinearGradient(0, s * R * 0.1, 0, s * R * 0.19); bq.addColorStop(0, '#7a7e6a'); bq.addColorStop(1, '#3a4036');   // knöcherner Brauenwulst, über dem blinden Auge schwerer
+    g.beginPath(); g.moveTo(R * 0.02, s * R * 0.15); g.quadraticCurveTo(R * 0.12, s * R * (0.15 - 0.045 * bw), R * 0.25, s * R * 0.15); g.quadraticCurveTo(R * 0.2, s * R * 0.168, R * 0.13, s * R * 0.163); g.quadraticCurveTo(R * 0.07, s * R * 0.168, R * 0.02, s * R * 0.15); g.closePath(); g.fillStyle = bq; g.fill(); atoLine(g, R * 0.008);
+    g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = R * 0.018; g.beginPath(); g.moveTo(R * 0.05, s * R * 0.172); g.quadraticCurveTo(R * 0.13, s * R * 0.182, R * 0.22, s * R * 0.167); g.stroke();
+    if (st >= 2 && !blind) { g.save(); g.globalCompositeOperation = 'lighter'; bkHalo(g, ex, ey, R * 0.09, '94,242,192', 0.5); g.restore(); }   // das Licht quillt aus der Höhle
   }
-  const bq = g.createLinearGradient(R * 0.32, -R * 0.14, R * 0.6, R * 0.14); bq.addColorStop(0, '#e2cf92'); bq.addColorStop(0.6, '#a8884e'); bq.addColorStop(1, '#5c4424');   // Hakenschnabel
-  g.fillStyle = bq; g.beginPath(); g.moveTo(R * 0.31, -R * 0.17); g.quadraticCurveTo(R * 0.5, -R * 0.14, R * 0.6, 0); g.quadraticCurveTo(R * 0.5, R * 0.14, R * 0.31, R * 0.17); g.quadraticCurveTo(R * 0.38, 0, R * 0.31, -R * 0.17); g.closePath(); g.fill(); atoLine(g, R * 0.016);
-  g.strokeStyle = 'rgba(70,48,20,0.45)'; g.lineWidth = Math.max(1, R * 0.007); for (let k = 1; k <= 3; k++) { g.beginPath(); g.moveTo(R * (0.33 + k * 0.05), -R * (0.15 - k * 0.025)); g.quadraticCurveTo(R * (0.38 + k * 0.05), 0, R * (0.33 + k * 0.05), R * (0.15 - k * 0.025)); g.stroke(); }   // Wachstumsrillen
-  g.fillStyle = 'rgba(50,32,14,0.8)'; g.beginPath(); g.moveTo(R * 0.52, -R * 0.035); g.quadraticCurveTo(R * 0.59, 0, R * 0.52, R * 0.035); g.lineTo(R * 0.6, 0); g.closePath(); g.fill();
-  if (st >= 1) { g.fillStyle = 'rgba(30,20,12,0.85)'; g.beginPath(); g.moveTo(R * 0.43, -R * 0.13); g.lineTo(R * 0.49, -R * 0.08); g.lineTo(R * 0.47, -R * 0.14); g.closePath(); g.fill(); }   // Kerbe im Schnabel
-  g.fillStyle = 'rgba(255,250,225,0.3)'; g.beginPath(); g.ellipse(R * 0.4, -R * 0.08, R * 0.06, R * 0.017, -0.3, 0, TAU); g.fill();
-  g.fillStyle = 'rgba(20,14,8,0.85)'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(R * 0.38, s * R * 0.04, R * 0.013, R * 0.008, 0, 0, TAU); g.fill(); }
-  atoBarn(g, -R * 0.14, -R * 0.14, R * 0.026); atoBarn(g, -R * 0.19, -R * 0.08, R * 0.02); atoBarn(g, -R * 0.1, -R * 0.2, R * 0.017); atoBarn(g, -R * 0.2, R * 0.04, R * 0.018);   // Seepocken
-  g.ow = Math.max(1, R * 0.01); bkCoral(g, -R * 0.13, R * 0.13, 2.3, R * 0.07, R * 0.022, '#ff6fae', 1, 4, 0); bkCoral(g, -R * 0.08, R * 0.19, 1.7, R * 0.05, R * 0.018, '#ffae5e', 1, 7, 0);   // kleine Korallen wachsen auf dem Schädel
-  g.strokeStyle = 'rgba(94,242,192,0.6)'; g.lineWidth = Math.max(1, R * 0.011); g.lineCap = 'round'; g.beginPath(); g.moveTo(-R * 0.01, -R * 0.035); g.lineTo(R * 0.05, 0); g.lineTo(-R * 0.01, R * 0.035); g.moveTo(-R * 0.06, 0); g.lineTo(R * 0.0, 0); g.stroke();   // uraltes Zeichen
-  g.strokeStyle = 'rgba(240,190,175,0.5)'; g.lineWidth = Math.max(1, R * 0.011); g.beginPath(); g.moveTo(R * 0.03, R * 0.1); g.lineTo(R * 0.24, R * 0.3); g.stroke();   // alte Narbe über dem rechten Auge
-  if (st >= 1) { g.strokeStyle = 'rgba(20,10,8,0.8)'; g.lineWidth = Math.max(1, R * 0.014); g.beginPath(); g.moveTo(-R * 0.16, -R * 0.02); g.lineTo(-R * 0.06, R * 0.04); g.lineTo(R * 0.07, R * 0.02); g.stroke(); if (st >= 2) { g.strokeStyle = 'rgba(255,150,70,0.8)'; g.lineWidth = Math.max(1, R * 0.007); g.stroke(); } }
+  const bk = function() { g.beginPath(); g.moveTo(R * 0.3, -R * 0.185); g.bezierCurveTo(R * 0.44, -R * 0.17, R * 0.52, -R * 0.1, R * 0.6, -R * 0.03); g.quadraticCurveTo(R * 0.68, R * 0.01, R * 0.665, R * 0.045); g.quadraticCurveTo(R * 0.63, R * 0.02, R * 0.59, R * 0.035); g.bezierCurveTo(R * 0.51, R * 0.1, R * 0.43, R * 0.165, R * 0.3, R * 0.18); g.quadraticCurveTo(R * 0.37, 0, R * 0.3, -R * 0.185); g.closePath(); };   // Hakenschnabel: Seiten eingezogen, die Spitze ragt vor und biegt leicht zur Seite
+  g.save(); g.translate(R * 0.02, R * 0.03); bk(); g.fillStyle = 'rgba(0,8,10,0.35)'; g.fill(); g.restore();
+  const bq = g.createLinearGradient(R * 0.3, 0, R * 0.64, 0); bq.addColorStop(0, '#4a4e40'); bq.addColorStop(0.3, '#4a4234'); bq.addColorStop(1, '#120e09');   // altes Horn: wächst aus der Haut, zur Hakenspitze fast schwarz
+  bk(); g.fillStyle = bq; g.fill();
+  g.save(); bk(); g.clip(); g.lineCap = 'round';
+  g.strokeStyle = 'rgba(14,10,6,0.3)'; g.lineWidth = Math.max(1, R * 0.007); for (let k = 1; k <= 3; k++) { const x = R * (0.33 + k * 0.06 + 0.012 * bhash(k)); g.beginPath(); g.moveTo(x, -R * (0.17 - k * 0.04)); g.quadraticCurveTo(x + R * 0.05, R * 0.01 * k, x, R * (0.16 - k * 0.04)); g.stroke(); }   // Wachstumsrillen, ungleich
+  g.strokeStyle = 'rgba(190,172,136,0.22)'; g.lineWidth = R * 0.03; g.beginPath(); g.moveTo(R * 0.34, -R * 0.03); g.quadraticCurveTo(R * 0.48, -R * 0.04, R * 0.6, -R * 0.005); g.stroke();   // Grat
+  g.strokeStyle = 'rgba(246,252,246,0.6)'; g.lineWidth = Math.max(0.8, R * 0.007); g.beginPath(); g.moveTo(R * 0.36, -R * 0.05); g.quadraticCurveTo(R * 0.48, -R * 0.06, R * 0.58, -R * 0.02); g.stroke();   // nasser Glanz
+  g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = R * 0.03; g.beginPath(); g.moveTo(R * 0.3, -R * 0.185); g.quadraticCurveTo(R * 0.37, 0, R * 0.3, R * 0.18); g.stroke();   // wächst aus dem Fleisch: Schatten am Ansatz
+  g.restore(); bk(); atoLine(g, R * 0.012);
+  g.strokeStyle = 'rgba(214,204,176,0.75)'; g.lineWidth = Math.max(1, R * 0.009); g.beginPath(); g.moveTo(R * 0.4, -R * 0.165); g.bezierCurveTo(R * 0.5, -R * 0.12, R * 0.56, -R * 0.07, R * 0.6, -R * 0.03); g.quadraticCurveTo(R * 0.68, R * 0.01, R * 0.665, R * 0.045); g.moveTo(R * 0.4, R * 0.16); g.bezierCurveTo(R * 0.49, R * 0.11, R * 0.55, R * 0.06, R * 0.59, R * 0.035); g.stroke();   // helle scharfe Schneide zeichnet den Haken
+  g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(R * 0.47, -R * 0.165); g.lineTo(R * 0.5, -R * 0.12); g.lineTo(R * 0.53, -R * 0.14); g.closePath();   // alte Kerbe in der Schneide
+  if (st >= 1) { g.moveTo(R * 0.42, R * 0.17); g.lineTo(R * 0.47, R * 0.105); g.lineTo(R * 0.51, R * 0.12); g.lineTo(R * 0.5, R * 0.15); g.closePath(); }   // Phase 3: ein Stück herausgebrochen
+  g.fill(); g.restore();
+  g.strokeStyle = 'rgba(4,8,6,0.85)'; g.lineWidth = Math.max(1, R * 0.012); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(R * 0.31, s * R * 0.18); g.quadraticCurveTo(R * 0.25, s * R * 0.215, R * 0.19, s * R * 0.245); } g.stroke();   // Maulspalt nach hinten
+  g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(94,242,192,0.22)'; g.lineWidth = Math.max(1, R * 0.006); g.stroke(); g.restore();   // das Gezeitenlicht glimmt darin
+  g.fillStyle = 'rgba(6,4,2,0.9)'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(R * 0.4, s * R * 0.04, R * 0.014, R * 0.007, s * 0.4, 0, TAU); g.fill(); }   // Nasenlöcher
+  atoBarn(g, -R * 0.14, -R * 0.15, R * 0.026); atoBarn(g, -R * 0.19, -R * 0.09, R * 0.021); atoBarn(g, -R * 0.1, -R * 0.21, R * 0.017); atoBarn(g, -R * 0.17, -R * 0.2, R * 0.014); atoBarn(g, -R * 0.23, -R * 0.04, R * 0.016);   // Seepocken, links gehäuft
+  g.ow = Math.max(1, R * 0.01); bkCoral(g, -R * 0.15, R * 0.12, 2.3, R * 0.065, R * 0.02, ATO.cor[2], 1, 4, 0); bkCoral(g, -R * 0.09, R * 0.18, 1.7, R * 0.045, R * 0.016, ATO.dead, 1, 7, 0);   // eine Koralle lebt, eine ist tot
+  g.strokeStyle = 'rgba(94,242,192,0.4)'; g.lineWidth = Math.max(1, R * 0.01); g.lineCap = 'round'; g.beginPath(); g.moveTo(-R * 0.01, -R * 0.035); g.lineTo(R * 0.05, 0); g.lineTo(-R * 0.01, R * 0.035); g.moveTo(-R * 0.06, 0); g.lineTo(R * 0.0, 0); g.stroke();   // uraltes Zeichen
   atoFold(g, -R * 0.27, 0, 0, R * 0.09, R * 0.2, 77);   // Hautkragen über der Halsnaht
   g.restore();
 }
@@ -8259,12 +8303,13 @@ function atoShell(g, R, st) {   // Panzer von oben (+x = vorn): gezackte Randsch
   const plates = vx.map(function(v) { return [v * L, 0, hh * 0.8]; }); for (let j = 0; j < 4; j++) { const x = (vx[j] + vx[j + 1]) / 2 * L; plates.push([x * 0.95, -Wd * 0.52, L * 0.14], [x * 0.95, Wd * 0.52, L * 0.14]); }
   const cracks = [[[-0.2, -0.98], [-0.15, -0.7], [-0.25, -0.5], [-0.12, -0.3]], [[0.75, 0.6], [0.55, 0.45], [0.5, 0.2], [0.3, 0.12]], [[-0.85, 0.3], [-0.6, 0.25], [-0.5, 0.05]]];
   const body = function() {
-    const q = g.createRadialGradient(-R * 0.15, -R * 0.2, R * 0.1, 0, 0, L * 1.05); q.addColorStop(0, '#a48a5c'); q.addColorStop(0.55, '#6a5236'); q.addColorStop(1, '#2e2217');
-    sh(); g.fillStyle = q; g.fill(); g.strokeStyle = ATO.ln; g.lineWidth = Math.max(2, R * 0.035); g.stroke();
+    const q = g.createRadialGradient(-R * 0.15, -R * 0.2, R * 0.1, 0, 0, L * 1.05); q.addColorStop(0, '#857458'); q.addColorStop(0.55, '#4c3e2e'); q.addColorStop(1, '#1a140e');
+    sh(); g.fillStyle = q; g.fill(); atoLine(g, R * 0.03);
     g.save(); sh(); g.clip(); g.lineCap = 'round'; g.lineJoin = 'round';
     plates.forEach(function(p, i) { bossGloss(g, p[0] - p[2] * 0.3, p[1] - p[2] * 0.35, p[2] * 0.9, 0.2, '255,236,200'); g.strokeStyle = 'rgba(30,18,8,0.25)'; g.lineWidth = Math.max(1, R * 0.008); for (let k = 1; k <= 2; k++) { g.beginPath(); g.ellipse(p[0], p[1], p[2] * (0.35 * k), p[2] * (0.28 * k), 0, 0, TAU); g.stroke(); } });   // gewölbte Platten mit Wachstumsringen
-    orgSpots(g, 61, 16, 0, 0, L * 0.8, Wd * 0.8, R * 0.03, R * 0.1, '70,110,50', 0.18, 0.4);   // Moos
-    orgSpots(g, 83, 10, 0, 0, L * 0.85, Wd * 0.85, R * 0.02, R * 0.06, '30,20,10', 0.15, 0.3);
+    orgSpots(g, 61, 16, 0, 0, L * 0.8, Wd * 0.8, R * 0.03, R * 0.1, '66,78,48', 0.2, 0.42);   // Algenfilm
+    orgSpots(g, 83, 14, 0, 0, L * 0.85, Wd * 0.85, R * 0.02, R * 0.07, '24,16,8', 0.18, 0.36);   // Schlick
+    orgSpots(g, 97, 10, 0, 0, L * 0.85, Wd * 0.85, R * 0.02, R * 0.06, '146,112,112', 0.14, 0.3);   // Kalkrotalgen-Kruste
     g.strokeStyle = 'rgba(16,10,4,0.65)'; g.lineWidth = Math.max(1.5, R * 0.02); g.stroke(gp);   // Fugen mit hellerem Rand (geschnitzt) und leisem Türkisglühen
     g.save(); g.translate(-R * 0.008, -R * 0.01); g.strokeStyle = 'rgba(255,236,200,0.18)'; g.lineWidth = Math.max(1, R * 0.01); g.stroke(gp); g.restore();
     g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(94,242,192,0.2)'; g.lineWidth = Math.max(1, R * 0.007); g.stroke(gp); g.globalCompositeOperation = 'source-over';
@@ -8291,14 +8336,14 @@ function atoShell(g, R, st) {   // Panzer von oben (+x = vorn): gezackte Randsch
 function atoReef(g, R, L, Wd, st) {   // Riffkrone auf dem Panzer (von oben): Riffgestein, Lagune mit Perle, Korallen rundherum; st 1 = gebleicht und teils abgebrochen
   const TAU = 6.2832, cx = -L * 0.06, rx = L * 0.6, ry = Wd * 0.56, msh = function() { orgBlob(g, cx, 0, rx, ry, 16, 0.12, 17, 0, 0); };
   g.save(); g.translate(R * 0.035, R * 0.045); msh(); g.fillStyle = 'rgba(0,10,10,0.4)'; g.fill(); g.restore();
-  const mq = g.createRadialGradient(cx - rx * 0.3, -ry * 0.4, rx * 0.1, cx, 0, rx); mq.addColorStop(0, '#ecd8b4'); mq.addColorStop(0.6, '#b89a76'); mq.addColorStop(1, '#6e5640');
+  const mq = g.createRadialGradient(cx - rx * 0.3, -ry * 0.4, rx * 0.1, cx, 0, rx); mq.addColorStop(0, '#a89a84'); mq.addColorStop(0.6, '#706452'); mq.addColorStop(1, '#3a3026');
   msh(); g.fillStyle = mq; g.fill(); atoLine(g, R * 0.02);
-  kelpSkin(g, msh, 23, cx, 0, rx, ry, { dark: '70,50,36', light: '255,240,215', vein: '0,0,0', va: 0, veins: 0, n: 12, gl: 0.12, sh: 0.25 });
+  kelpSkin(g, msh, 23, cx, 0, rx, ry, { dark: '40,30,22', light: '220,210,196', vein: '0,0,0', va: 0, veins: 0, n: 14, gl: 0.08, sh: 0.3 });
   const lx = cx + rx * 0.1, lrx = rx * 0.3, lry = ry * 0.3;
-  bkHalo(g, lx, 0, lrx * 2.2, '94,242,192', 0.5);
-  const lq = g.createRadialGradient(lx - lrx * 0.2, -lry * 0.2, lrx * 0.1, lx, 0, lrx * 1.05); lq.addColorStop(0, st ? '#b8d8cc' : '#dafff6'); lq.addColorStop(0.45, st ? '#4a9a90' : '#5ed8cf'); lq.addColorStop(1, '#14708a');   // Phase 3: die Lagune trübt sich
-  g.beginPath(); orgSmooth(g, orgRing(lx, 0, lrx, lry, 10, 0.1, 31, 0, 0), true); g.fillStyle = lq; g.fill(); g.strokeStyle = 'rgba(255,250,230,0.75)'; g.lineWidth = Math.max(1.2, R * 0.014); g.stroke();
-  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = Math.max(1, R * 0.008); for (let k = 1; k <= 2; k++) { g.beginPath(); g.ellipse(lx, 0, lrx * 0.3 * k, lry * 0.3 * k, 0, 0, TAU); g.stroke(); }
+  bkHalo(g, lx, 0, lrx * 2.2, '94,242,192', 0.32);
+  const lq = g.createRadialGradient(lx - lrx * 0.2, -lry * 0.2, lrx * 0.1, lx, 0, lrx * 1.05); lq.addColorStop(0, st ? '#7a9a90' : '#a6e6d6'); lq.addColorStop(0.45, st ? '#2c5a56' : '#2f8a86'); lq.addColorStop(1, '#0c2e3a');   // tiefes Wasser mit eigenem Licht; Phase 3: trüb
+  g.beginPath(); orgSmooth(g, orgRing(lx, 0, lrx, lry, 10, 0.1, 31, 0, 0), true); g.fillStyle = lq; g.fill(); g.strokeStyle = 'rgba(200,196,176,0.5)'; g.lineWidth = Math.max(1.2, R * 0.014); g.stroke();
+  g.strokeStyle = 'rgba(220,255,240,0.2)'; g.lineWidth = Math.max(1, R * 0.008); for (let k = 1; k <= 2; k++) { g.beginPath(); g.ellipse(lx, 0, lrx * 0.3 * k, lry * 0.3 * k, 0, 0, TAU); g.stroke(); }
   stPearl(Object.assign(g, { ow: 1.2 }), lx, 0, R * 0.042, '#e8f6ff');
   g.ow = Math.max(1, R * 0.012);
   const items = [];
@@ -8306,16 +8351,17 @@ function atoReef(g, R, L, Wd, st) {   // Riffkrone auf dem Panzer (von oben): Ri
     if (((x - lx) / lrx) * ((x - lx) / lrx) + (y / lry) * (y / lry) < 1.5) continue;
     items.push({ i: i, a: a, x: x, y: y, kind: inner ? (i % 2 ? 1 : 5) : [0, 2, 0, 4, 3, 0, 2, 4][i % 8], sz: inner ? 1.3 : 1 }); }
   items.forEach(function(p) {
-    const i = p.i, a = p.a, x = p.x, y = p.y, kind = p.kind, bleach = st >= 1 && i % 3 === 0, c = bleach ? ATO.bl[i % 7] : ATO.cor[(i * 3) % 7];
+    const i = p.i, a = p.a, x = p.x, y = p.y, kind = p.kind, bleach = st >= 1 && i % 3 === 0, c = bleach ? ATO.bl[i % 7] : (i % 5 === 3 ? ATO.dead : ATO.cor[(i * 3) % 7]);   // jede fünfte schon tot
     if (st >= 1 && i % 4 === 1) { g.fillStyle = '#5a4030'; g.beginPath(); g.arc(x, y, R * 0.03, 0, TAU); g.fill(); bkCoral(g, x, y, a, R * 0.035, R * 0.026, c, 0, i, 0); return; }   // abgebrochen
     if (kind === 0) bkCoral(g, x, y, a + (bhash(i + 2) - 0.5) * 0.9, R * (0.1 + 0.04 * bhash(i + 9)), R * 0.036, c, 2, i * 1.3, 0);   // Geweihkoralle
-    else if (kind === 1) { const r = R * (0.075 + 0.025 * bhash(i)); bkBody(g, x, y, r, r * 0.9, c, { lt: 0.4, rimA: 0.5 }); g.save(); g.beginPath(); g.ellipse(x, y, r, r * 0.9, 0, 0, TAU); g.clip(); g.strokeStyle = stDrk(c, 0.35); g.lineWidth = Math.max(1, r * 0.1); for (let k = 0; k < 5; k++) { g.beginPath(); for (let j = 0; j <= 6; j++) { const xx = x - r + j * r / 3, yy = y - r * 0.75 + k * r * 0.38 + Math.sin(j * 1.9 + k * 2 + i) * r * 0.12; if (j) g.lineTo(xx, yy); else g.moveTo(xx, yy); } g.stroke(); } g.restore(); }   // Hirnkoralle
-    else if (kind === 5) { const r = R * (0.085 + 0.03 * bhash(i + 1)), q = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); q.addColorStop(0, stLit(c, 0.45)); q.addColorStop(1, stDrk(c, 0.25)); g.beginPath(); orgSmooth(g, orgRing(x, y, r, r * 0.85, 12, 0.12, i * 2.1, 0, 0), true); g.fillStyle = q; g.fill(); atoLine(g, R * 0.012); g.strokeStyle = stDrk(c, 0.3); g.lineWidth = Math.max(1, R * 0.006); g.beginPath(); for (let k = 0; k < 12; k++) { const b = k / 12 * TAU; g.moveTo(x, y); g.lineTo(x + Math.cos(b) * r * 0.9, y + Math.sin(b) * r * 0.78); } g.stroke(); g.beginPath(); g.ellipse(x, y, r * 0.55, r * 0.47, 0, 0, TAU); g.stroke(); }   // Tischkoralle
-    else if (kind === 2) { for (let k = 0; k < 14; k++) { const b = k / 14 * TAU + i, l = R * (0.06 + 0.02 * (k % 2)); g.strokeStyle = 'rgba(8,14,26,0.5)'; g.lineWidth = R * 0.026; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); g.stroke(); g.strokeStyle = bleach ? c : (k % 2 ? '#ff7ad9' : '#c86ae8'); g.lineWidth = R * 0.016; g.stroke(); } g.fillStyle = bleach ? '#f4e8e0' : '#ffd0f0'; g.beginPath(); g.arc(x, y, R * 0.02, 0, TAU); g.fill(); }   // Anemone
+    else if (kind === 1) { const r = R * (0.075 + 0.025 * bhash(i)); bkBody(g, x, y, r, r * (0.72 + 0.2 * bhash(i + 7)), c, { lt: 0.2, rimA: 0.3, rot: bhash(i + 3) * 3 }); g.save(); g.beginPath(); g.ellipse(x, y, r, r * 0.9, 0, 0, TAU); g.clip(); g.strokeStyle = stDrk(c, 0.35); g.lineWidth = Math.max(1, r * 0.1); for (let k = 0; k < 5; k++) { g.beginPath(); for (let j = 0; j <= 6; j++) { const xx = x - r + j * r / 3, yy = y - r * 0.75 + k * r * 0.38 + Math.sin(j * 1.9 + k * 2 + i) * r * 0.12; if (j) g.lineTo(xx, yy); else g.moveTo(xx, yy); } g.stroke(); } g.restore(); }   // Hirnkoralle
+    else if (kind === 5) { const r = R * (0.085 + 0.03 * bhash(i + 1)), q = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); q.addColorStop(0, stLit(c, 0.45)); q.addColorStop(1, stDrk(c, 0.25)); g.beginPath(); orgSmooth(g, orgRing(x, y, r, r * 0.85, 12, 0.12, i * 2.1, 0, 0), true); g.fillStyle = q; g.fill(); atoLine(g, R * 0.008); g.strokeStyle = stDrk(c, 0.3); g.lineWidth = Math.max(1, R * 0.006); g.beginPath(); for (let k = 0; k < 12; k++) { const b = k / 12 * TAU; g.moveTo(x, y); g.lineTo(x + Math.cos(b) * r * 0.9, y + Math.sin(b) * r * 0.78); } g.stroke(); g.beginPath(); g.ellipse(x, y, r * 0.55, r * 0.47, 0, 0, TAU); g.stroke(); }   // Tischkoralle
+    else if (kind === 2) { for (let k = 0; k < 14; k++) { const b = k / 14 * TAU + i, l = R * (0.06 + 0.02 * (k % 2)); g.strokeStyle = 'rgba(8,14,26,0.5)'; g.lineWidth = R * 0.026; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); g.stroke(); g.strokeStyle = bleach ? c : ATO.an[k % 2]; g.lineWidth = R * 0.016; g.stroke(); } g.fillStyle = bleach ? '#d8d0c8' : '#c8a8b4'; g.beginPath(); g.arc(x, y, R * 0.02, 0, TAU); g.fill(); }   // Anemone
     else if (kind === 3) { for (let k = 0; k < 3; k++) { const xx = x + (k - 1) * R * 0.035, yy = y + (k % 2) * R * 0.02; bkBody(g, xx, yy, R * 0.028, R * 0.028, c, { lt: 0.3, rimA: 0.5 }); g.fillStyle = 'rgba(30,10,20,0.7)'; g.beginPath(); g.arc(xx, yy, R * 0.012, 0, TAU); g.fill(); } }   // Röhrenschwamm
     else { g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2); stFan(g, 0, 0, R * 0.1, c, i); g.restore(); }   // Fächerkoralle
   });
-  for (const p of [[0.25, -0.55], [-0.45, 0.4], [-0.6, -0.35]]) { const x = cx + p[0] * rx, y = p[1] * ry; bkHalo(g, x, y, R * 0.09, '94,242,192', st >= 1 ? 0.35 : 0.7); g.fillStyle = '#c8fff0'; g.beginPath(); g.arc(x, y, R * 0.014, 0, TAU); g.fill(); }   // leuchtende Polypen
+  g.save(); msh(); g.clip(); orgSpots(g, 113, 22, cx, 0, rx * 0.95, ry * 0.95, R * 0.015, R * 0.05, '34,28,20', 0.16, 0.34); orgSpots(g, 127, 12, cx, 0, rx * 0.9, ry * 0.9, R * 0.015, R * 0.04, '150,116,116', 0.16, 0.32); orgSpots(g, 131, 10, cx, 0, rx * 0.9, ry * 0.9, R * 0.02, R * 0.05, '70,82,52', 0.18, 0.34); g.restore();   // Schlick, Kalkkruste und Algen über allem: das Riff ist alt und gewachsen, nicht gebaut
+  for (const p of [[0.25, -0.55], [-0.45, 0.4], [-0.6, -0.35]]) { const x = cx + p[0] * rx, y = p[1] * ry; bkHalo(g, x, y, R * 0.09, '94,242,192', st >= 1 ? 0.3 : 0.55); g.fillStyle = '#c8fff0'; g.beginPath(); g.arc(x, y, R * 0.014, 0, TAU); g.fill(); }   // leuchtende Polypen
 }
 function atoPaint(g, name, Rv, st, o) {
   if (name === 'shell') return atoShell(g, Rv, st);
@@ -8336,25 +8382,26 @@ function atoNeck(nk, ox, oy, Rv, st, shx, shy, hd) {   // Hals: ein fleischiger,
   for (let i = n - 1; i >= 0; i--) { const u = U[i]; p.lineTo(Q[i][0] + u[1] * u[2], Q[i][1] - u[0] * u[2]); }
   p.arc(Q[0][0], Q[0][1], U[0][2], a0 + Math.PI, a0, true); p.closePath();
   const line = function(k) { ctx.beginPath(); for (let i = 0; i < n; i++) { const w = U[i][2], x = Q[i][0] + k[0] * w, y = Q[i][1] + k[1] * w; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke(); };
-  ctx.save(); ctx.translate(shx, shy); ctx.fillStyle = 'rgba(0,12,20,0.28)'; ctx.fill(p); ctx.restore();
+  ctx.save(); ctx.translate(shx, shy); ctx.fillStyle = 'rgba(0,12,20,0.3)'; ctx.fill(p); ctx.restore();
   ctx.save(); ctx.fillStyle = ATO.sk; ctx.fill(p); ctx.clip(p); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(10,22,8,0.42)'; ctx.lineWidth = w0 * 1.1; line([0.6, 0.65]);   // Unterseite im Schatten
-  ctx.strokeStyle = 'rgba(205,225,160,0.22)'; ctx.lineWidth = w0 * 0.75; line([-0.3, -0.35]);
-  ctx.strokeStyle = 'rgba(245,250,215,0.22)'; ctx.lineWidth = w0 * 0.18; line([-0.5, -0.55]);
+  ctx.strokeStyle = 'rgba(6,14,12,0.46)'; ctx.lineWidth = w0 * 1.1; line([0.6, 0.65]);   // Unterseite im Schatten
+  ctx.strokeStyle = 'rgba(196,206,190,0.18)'; ctx.lineWidth = w0 * 0.75; line([-0.3, -0.35]);
+  ctx.strokeStyle = 'rgba(236,246,240,0.3)'; ctx.lineWidth = w0 * 0.14; line([-0.5, -0.55]);   // nasser Glanz
   if (lo) {
     const sc = new Path2D();   // Schuppen wie am Kopf, oben auf dem Hals
     for (let i = 2; i < n - 1; i += 2) for (const o of [-0.35, 0.25]) { const u = U[i], w = u[2], cx = Q[i][0] - u[1] * w * o + u[0] * w * (o > 0 ? 0.25 : 0), cy = Q[i][1] + u[0] * w * o + u[1] * w * (o > 0 ? 0.25 : 0), r = w * (o < 0 ? 0.32 : 0.24); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.2832 + i, x = cx + Math.cos(a) * r * (0.85 + 0.3 * bhash(i * 7 + k)), y = cy + Math.sin(a) * r * (0.85 + 0.3 * bhash(i * 5 + k)); if (k) sc.lineTo(x, y); else sc.moveTo(x, y); } sc.closePath(); }
-    ctx.fillStyle = 'rgba(140,165,104,0.5)'; ctx.fill(sc); ctx.strokeStyle = 'rgba(12,24,10,0.5)'; ctx.lineWidth = Math.max(1, Rv * 0.008); ctx.stroke(sc);
+    ctx.fillStyle = 'rgba(118,124,104,0.5)'; ctx.fill(sc); ctx.strokeStyle = 'rgba(6,12,10,0.5)'; ctx.lineWidth = Math.max(1, Rv * 0.008); ctx.stroke(sc);
   }
   for (const j of J) if (j && j < 16) for (let f = 0; f <= (lo ? 1 : 0); f++) {   // Hautfalten (eine kräftige, eine feine je Gelenk)
     const i = Math.max(1, Math.min(n - 2, j + f)), u = U[i], w = u[2] * 1.05, x = Q[i][0], y = Q[i][1];
     ctx.beginPath(); ctx.moveTo(x - u[1] * w, y + u[0] * w); ctx.quadraticCurveTo(x + u[0] * w * 0.5, y + u[1] * w * 0.5, x + u[1] * w, y - u[0] * w);
-    ctx.strokeStyle = 'rgba(14,28,10,' + (f ? 0.25 : 0.5) + ')'; ctx.lineWidth = Math.max(1, w * (f ? 0.05 : 0.1)); ctx.stroke();
-    ctx.save(); ctx.translate(u[0] * w * 0.12, u[1] * w * 0.12); ctx.strokeStyle = 'rgba(225,238,180,0.3)'; ctx.lineWidth = Math.max(1, w * 0.05); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = 'rgba(6,14,10,' + (f ? 0.25 : 0.5) + ')'; ctx.lineWidth = Math.max(1, w * (f ? 0.05 : 0.1)); ctx.stroke();
+    ctx.save(); ctx.translate(u[0] * w * 0.12, u[1] * w * 0.12); ctx.strokeStyle = 'rgba(214,224,208,0.26)'; ctx.lineWidth = Math.max(1, w * 0.05); ctx.stroke(); ctx.restore();
   }
-  if (lo) { ctx.strokeStyle = 'rgba(110,40,70,0.3)'; ctx.lineWidth = Math.max(1, Rv * 0.012); line([0.15, 0.1]); }   // Ader vom Panzer bis zum Kopf
+  if (lo) { ctx.strokeStyle = st >= 1 ? 'rgba(120,250,210,0.4)' : 'rgba(96,40,58,0.3)'; ctx.lineWidth = Math.max(1, Rv * (st >= 1 ? 0.016 : 0.012)); line([0.15, 0.1]); }   // Ader vom Panzer bis zum Kopf (Phase 3: Licht darin)
   if (st >= 1) { const m = Q[n >> 1], w = U[n >> 1][2]; ctx.strokeStyle = 'rgba(130,22,22,0.6)'; ctx.lineWidth = Math.max(1, Rv * 0.016); ctx.beginPath(); ctx.moveTo(m[0] - w * 0.5, m[1] - w * 0.3); ctx.lineTo(m[0] + w * 0.4, m[1] + w * 0.5); ctx.stroke(); }
-  ctx.restore(); ctx.strokeStyle = ATO.ln; ctx.lineWidth = Math.max(1.2, Rv * 0.018); ctx.lineJoin = 'round'; ctx.stroke(p);
+  ctx.strokeStyle = 'rgba(4,10,10,0.36)'; ctx.lineWidth = Math.max(2.4, Rv * 0.06); ctx.stroke(p);   // kein Umriss: weicher Abfall am Rand
+  ctx.restore();
   return Math.atan2(uy, ux);
 }
 function atoPic(key, w, h, ox, oy, paint) {   // gebackenes Bild im bossPool (Boden, Felsen, Türme)
@@ -8372,7 +8419,7 @@ function atoFloorPaint(g) {   // Riffplatte: Sand mit Rippeln, alter Steinkreis 
   for (let i = 0; i < 70; i++) { const a = bhash(i * 5.3) * TAU, d = R * (0.12 + 0.78 * Math.sqrt(bhash(i * 3.9))), x = Math.cos(a) * d, y = Math.sin(a) * d, k = i % 4, s = 6 + 8 * bhash(i);
     g.globalAlpha = 0.55 + 0.3 * bhash(i + 1);
     if (k === 0) { g.save(); g.translate(x, y); g.rotate(a); g.scale(s / 16, s / 16); g.ow = 2; stFan(g, 0, 0, 16, ['#f2e2c4', '#f4c8b0', '#e8d4f0'][i % 3], i); g.restore(); }   // Muschel
-    else if (k === 1) { g.fillStyle = ['#ff8a5a', '#ffb45a', '#e8607a'][i % 3]; g.beginPath(); for (let j = 0; j < 10; j++) { const b = j / 10 * TAU + a, r = j % 2 ? s * 0.4 : s * 1.1; g.lineTo(x + Math.cos(b) * r, y + Math.sin(b) * r); } g.closePath(); g.fill(); }   // Seestern
+    else if (k === 1) { g.fillStyle = ['#a8705a', '#a88a62', '#946070'][i % 3]; g.beginPath(); for (let j = 0; j < 10; j++) { const b = j / 10 * TAU + a, r = j % 2 ? s * 0.4 : s * 1.1; g.lineTo(x + Math.cos(b) * r, y + Math.sin(b) * r); } g.closePath(); g.fill(); }   // Seestern
     else { g.fillStyle = k === 2 ? 'rgba(120,100,80,0.8)' : 'rgba(230,220,200,0.8)'; g.beginPath(); g.ellipse(x, y, s * 0.6, s * 0.45, a, 0, TAU); g.fill(); } }
   g.globalAlpha = 1;
   const rk = [];   // Riffmauer am Rand
@@ -8385,7 +8432,7 @@ function atoFloorPaint(g) {   // Riffplatte: Sand mit Rippeln, alter Steinkreis 
     const c = ATO.cor[i % 7]; g.ow = 2;
     if (i % 3 === 0) bkCoral(g, x, y - r * 0.2, -Math.PI / 2 + (bhash(i) - 0.5), r * 0.7, 6, c, 2, i, 0);
     else if (i % 3 === 1) { bkBody(g, x + r * 0.1, y - r * 0.15, r * 0.4, r * 0.32, c, { lt: 0.4, rimA: 0.4 }); }
-    else { for (let k = 0; k < 9; k++) { const b = -Math.PI / 2 + (k / 8 - 0.5) * 2.4; g.strokeStyle = k % 2 ? '#ff7ad9' : '#c86ae8'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - r * 0.2); g.lineTo(x + Math.cos(b) * r * 0.5, y - r * 0.2 + Math.sin(b) * r * 0.5); g.stroke(); } }
+    else { for (let k = 0; k < 9; k++) { const b = -Math.PI / 2 + (k / 8 - 0.5) * 2.4; g.strokeStyle = ATO.an[k % 2]; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y - r * 0.2); g.lineTo(x + Math.cos(b) * r * 0.5, y - r * 0.2 + Math.sin(b) * r * 0.5); g.stroke(); } }
     if (i % 5 === 2) { bkHalo(g, x - r * 0.3, y - r * 0.4, 28, '94,242,192', 0.6); g.fillStyle = '#c8fff0'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.4, 4, 0, TAU); g.fill(); } });
 }
 function atoRockPic(v) {   // Korallenfelsen (Schutz vor der Strömung), schräg von vorn wie die übrigen Requisiten; v = 0..2 Form
@@ -8399,7 +8446,7 @@ function atoRockPic(v) {   // Korallenfelsen (Schutz vor der Strömung), schräg
     g.ow = 2; const c = [ATO.cor[v], ATO.cor[v + 2], ATO.cor[(v + 4) % 7]];
     bkCoral(g, -22, -18, -Math.PI / 2 - 0.3, 34, 7, c[0], 2, v + 1, 0); bkCoral(g, 20, -22, -Math.PI / 2 + 0.35, 28, 6, c[1], 2, v + 4, 0);
     g.save(); g.translate(2, -30); stFan(g, 0, 0, 24, c[2], v); g.restore();
-    for (let k = 0; k < 9; k++) { const b = -Math.PI / 2 + (k / 8 - 0.5) * 2.4; g.strokeStyle = k % 2 ? '#ff7ad9' : '#c86ae8'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-34, 6); g.lineTo(-34 + Math.cos(b) * 14, 6 + Math.sin(b) * 14); g.stroke(); }
+    for (let k = 0; k < 9; k++) { const b = -Math.PI / 2 + (k / 8 - 0.5) * 2.4; g.strokeStyle = ATO.an[k % 2]; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-34, 6); g.lineTo(-34 + Math.cos(b) * 14, 6 + Math.sin(b) * 14); g.stroke(); }
     bkHalo(g, 30, -2, 20, '94,242,192', 0.7); g.fillStyle = '#c8fff0'; g.beginPath(); g.arc(30, -2, 3.5, 0, TAU); g.fill();
   });
 }
@@ -8414,11 +8461,11 @@ function atoTowerPic() {   // Korallenturm: Felsfuss, gedrehter Korallenstamm mi
   return atoPic('atower', 140, 170, 70, 135, function(g) {
     const TAU = 6.2832; g.fillStyle = 'rgba(0,12,18,0.35)'; g.beginPath(); g.ellipse(6, 4, 46, 14, 0, 0, TAU); g.fill();
     orgBlob(g, 0, -4, 38, 18, 9, 0.15, 5, 0, 0); g.fillStyle = '#6e5a48'; g.fill(); g.strokeStyle = ATO.ln; g.lineWidth = 3; g.stroke();
-    const q = g.createLinearGradient(-14, 0, 14, 0); q.addColorStop(0, '#ffb09a'); q.addColorStop(0.5, '#ff7a5c'); q.addColorStop(1, '#a8403a');
+    const q = g.createLinearGradient(-14, 0, 14, 0); q.addColorStop(0, '#b89484'); q.addColorStop(0.5, '#8c6050'); q.addColorStop(1, '#4a2e28');
     g.beginPath(); g.moveTo(-16, -6); g.bezierCurveTo(-20, -40, -2, -60, -8, -100); g.lineTo(6, -102); g.bezierCurveTo(10, -62, 22, -40, 14, -6); g.closePath(); g.fillStyle = q; g.fill(); g.strokeStyle = ATO.ln; g.lineWidth = 3; g.stroke();
-    g.strokeStyle = 'rgba(120,30,30,0.45)'; g.lineWidth = 2; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-14 + k * 1.5, -14 - k * 14); g.quadraticCurveTo(0, -8 - k * 14, 13 - k * 1.2, -18 - k * 14); g.stroke(); }
-    g.ow = 2; bkCoral(g, -10, -50, -Math.PI / 2 - 0.9, 26, 6, '#ffae5e', 2, 3, 0); bkCoral(g, 10, -66, -Math.PI / 2 + 0.8, 22, 5, '#ff6fae', 2, 7, 0); bkCoral(g, -6, -28, Math.PI + 0.3, 18, 5, '#f6c86a', 1, 2, 0);
-    g.fillStyle = '#ffe0d0'; for (let k = 0; k < 9; k++) { g.beginPath(); g.arc((bhash(k) - 0.5) * 18, -10 - bhash(k + 4) * 85, 2.2, 0, TAU); g.fill(); }
+    g.strokeStyle = 'rgba(40,20,16,0.45)'; g.lineWidth = 2; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(-14 + k * 1.5, -14 - k * 14); g.quadraticCurveTo(0, -8 - k * 14, 13 - k * 1.2, -18 - k * 14); g.stroke(); }
+    g.ow = 2; bkCoral(g, -10, -50, -Math.PI / 2 - 0.9, 26, 6, ATO.cor[1], 2, 3, 0); bkCoral(g, 10, -66, -Math.PI / 2 + 0.8, 22, 5, ATO.cor[2], 2, 7, 0); bkCoral(g, -6, -28, Math.PI + 0.3, 18, 5, ATO.dead, 1, 2, 0);
+    g.fillStyle = '#d8c8b8'; for (let k = 0; k < 9; k++) { g.beginPath(); g.arc((bhash(k) - 0.5) * 18, -10 - bhash(k + 4) * 85, 2.2, 0, TAU); g.fill(); }
     bkHalo(g, -1, -110, 34, '94,242,192', 0.9); const lq = g.createRadialGradient(-4, -114, 1, -1, -110, 11); lq.addColorStop(0, '#ffffff'); lq.addColorStop(0.5, '#9ff8e0'); lq.addColorStop(1, '#2aa894');
     g.fillStyle = lq; g.beginPath(); g.arc(-1, -110, 11, 0, TAU); g.fill(); g.strokeStyle = ATO.ln; g.lineWidth = 2; g.stroke();
   });
@@ -8501,21 +8548,23 @@ function drawLegV2(en, sx, sy, mode) {   // L2: ein Körper aus Teilen (Flossen,
   const eg = en.flare > 0 ? en.flare : (er < 1 && er > 0.6 ? Math.sin((er - 0.6) / 0.4 * Math.PI) * 0.8 : 0);   // Fokuswechsel und Erwachen: die Augen glühen auf
   if (eg > 0) {
     ctx.save(); ctx.translate(hp.x - ox, hp.y - oy); ctx.rotate(ha); ctx.globalCompositeOperation = 'lighter';
-    for (const s2 of [-1, 1]) { const g2 = ctx.createRadialGradient(Rv * 0.165, s2 * Rv * 0.27, 0, Rv * 0.165, s2 * Rv * 0.27, Rv * 0.24); g2.addColorStop(0, 'rgba(255,190,90,' + Math.min(1, eg * 1.5) + ')'); g2.addColorStop(1, 'rgba(255,190,90,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(Rv * 0.165, s2 * Rv * 0.27, Rv * 0.24, 0, TAU); ctx.fill(); }
+    for (const s2 of [-1, 1]) { const g2 = ctx.createRadialGradient(Rv * 0.165, s2 * Rv * 0.27, 0, Rv * 0.165, s2 * Rv * 0.27, Rv * 0.24); g2.addColorStop(0, 'rgba(150,250,220,' + Math.min(1, eg * 1.5) + ')'); g2.addColorStop(1, 'rgba(150,250,220,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(Rv * 0.165, s2 * Rv * 0.27, Rv * 0.24, 0, TAU); ctx.fill(); }
     ctx.restore();
   }
   if (mv && mv.name === 'tide' && mv.t < mv.w + 0.3) {   // Gezeitenatem: Licht sammelt sich im Maul, Wasser strömt hinein
     const k = Math.min(1, mv.t / mv.w), mx = hp.x - ox + Math.cos(ha) * Rv * 0.5, my = hp.y - oy + Math.sin(ha) * Rv * 0.5, gr = Rv * (0.25 + 0.45 * k);
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 + 0.5 * k; ctx.drawImage(stGlowImg('120,240,220', 0.4), mx - gr, my - gr, gr * 2, gr * 2);
+    ctx.save(); ctx.translate(hp.x - ox, hp.y - oy); ctx.rotate(ha); ctx.scale(1.32, 1.32); ctx.globalAlpha = 0.4 + 0.6 * k; ctx.strokeStyle = 'rgba(170,255,230,0.9)'; ctx.lineWidth = Rv * (0.012 + 0.016 * k); ctx.beginPath(); for (const s2 of [-1, 1]) { ctx.moveTo(Rv * 0.2, s2 * Rv * 0.245); ctx.quadraticCurveTo(Rv * 0.27, s2 * Rv * 0.2, Rv * 0.31, s2 * Rv * 0.18); ctx.quadraticCurveTo(Rv * 0.5, s2 * Rv * 0.14, Rv * 0.6, s2 * Rv * 0.03); } ctx.stroke(); ctx.restore();   // A1b: das Licht füllt den Maulspalt
     if (ql < 4 && mv.t < mv.w) { ctx.strokeStyle = 'rgba(200,245,255,0.5)'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 14; i++) { const f = (runTime * 1.3 + i / 14) % 1, a = i * 2.4, r = 80 + 520 * (1 - f); ctx.moveTo(mx + Math.cos(a) * r, my + Math.sin(a) * r); ctx.lineTo(mx + Math.cos(a) * (r - 30 - 50 * f), my + Math.sin(a) * (r - 30 - 50 * f)); } ctx.stroke(); }
     ctx.restore();
   }
   legDrawPic(legPartPic(en, 'shell', st), bx, by, en.hd); nd++;
+  if (st < 2) { const pn = LEG_PARTS.atollon; legPartPic(en, pn[renderFrame % pn.length], st + 1); }   // A1b: die Teile der nächsten Schadensstufe vorab backen, eins je Bild (sonst hängt das Bild bei Phase 3 / Riffbruch 0,2-0,4 s); hält sie auch im bossPool
   if (st === 2) { const k = 0.5 + 0.5 * Math.sin(runTime * 4); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.3 * k; ctx.drawImage(stGlowImg('255,170,80', 0.3), bx - Rv * 0.45, by - Rv * 0.45, Rv * 0.9, Rv * 0.9); ctx.restore(); }   // offener Kern pulsiert
   else if (ql < 4) { const c = Math.cos(en.hd), s = Math.sin(en.hd), cx = bx - c * Rv * 0.06 * 0.93, cy = by - s * Rv * 0.06 * 0.93;   // Fischschwarm um die Riffkrone
-    for (let i = 0; i < 6; i++) { const a = runTime * 0.6 + i * 1.05, rr = Rv * (0.5 + 0.08 * Math.sin(i * 2)), x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.85; ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI / 2); ctx.fillStyle = ['#ffd24a', '#7ee0ff', '#ff8aa8'][i % 3]; ctx.beginPath(); ctx.moveTo(Rv * 0.045, 0); ctx.lineTo(-Rv * 0.025, -Rv * 0.022); ctx.lineTo(-Rv * 0.045, 0); ctx.lineTo(-Rv * 0.025, Rv * 0.022); ctx.closePath(); ctx.fill(); ctx.restore(); } }
+    for (let i = 0; i < 6; i++) { const a = runTime * 0.6 + i * 1.05, rr = Rv * (0.5 + 0.08 * Math.sin(i * 2)), x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.85; ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI / 2); ctx.fillStyle = ['#b8c4c0', '#8ea8ac', '#c8bc9c'][i % 3]; ctx.beginPath(); ctx.moveTo(Rv * 0.045, 0); ctx.lineTo(-Rv * 0.025, -Rv * 0.022); ctx.lineTo(-Rv * 0.045, 0); ctx.lineTo(-Rv * 0.025, Rv * 0.022); ctx.closePath(); ctx.fill(); ctx.restore(); } }
   if (en.strs && GFX.ql < 4 && !en.broken) {   // Tangbänder der Riffkrone mit leuchtenden Knospen (fallen mit dem Riff ab)
-    en.strs.forEach(function(q) { const p = q.s.p; ctx.beginPath(); p.forEach(function(v, i) { if (i) ctx.lineTo(v.x - ox, v.y - oy); else ctx.moveTo(v.x - ox, v.y - oy); }); ctx.strokeStyle = 'rgba(20,50,24,0.35)'; ctx.lineWidth = Rv * 0.042; ctx.stroke(); ctx.strokeStyle = 'rgba(150,190,80,0.85)'; ctx.lineWidth = Rv * 0.028; ctx.stroke(); ctx.strokeStyle = 'rgba(235,245,170,0.45)'; ctx.lineWidth = Rv * 0.008; ctx.stroke();
+    en.strs.forEach(function(q) { const p = q.s.p; ctx.beginPath(); p.forEach(function(v, i) { if (i) ctx.lineTo(v.x - ox, v.y - oy); else ctx.moveTo(v.x - ox, v.y - oy); }); ctx.strokeStyle = 'rgba(12,28,16,0.35)'; ctx.lineWidth = Rv * 0.042; ctx.stroke(); ctx.strokeStyle = 'rgba(92,118,66,0.85)'; ctx.lineWidth = Rv * 0.028; ctx.stroke(); ctx.strokeStyle = 'rgba(190,210,150,0.35)'; ctx.lineWidth = Rv * 0.008; ctx.stroke();
       const e = p[p.length - 1]; ctx.fillStyle = 'rgba(94,242,192,0.3)'; ctx.beginPath(); ctx.arc(e.x - ox, e.y - oy, Rv * 0.05, 0, TAU); ctx.fill(); ctx.fillStyle = '#c8fff0'; ctx.beginPath(); ctx.arc(e.x - ox, e.y - oy, Rv * 0.022, 0, TAU); ctx.fill(); });
   }
   if (en.seeds) en.seeds.forEach(function(sd) { const k = Math.min(1, sd.t / 0.7); if (k >= 1) return;   // Korallensaat: glühende Kerne mit Schweif, Schatten am Boden
