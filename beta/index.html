@@ -9381,13 +9381,13 @@ LEG_MOVES.abyssos = {
 // (geglättete Mittellinie ohne FABRIK-Knicke, spitz, Saugnäpfe, eingerollte Spitze); im Dunkel nur die Lichter, das Randlicht der Arme und was dein Licht trifft.
 const ABY_SK = { raw: '#3a1020', arm: ['#191f3c', '#1c2242', '#161b36'] };
 function abyMass(Rv) {   // Umriss der Fleischmasse: links schwerer, unten hängend
-  return orgRing(0, Rv * 0.04, Rv * 1.16, Rv * 0.98, 26, 0.09, 41, 0, 0).map(function(p) { return [p[0] * (p[0] < 0 ? 1.05 : 0.97), p[1] > 0 ? p[1] * (1.08 + 0.12 * Math.max(0, -p[0] / Rv)) : p[1]]; });
+  return orgRing(0, Rv * 0.04, Rv * 1.16, Rv * 0.98, 26, 0.09, 41, 0, 0).map(function(p) { const a = Math.atan2(p[1], p[0]), b = 1 + 0.16 * Math.exp(-Math.pow((a - 2.3) / 0.45, 2)) - 0.06 * Math.exp(-Math.pow((a + 0.7) / 0.5, 2)), x = p[0] * b, y = p[1] * b;   // A4b: ein schwerer Lappen hängt links unten, rechts oben eingefallen
+    return [x * (x < 0 ? 1.05 : 0.97), y > 0 ? y * (1.08 + 0.16 * Math.max(0, -x / Rv)) : y]; });
 }
 function abyFold(g, x0, y0, cx, cy, x1, y1, w, a) {   // Hautfalte: dunkle Kerbe und darüber eine helle Lippe
   g.strokeStyle = 'rgba(1,2,8,' + (0.6 * a) + ')'; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke();
   g.strokeStyle = 'rgba(120,124,170,' + (0.13 * a) + ')'; g.lineWidth = w * 0.4; g.beginPath(); g.moveTo(x0, y0 - w * 0.7); g.quadraticCurveTo(cx, cy - w * 0.7, x1, y1 - w * 0.7); g.stroke();
 }
-const ABY_SCAR = [[-0.7, -0.62], [-0.6, -0.9], [-0.52, -0.7], [-0.44, -1.02], [-0.36, -0.74], [-0.26, -0.95], [-0.2, -0.6]];   // Phase 3: Riss über dem Lid (in rx / ry der Höhle)
 const ABY_CRACK = [[0.05, 0.62, 1.9, 0.5], [-0.3, 0.58, 2.5, 0.42], [0.4, 0.6, 0.9, 0.46], [-0.55, 0.52, 3.3, 0.36], [0.6, 0.5, 0.2, 0.4]];   // Phase 4: Risse vom Maul aus (x, y, Winkel, Länge in Rv)
 function abyCrackPath(g, Rv) { ABY_CRACK.forEach(function(c, i) { let x = c[0] * Rv, y = c[1] * Rv, a = c[2]; g.moveTo(x, y); for (let j = 0; j < 4; j++) { a += (bhash(i * 5 + j) - 0.5) * 0.9; x += Math.cos(a) * c[3] * Rv / 4; y += Math.sin(a) * c[3] * Rv / 4; g.lineTo(x, y); } }); }
 function abySlot(s, Rv) { const a = ABY_EYES[s % 8] + Math.floor(s / 8) * 0.3, rr = 0.9 + 0.12 * bhash(s * 5 + 1); return [Math.cos(a) * Rv * rr, Math.sin(a) * Rv * rr * 0.82, Rv * 0.075 * (0.85 + 0.35 * bhash(s * 3 + 2))]; }   // Platz und Grösse eines Nebenauges
@@ -9407,21 +9407,18 @@ function abyPaint(g, name, Rv, st) {
     orgSpots(g, 13, 34, 0, Rv * 0.05, Rv * 1.0, Rv * 0.85, Rv * 0.012, Rv * 0.05, '96,104,156', 0.04, 0.12);
     g.lineWidth = Math.max(1, Rv * 0.012);   // Adern aus der Höhle nach aussen, dunkel violettrot, einige kalt
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + 0.5 * bhash(k + 50); g.strokeStyle = k % 4 === 0 ? 'rgba(70,120,200,0.16)' : 'rgba(84,22,50,' + (0.32 + 0.1 * st) + ')'; g.beginPath(); orgVeins(g, ex + Math.cos(a) * rx * 1.2, ey + Math.sin(a) * ry * 1.3, a + (bhash(k + 3) - 0.5) * 0.5, Rv * (0.15 + 0.08 * bhash(k + 8)), 2, 30 + k * 7, 0.6); g.stroke(); }
-    for (let k = 0; k < 4; k++) {   // Falten um die Höhle: ungleiche Bögen, unten hängend
-      const s = 1.42 + k * 0.17 + 0.05 * bhash(k + 60), a0 = Math.PI * (0.02 + 0.45 * bhash(k + 61)) + (k % 2 ? Math.PI * 0.9 : 0), al = Math.PI * (0.45 + 0.45 * bhash(k + 62)), sg = Rv * 0.025 * k;
-      g.strokeStyle = 'rgba(1,2,8,0.5)'; g.lineWidth = Rv * 0.032; g.beginPath(); g.ellipse(ex, ey + sg, rx * s, ry * s * 1.06, 0.05 * (k - 2), a0, a0 + al); g.stroke();
-      g.strokeStyle = 'rgba(116,122,172,0.12)'; g.lineWidth = Rv * 0.012; g.beginPath(); g.ellipse(ex, ey + sg - Rv * 0.022, rx * s, ry * s * 1.06, 0.05 * (k - 2), a0, a0 + al); g.stroke();
-    }
-    const sk = g.createRadialGradient(ex, ey + ry * 0.1, rx * 0.5, ex, ey, rx * 1.36); sk.addColorStop(0, 'rgba(0,0,4,0.96)'); sk.addColorStop(0.72, 'rgba(1,2,8,0.82)'); sk.addColorStop(1, 'rgba(1,2,8,0)');   // die nasse Augenhöhle
-    g.fillStyle = sk; g.beginPath(); g.ellipse(ex, ey + ry * 0.06, rx * 1.36, ry * 1.42, 0, 0, TAU); g.fill();
-    for (let pass = 0; pass < 3; pass++) {   // Brauenwulst: schwere Hautrolle, links tiefer hängend, mit Schatten nach unten
-      g.strokeStyle = ['rgba(0,0,4,0.6)', '#171d34', 'rgba(110,118,170,0.16)'][pass]; g.lineWidth = Rv * [0.17, 0.12, 0.03][pass]; const dy = [Rv * 0.06, 0, -Rv * 0.045][pass];
-      g.beginPath(); g.moveTo(ex - rx * 1.34, ey + ry * 0.1 + dy); g.bezierCurveTo(ex - rx * 1.2, ey - ry * 0.95 + dy, ex - rx * 0.75, ey - ry * 1.42 + dy, ex - rx * 0.2, ey - ry * 1.42 + dy); g.stroke();
-      g.beginPath(); g.moveTo(ex - rx * 0.45, ey - ry * 1.5 + dy); g.quadraticCurveTo(ex + rx * 0.15, ey - ry * 1.62 + dy, ex + rx * 0.7, ey - ry * 1.28 + dy); g.stroke();
-      g.beginPath(); g.moveTo(ex + rx * 0.55, ey - ry * 1.36 + dy); g.quadraticCurveTo(ex + rx * 1.12, ey - ry * 1.05 + dy, ex + rx * 1.2, ey - ry * 0.4 + dy); g.stroke();
-    }
-    [[-0.62, 0.86, 0.36, 0.2], [0.5, 0.8, 0.3, 0.16]].forEach(function(j) { const x = j[0] * Rv, y = j[1] * Rv, w = j[2] * Rv, h = j[3] * Rv, jg = g.createRadialGradient(x, y - h * 0.4, h * 0.2, x, y, w); jg.addColorStop(0, 'rgba(40,46,74,0.55)'); jg.addColorStop(1, 'rgba(6,8,18,0)'); g.fillStyle = jg; g.beginPath(); g.ellipse(x, y, w, h, 0.1, 0, 6.2832); g.fill(); abyFold(g, x - w * 0.9, y - h * 0.3, x, y + h * 0.9, x + w * 0.85, y - h * 0.2, Rv * 0.03, 0.9); });   // hängende Wangen
-    for (let k = 0; k < 3; k++) { const yy = ey + ry * (1.28 + 0.27 * k), w = rx * (1.02 - 0.16 * k), xo = -rx * 0.1 * k; abyFold(g, ex + xo - w, yy - ry * 0.28, ex + xo - w * 0.1, yy + ry * (0.38 - 0.06 * k), ex + xo + w * 0.92, yy - ry * 0.42, Rv * (0.034 - 0.006 * k), 1); }   // Tränensäcke
+    [[-1.06, 0.08, -0.86, 0.56, -0.36, 0.98, 0.045], [-0.98, -0.42, -1.06, -0.12, -0.92, 0.12, 0.026], [0.8, -0.2, 0.94, 0.16, 0.82, 0.46, 0.026], [0.16, -0.98, 0.42, -0.84, 0.62, -0.98, 0.02], [0.94, 0.4, 0.8, 0.66, 0.64, 0.8, 0.022], [-0.3, -1.02, -0.1, -0.86, 0.12, -1.04, 0.016]]
+      .forEach(function(f) { abyFold(g, f[0] * Rv, f[1] * Rv, f[2] * Rv, f[3] * Rv, f[4] * Rv, f[5] * Rv, f[6] * Rv, 1); });   // A4b: Falten quer über die Masse (die erste trennt den hängenden Lappen ab), keine Ringe um das Auge
+    const sk = g.createRadialGradient(ex - rx * 0.1, ey - ry * 0.3, rx * 0.3, ex - rx * 0.05, ey - ry * 0.1, rx * 1.4); sk.addColorStop(0, 'rgba(0,0,4,0.92)'); sk.addColorStop(0.6, 'rgba(1,2,8,0.6)'); sk.addColorStop(1, 'rgba(1,2,8,0)');   // die Höhle: tief unter dem Brauenlappen, nach unten flach auslaufend (kein dunkler Ring)
+    g.fillStyle = sk; g.beginPath(); g.ellipse(ex - rx * 0.05, ey - ry * 0.1, rx * 1.4, ry * 1.3, 0.1, 0, TAU); g.fill();
+    const brow = function(dy) { g.beginPath(); g.moveTo(ex - rx * 1.5, ey + ry * 0.3 + dy); g.bezierCurveTo(ex - rx * 1.58, ey - ry * 1.2 + dy, ex - rx * 0.5, ey - ry * 1.9 + dy, ex + rx * 0.42, ey - ry * 1.32 + dy); g.bezierCurveTo(ex - rx * 0.12, ey - ry * 1.02 + dy, ex - rx * 0.98, ey - ry * 1.12 + dy, ex - rx * 1.5, ey + ry * 0.3 + dy); };
+    brow(Rv * 0.08); g.fillStyle = 'rgba(0,0,4,0.6)'; g.fill();   // A4b: ein schwerer Brauenlappen hängt links über die Höhle (statt drei Bögen), wirft Schatten nach unten
+    const bg = g.createLinearGradient(ex - rx * 0.6, ey - ry * 1.75, ex - rx * 0.8, ey - ry * 0.6); bg.addColorStop(0, '#2e3758'); bg.addColorStop(0.5, '#1a2039'); bg.addColorStop(1, '#0c1024'); brow(0); g.fillStyle = bg; g.fill();
+    abyFold(g, ex - rx * 1.22, ey - ry * 0.5, ex - rx * 0.85, ey - ry * 1.3, ex - rx * 0.1, ey - ry * 1.36, Rv * 0.022, 0.8);
+    const kb = function(dy) { g.beginPath(); g.ellipse(ex + rx * 1.16, ey - ry * 0.92 + dy, rx * 0.3, ry * 0.22, 0.55, 0, TAU); };   // kleiner Knoten rechts, tiefer: nichts ist symmetrisch
+    kb(Rv * 0.05); g.fillStyle = 'rgba(0,0,4,0.5)'; g.fill(); const kg = g.createRadialGradient(ex + rx * 1.1, ey - ry * 1.02, 0, ex + rx * 1.16, ey - ry * 0.92, rx * 0.3); kg.addColorStop(0, '#242c48'); kg.addColorStop(1, '#10152b'); kb(0); g.fillStyle = kg; g.fill();
+    [[-0.84, 0.76, 0.36, 0.26], [0.52, 0.84, 0.2, 0.11]].forEach(function(j) { const x = j[0] * Rv, y = j[1] * Rv, w = j[2] * Rv, h = j[3] * Rv, jg = g.createRadialGradient(x, y - h * 0.5, h * 0.2, x, y, w); jg.addColorStop(0, 'rgba(44,50,80,0.6)'); jg.addColorStop(1, 'rgba(6,8,18,0)'); g.fillStyle = jg; g.beginPath(); g.ellipse(x, y, w, h, 0.25, 0, 6.2832); g.fill(); });   // der hängende Lappen links unten, eine kleine Wange rechts
+    abyFold(g, ex - rx * 1.12, ey + ry * 0.82, ex - rx * 0.7, ey + ry * 1.46, ex + rx * 0.05, ey + ry * 1.3, Rv * 0.03, 1);   // ein Tränensack
     for (let s = 0; s < 8; s++) {   // Gruben der Nebenaugen (zu = geschlossene Spalte mit gekräuseltem Fleisch)
       const q = abySlot(s, Rv), r = q[2]; const pg = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], r * 1.9); pg.addColorStop(0, 'rgba(0,0,4,0.85)'); pg.addColorStop(0.6, 'rgba(1,2,8,0.5)'); pg.addColorStop(1, 'rgba(1,2,8,0)'); g.fillStyle = pg; g.beginPath(); g.ellipse(q[0], q[1], r * 1.9, r * 1.5, 0, 0, TAU); g.fill();
       g.strokeStyle = 'rgba(1,2,8,0.6)'; g.lineWidth = Math.max(1, r * 0.12); for (let j = 0; j < 6; j++) { const a = j / 6 * TAU + bhash(s + j), c = Math.cos(a), d = Math.sin(a); g.beginPath(); g.moveTo(q[0] + c * r * 1.05, q[1] + d * r * 0.8); g.lineTo(q[0] + c * r * 1.6, q[1] + d * r * 1.25); g.stroke(); }
@@ -9437,9 +9434,11 @@ function abyPaint(g, name, Rv, st) {
       g.fillStyle = '#010006'; g.beginPath(); g.ellipse(Rv * 0.02, Rv * 0.6, Rv * 0.5, Rv * 0.08, 0.04, 0, TAU); g.fill();
       g.strokeStyle = '#05030c'; g.lineWidth = Rv * 0.022; g.beginPath(); abyCrackPath(g, Rv); g.stroke();
     }
-    if (st >= 1) {   // Phase 3: das Lid ist eingerissen, rohes Fleisch über der Höhle
-      g.fillStyle = ABY_SK.raw; g.beginPath(); ABY_SCAR.forEach(function(p, i) { const x = ex + p[0] * rx * 1.3, y = ey + p[1] * ry * 1.25; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(1,2,8,0.7)'; g.lineWidth = Rv * 0.014; g.stroke();
+    if (st >= 1) {   // Phase 3: ein ausgefranster Riss quer über den Brauenlappen, rohes Fleisch
+      const up = [], dn = []; for (let k = 0; k <= 9; k++) { const t = k / 9, x = ex + rx * (-1.22 + 1.05 * t), y = ey + ry * (-0.5 - 0.82 * t + 0.14 * Math.sin(t * 3.4)), w = ry * 0.15 * Math.sin(t * Math.PI) * (0.55 + 0.7 * bhash(k + 140)); up.push([x + w * 0.55, y - w]); dn.push([x - w * 0.55, y + w * (0.8 + 0.4 * bhash(k + 150))]); }
+      g.fillStyle = ABY_SK.raw; g.beginPath(); up.concat(dn.slice().reverse()).forEach(function(p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(1,2,8,0.75)'; g.lineWidth = Rv * 0.012; g.stroke(); g.strokeStyle = '#0a0208'; g.lineWidth = Rv * 0.014; g.beginPath(); up.forEach(function(p, i) { const q = dn[i], x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2; if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke();
+      g.strokeStyle = 'rgba(150,60,80,0.35)'; g.lineWidth = Math.max(1, Rv * 0.008); g.beginPath(); up.forEach(function(p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.stroke();   // nasser Rand oben
     }
     g.restore();
     const rim = g.createRadialGradient(0, Rv * 0.05, Rv * 0.85, 0, Rv * 0.05, Rv * 1.3); rim.addColorStop(0, 'rgba(2,3,10,0)'); rim.addColorStop(1, 'rgba(2,3,10,0.7)'); g.fillStyle = rim; g.beginPath(); orgSmooth(g, M, true); g.fill();   // kein Umriss: der Rand fällt ins Dunkel
@@ -9447,8 +9446,7 @@ function abyPaint(g, name, Rv, st) {
     const C = [[-0.98, 0.32, 5], [-0.62, 0.84, 4], [0.72, -0.64, 3], [1.0, 0.3, 3], [-0.36, -0.9, 2], [0.3, 0.92, 2]];
     C.forEach(function(c, ci) { for (let k = 0; k < c[2]; k++) { const h = bhash(ci * 13 + k * 3.1), x = Rv * (c[0] + (bhash(ci * 7 + k) - 0.5) * 0.24), y = Rv * (c[1] + (h - 0.5) * 0.2), v = (ci + k) % 3 === 0;
       bkHalo(g, x, y, Rv * (0.04 + 0.035 * h), v ? '170,130,255' : '120,220,255', 0.55); g.fillStyle = v ? '#d6c4ff' : '#c8f4ff'; g.beginPath(); g.arc(x, y, Rv * (0.006 + 0.008 * h), 0, TAU); g.fill(); } });
-    g.strokeStyle = 'rgba(110,200,255,0.2)'; g.lineWidth = Math.max(1, Rv * 0.012); g.beginPath(); g.ellipse(ex, ey + ry * 0.1, rx * 1.2, ry * 1.28, 0, Math.PI * 0.18, Math.PI * 0.86); g.stroke();
-    g.strokeStyle = 'rgba(150,120,255,0.12)'; g.lineWidth = Math.max(1, Rv * 0.008); g.beginPath(); g.ellipse(ex - rx * 0.05, ey - ry * 0.1, rx * 1.3, ry * 1.45, 0, Math.PI * 1.15, Math.PI * 1.75); g.stroke();
+    g.strokeStyle = 'rgba(110,200,255,0.18)'; g.lineWidth = Math.max(1, Rv * 0.012); g.beginPath(); g.ellipse(ex + rx * 0.05, ey + ry * 0.16, rx * 1.16, ry * 1.26, 0.1, Math.PI * 0.28, Math.PI * 0.66); g.stroke();   // A4b: nur ein kurzer nasser Glanz unten (kein Ring)
     g.strokeStyle = 'rgba(150,120,255,' + (st >= 2 ? 0.5 : 0.32) + ')'; g.lineWidth = Math.max(1, Rv * (st >= 2 ? 0.03 : 0.012)); g.beginPath(); g.moveTo(-Rv * 0.52, Rv * 0.5); g.quadraticCurveTo(-Rv * 0.05, Rv * 0.76, Rv * 0.56, Rv * 0.56); g.stroke();   // Maulnaht im Dunkel
     if (st >= 2) { const mg = g.createRadialGradient(Rv * 0.02, Rv * 0.6, 0, Rv * 0.02, Rv * 0.6, Rv * 0.55); mg.addColorStop(0, 'rgba(160,120,255,0.55)'); mg.addColorStop(1, 'rgba(120,80,230,0)'); g.fillStyle = mg; g.beginPath(); g.ellipse(Rv * 0.02, Rv * 0.6, Rv * 0.55, Rv * 0.12, 0.04, 0, TAU); g.fill(); }
     if (st >= 2) { g.strokeStyle = 'rgba(170,130,255,0.7)'; g.lineWidth = Math.max(1, Rv * 0.012); g.beginPath(); abyCrackPath(g, Rv); g.stroke(); bkHalo(g, Rv * 0.02, Rv * 0.6, Rv * 0.5, '150,110,255', 0.35); }
@@ -9480,17 +9478,18 @@ function abyEye(g, x, y, rx, ry, lid, pup, ax, ay, col, a, big) {   // ein nasse
 }
 function abyLid(g, x, y, rx, ry, lid, big, a) {   // Lider aus hängendem Fleisch: Höhle minus Lidspalte, Falten parallel zum Lidrand
   const TAU = 6.2832, h = Math.max(ry * 0.03, ry * lid), sx = rx * 1.16, sy = ry * 1.22; if (a <= 0.01) return;
-  g.save(); g.globalAlpha *= a; g.beginPath(); g.ellipse(x, y + ry * 0.04, sx, sy, 0, 0, TAU); abyAlmond(g, x, y, rx, h);
-  const lg = g.createRadialGradient(x, y, rx * 0.3, x, y, sx); lg.addColorStop(0, '#34304c'); lg.addColorStop(0.6, '#1c2036'); lg.addColorStop(0.88, 'rgba(8,10,22,0.55)'); lg.addColorStop(1, 'rgba(4,6,14,0)');   // der Rand des Lids läuft in die Höhle aus (kein Ring) g.fillStyle = lg; g.fill('evenodd');
+  g.save(); g.globalAlpha *= a; g.beginPath(); g.moveTo(x - sx, y + ry * 0.16); g.bezierCurveTo(x - rx * 0.8, y - sy * 1.42, x + rx * 0.5, y - sy * 1.3, x + sx * 0.98, y - ry * 0.04); g.bezierCurveTo(x + rx * 0.55, y + sy * 1.2, x - rx * 0.6, y + sy * 1.26, x - sx, y + ry * 0.16); abyAlmond(g, x, y, rx, h);   // A4b: ungleiche Lidform, oben links schwer
+  const lg = g.createRadialGradient(x - rx * 0.2, y - ry * 0.35, rx * 0.2, x, y, sx * 1.02); lg.addColorStop(0, '#22233c'); lg.addColorStop(0.5, '#151a2f'); lg.addColorStop(0.8, 'rgba(6,8,18,0.5)'); lg.addColorStop(1, 'rgba(4,6,14,0)');   // der Rand des Lids läuft in die Höhle aus (kein Ring)
+  g.fillStyle = lg; g.fill('evenodd');
   if (big) { g.clip('evenodd'); g.lineCap = 'round';
-    for (let k = 1; k <= 2; k++) { const h2 = h + (ry * 1.12 - h) * (k === 1 ? 0.34 : 0.72), x2 = x - rx * 0.06 * k, r2 = rx * (0.86 - 0.12 * k); g.strokeStyle = 'rgba(1,2,8,' + (0.62 - 0.15 * k) + ')'; g.lineWidth = rx * (0.05 - 0.012 * k); g.beginPath(); abyTop(g, x2, y, r2, h2); g.stroke(); g.strokeStyle = 'rgba(130,120,170,0.13)'; g.lineWidth = rx * 0.012; g.beginPath(); abyTop(g, x2, y - rx * 0.028, r2, h2); g.stroke(); }
-    g.strokeStyle = 'rgba(1,2,8,0.45)'; g.lineWidth = rx * 0.03; g.beginPath(); g.moveTo(x - rx * 0.7, y + h * 0.5 + ry * 0.28); g.quadraticCurveTo(x - rx * 0.05, y + h * 0.9 + ry * 0.55, x + rx * 0.62, y + h * 0.3 + ry * 0.3); g.stroke();
-    g.strokeStyle = 'rgba(200,160,190,0.2)'; g.lineWidth = Math.max(1, rx * 0.014); g.beginPath(); abyAlmond(g, x, y, rx * 1.02, h * 1.08 + rx * 0.02); g.stroke(); }   // nasser Lidrand
+    for (let k = 1; k <= 1; k++) { const h2 = h + (ry * 1.12 - h) * (k === 1 ? 0.34 : 0.72), x2 = x - rx * 0.06 * k, r2 = rx * (0.86 - 0.12 * k); g.strokeStyle = 'rgba(1,2,8,' + (0.62 - 0.15 * k) + ')'; g.lineWidth = rx * (0.05 - 0.012 * k); g.beginPath(); abyTop(g, x2, y, r2, h2); g.stroke(); g.strokeStyle = 'rgba(130,120,170,0.13)'; g.lineWidth = rx * 0.012; g.beginPath(); abyTop(g, x2, y - rx * 0.028, r2, h2); g.stroke(); }
+    g.strokeStyle = 'rgba(1,2,8,0.45)'; g.lineWidth = rx * 0.03; g.beginPath(); g.moveTo(x - rx * 0.8, y + h * 0.5 + ry * 0.24); g.quadraticCurveTo(x - rx * 0.4, y + h * 0.9 + ry * 0.5, x + rx * 0.1, y + h * 0.75 + ry * 0.42); g.stroke();
+    g.strokeStyle = 'rgba(200,160,190,0.2)'; g.lineWidth = Math.max(1, rx * 0.014); g.beginPath(); g.moveTo(x - rx * 0.78, y + h * 0.55); g.quadraticCurveTo(x - rx * 0.05, y + h * 1.32 + rx * 0.02, x + rx * 0.72, y + h * 0.42); g.stroke(); }   // nasser Lidrand
   g.restore();
 }
 function abyTear(g, x, y, rx, ry, h, lit, a) {   // Phase 3: Kerbe im Oberlid, durch die das Licht des Auges blutet
   const y0 = y - h * 0.78, d = (ry * 1.1 - h) * 0.55 + ry * 0.16; g.save(); g.globalAlpha *= a; g.beginPath(); g.moveTo(x - rx * 0.55, y0 + h * 0.06);
-  [[-0.52, 0.45], [-0.49, 0.35], [-0.47, 1], [-0.44, 0.62], [-0.42, 0.9], [-0.39, 0.3]].forEach(function(p) { g.lineTo(x + p[0] * rx, y0 - p[1] * d); }); g.lineTo(x - rx * 0.35, y0 - h * 0.04); g.closePath();
+  [[-0.56, 0.35], [-0.6, 0.62], [-0.57, 0.68], [-0.63, 1], [-0.52, 0.7], [-0.47, 0.76], [-0.42, 0.32]].forEach(function(p) { g.lineTo(x + p[0] * rx, y0 - p[1] * d); }); g.lineTo(x - rx * 0.35, y0 - h * 0.04); g.closePath();
   if (lit) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(120,210,255,0.38)'; g.fill(); bkHalo(g, x - rx * 0.45, y0 - d * 0.3, rx * 0.22, '120,210,255', 0.3); } else { g.fillStyle = ABY_SK.raw; g.fill(); g.strokeStyle = 'rgba(1,2,8,0.7)'; g.lineWidth = Math.max(1, rx * 0.02); g.stroke(); }
   g.restore();
 }
@@ -9503,21 +9502,24 @@ function abyArmQ(L, ai, Rv, ox, oy) {   // Mittellinie eines Arms auf dem Schirm
   for (let k = 0; k < 5; k++) { a += sd * cu * (0.6 + k * 0.35); x += Math.cos(a) * sl * (1 - k * 0.16); y += Math.sin(a) * sl * (1 - k * 0.16); Q.push([x, y]); }
   return Q;
 }
-function abyArmDraw(Q, ai, Rv, lift, lit, a) {   // Tentakel: spitz zulaufend, dunkler Rücken, fahle Unterseite mit Saugnäpfen; lit = nur Randlicht und Lichtpunkte
+function abyArmDraw(Q, ai, Rv, lift, lit, a) {   // Tentakel (A4b: schwillt ungleich, Querrunzeln, Glanz in Flecken): spitz zulaufend, dunkler Rücken, fahle Unterseite mit Saugnäpfen; lit = nur Randlicht und Lichtpunkte
   const n = Q.length, wk = 0.88 + 0.24 * bhash(ai * 3.1 + 2), sd = ai % 2 ? 1 : -1, U = [];
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (let i = 0; i < n; i++) { const A = Q[Math.max(0, i - 1)], B = Q[Math.min(n - 1, i + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, s = i / (n - 1); U.push([(B[0] - A[0]) / l, (B[1] - A[1]) / l, Rv * (0.22 * Math.pow(1 - s, 1.1) + 0.006) * wk * (1 + 0.3 * lift)]); x0 = Math.min(x0, Q[i][0]); x1 = Math.max(x1, Q[i][0]); y0 = Math.min(y0, Q[i][1]); y1 = Math.max(y1, Q[i][1]); }
+  for (let i = 0; i < n; i++) { const A = Q[Math.max(0, i - 1)], B = Q[Math.min(n - 1, i + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, s = i / (n - 1); U.push([(B[0] - A[0]) / l, (B[1] - A[1]) / l, Rv * (0.22 * Math.pow(1 - s, 1.25) + 0.006) * wk * (1 + 0.3 * lift) * (1 + 0.09 * Math.sin(s * 17 + ai * 2.3) * (1 - s))]); x0 = Math.min(x0, Q[i][0]); x1 = Math.max(x1, Q[i][0]); y0 = Math.min(y0, Q[i][1]); y1 = Math.max(y1, Q[i][1]); }
   const m = Rv * 0.3; if (x1 < -m || y1 < -m || x0 > W + m || y0 > H + m) return 0;   // ausserhalb des Bildes
-  const band = function(k0, k1) { const p = new Path2D(); for (let i = 0; i < n; i++) { const u = U[i], w = u[2] * k0 * sd; if (i) p.lineTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); else p.moveTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); } for (let i = n - 1; i >= 0; i--) { const u = U[i], w = u[2] * k1 * sd; p.lineTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); } p.closePath(); return p; };
+  const band = function(k0, k1, i0, i1, wb) { const p = new Path2D(); i0 = i0 || 0; i1 = i1 || n - 1; wb = wb || 0; const wo = function(i, k) { return Math.abs(k) > 0.97 ? k : k + wb * Math.sin(i * 0.8 + ai * 1.3 + k * 4); }; for (let i = i0; i <= i1; i++) { const u = U[i], w = u[2] * wo(i, k0) * sd; if (i > i0) p.lineTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); else p.moveTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); } for (let i = i1; i >= i0; i--) { const u = U[i], w = u[2] * wo(i, k1) * sd; p.lineTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); } p.closePath(); return p; };
   const edge = function(k) { ctx.beginPath(); for (let i = 0; i < n; i++) { const u = U[i], w = u[2] * k * sd; if (i) ctx.lineTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); else ctx.moveTo(Q[i][0] - u[1] * w, Q[i][1] + u[0] * w); } ctx.stroke(); };
   ctx.save(); ctx.globalAlpha *= a;
   if (!lit) {
     const body = band(-1, 1);
     ctx.save(); ctx.translate(6, 10 + 22 * lift); ctx.fillStyle = 'rgba(0,2,8,' + (0.4 + 0.15 * lift) + ')'; ctx.fill(body); ctx.restore();   // Schatten am Boden, höher wenn er sich hebt
     ctx.fillStyle = ABY_SK.arm[ai % 3]; ctx.fill(body);
-    ctx.fillStyle = 'rgba(0,0,6,0.5)'; ctx.fill(band(-1, -0.6)); ctx.fillStyle = 'rgba(0,0,6,0.22)'; ctx.fill(band(-0.6, -0.1));   // runder dunkler Rücken
-    ctx.fillStyle = 'rgba(150,160,215,0.12)'; ctx.fill(band(-0.5, -0.36));     // Glanz
-    ctx.fillStyle = 'rgba(92,80,120,0.3)'; ctx.fill(band(0.2, 0.9)); ctx.fillStyle = 'rgba(0,0,6,0.35)'; ctx.fill(band(0.86, 1));   // fahle Unterseite, dunkle Kante
+    ctx.fillStyle = 'rgba(0,0,6,0.2)'; ctx.fill(band(-1, -0.15, 0, 0, 0.24)); ctx.fill(band(-1, -0.5, 0, 0, 0.2)); ctx.fill(band(-1, -0.8, 0, 0, 0.08));   // runder dunkler Rücken: drei gestapelte Bänder = weicher Verlauf
+    ctx.fillStyle = 'rgba(150,160,215,0.13)'; for (let i = 2; i < n - 8; i += 7) ctx.fill(band(-0.52, -0.36, i, Math.min(n - 6, i + 3 + ((ai + i) % 3))));   // Glanz in Flecken, kein Streifen
+    const rz = new Path2D(); for (let i = 3; i < n - 7; i += 2) { if (bhash(ai * 7 + i) < 0.3) continue; const u = U[i], w = u[2] * sd, b = u[2] * 0.4;   // Querrunzeln über den Rücken: Fleisch, kein Band
+      rz.moveTo(Q[i][0] + u[1] * w * 0.92, Q[i][1] - u[0] * w * 0.92); rz.quadraticCurveTo(Q[i][0] + u[1] * w * 0.5 + u[0] * b, Q[i][1] - u[0] * w * 0.5 + u[1] * b, Q[i][0] - u[1] * w * 0.15, Q[i][1] + u[0] * w * 0.15); }
+    ctx.lineWidth = Math.max(1, Rv * 0.013); ctx.strokeStyle = 'rgba(0,0,6,0.5)'; ctx.stroke(rz); ctx.save(); ctx.translate(-1.5, -1.5); ctx.lineWidth = Math.max(1, Rv * 0.006); ctx.strokeStyle = 'rgba(140,150,205,0.12)'; ctx.stroke(rz); ctx.restore();
+    ctx.fillStyle = 'rgba(92,80,120,0.24)'; ctx.fill(band(0.25, 0.9, 0, 0, 0.18)); ctx.fillStyle = 'rgba(0,0,6,0.35)'; ctx.fill(band(0.86, 1));   // fahle Unterseite, dunkle Kante
     if (GFX.ql < 4) for (let i = 2; i < n - 6; i++) {   // Saugnäpfe in zwei versetzten Reihen, ungleich gross, zur Spitze kleiner
       const h = bhash(ai * 17 + i * 3.3); if (h < 0.12) continue;
       const u = U[i], w = u[2], o = (i % 2 ? 0.48 : 0.74) * sd, x = Q[i][0] - u[1] * w * o, y = Q[i][1] + u[0] * w * o, an = Math.atan2(u[1], u[0]), z = 0.7 + 0.45 * h;
@@ -9576,7 +9578,7 @@ function drawLegAby(en, sx, sy, mode) {   // mode 0: Haut im Dunkel (Arme, Fleis
   if (st >= 1 && lid > 0.08) abyTear(ctx, ex, ey, rx, ry, ry * lid, lit, lit ? eyeK * (0.6 + 0.4 * pls) : bodyA);
   if (lit) {
     ctx.globalCompositeOperation = 'lighter'; const px = ex + ax * rx * 0.32, py = ey + ay * ry * 0.25;
-    if (lid > 0.06) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.3 * cl(lid * 2) * eyeK) + ')'; ctx.lineWidth = Math.max(1, Rv * 0.01); ctx.beginPath(); abyAlmond(ctx, ex, ey, rx * 1.03, ry * lid * 1.06 + 2); ctx.stroke(); }   // nasser Glanz am Lidrand
+    if (lid > 0.06) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.3 * cl(lid * 2) * eyeK) + ')'; ctx.lineWidth = Math.max(1, Rv * 0.01); const lh = ry * lid; ctx.beginPath(); ctx.moveTo(ex - rx * 0.8, ey + lh * 0.5); ctx.quadraticCurveTo(ex - rx * 0.05, ey + lh * 1.34 + 2, ex + rx * 0.74, ey + lh * 0.4); ctx.stroke(); }   // A4b: nur am Unterlid, kein Umriss   // nasser Glanz am Lidrand
     bkHalo(ctx, px, py, Rv * (0.3 + 0.5 * lid), '120,220,255', 0.4 * lid * eyeK * pls); bkHalo(ctx, px, py, Rv * 0.2, '150,110,255', 0.35 * lid * eyeK);
     if (st >= 1 && lid > 0.1) for (let k = 0; k < 5; k++) { const f = (runTime * 0.35 + k * 0.23) % 1, x = ex - rx * (0.6 - 0.07 * k), y = ey - ry * lid * 0.5 + f * Rv * 0.8; ctx.fillStyle = 'rgba(120,210,255,' + (0.55 * (1 - f) * eyeK) + ')'; ctx.beginPath(); ctx.ellipse(x, y, Rv * 0.012, Rv * (0.03 + 0.035 * f), 0, 0, TAU); ctx.fill(); }   // das Licht blutet aus dem Riss
     if (nm === 'gaze') {   // der Blick: kalte Strahlen aus der Pupille, die mit dem Lid wachsen (das Gefährliche ist der Blick selbst)
