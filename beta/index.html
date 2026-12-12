@@ -9487,10 +9487,10 @@ function abyLid(g, x, y, rx, ry, lid, big, a) {   // Lider aus hängendem Fleisc
     g.strokeStyle = 'rgba(200,160,190,0.2)'; g.lineWidth = Math.max(1, rx * 0.014); g.beginPath(); g.moveTo(x - rx * 0.78, y + h * 0.55); g.quadraticCurveTo(x - rx * 0.05, y + h * 1.32 + rx * 0.02, x + rx * 0.72, y + h * 0.42); g.stroke(); }   // nasser Lidrand
   g.restore();
 }
-function abyTear(g, x, y, rx, ry, h, lit, a) {   // Phase 3: Kerbe im Oberlid, durch die das Licht des Auges blutet
-  const y0 = y - h * 0.78, d = (ry * 1.1 - h) * 0.55 + ry * 0.16; g.save(); g.globalAlpha *= a; g.beginPath(); g.moveTo(x - rx * 0.55, y0 + h * 0.06);
+function abyTear(g, x, y, rx, ry, h, lit, a) {   // Phase 3: Kerbe im Oberlid, durch die das Licht des Auges blutet (A4b: kurz, liegt im Lid; im Dunkel ein Riss aus Licht, keine helle Fahne)
+  const y0 = y - h * 0.78, d = (ry * 1.1 - h) * 0.2 + ry * 0.16; g.save(); g.globalAlpha *= a; g.beginPath(); g.moveTo(x - rx * 0.55, y0 + h * 0.06);
   [[-0.56, 0.35], [-0.6, 0.62], [-0.57, 0.68], [-0.63, 1], [-0.52, 0.7], [-0.47, 0.76], [-0.42, 0.32]].forEach(function(p) { g.lineTo(x + p[0] * rx, y0 - p[1] * d); }); g.lineTo(x - rx * 0.35, y0 - h * 0.04); g.closePath();
-  if (lit) { g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(120,210,255,0.38)'; g.fill(); bkHalo(g, x - rx * 0.45, y0 - d * 0.3, rx * 0.22, '120,210,255', 0.3); } else { g.fillStyle = ABY_SK.raw; g.fill(); g.strokeStyle = 'rgba(1,2,8,0.7)'; g.lineWidth = Math.max(1, rx * 0.02); g.stroke(); }
+  if (lit) { g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(120,210,255,0.5)'; g.lineWidth = Math.max(1, rx * 0.022); g.stroke(); bkHalo(g, x - rx * 0.5, y0 - d * 0.2, rx * 0.16, '120,210,255', 0.3); } else { g.fillStyle = ABY_SK.raw; g.fill(); g.strokeStyle = 'rgba(1,2,8,0.7)'; g.lineWidth = Math.max(1, rx * 0.02); g.stroke(); }
   g.restore();
 }
 function abyArmQ(L, ai, Rv, ox, oy) {   // Mittellinie eines Arms auf dem Schirm: zweimal geglättet (keine FABRIK-Knicke), Catmull-Rom, eingerollte Spitze
@@ -9569,13 +9569,14 @@ function drawLegAby(en, sx, sy, mode) {   // mode 0: Haut im Dunkel (Arme, Fleis
   const arms = Object.keys(en.rig.limbs);
   arms.forEach(function(k, ai) { const L = en.rig.limbs[k], lift = L.lift || 0, ext = Math.min(1, Math.hypot(L.pts[L.pts.length - 1].x - L.pts[0].x, L.pts[L.pts.length - 1].y - L.pts[0].y) / (R * 3)); nd += abyArmDraw(abyArmQ(L, ai, Rv, ox, oy), ai, Rv, lift, lit, lit ? (0.3 + 0.7 * Math.max(ext, lift)) * pinK * pls : 1); });
   if (!lit) { ctx.globalAlpha = bodyA; legDrawPic(legPartPic(en, 'body', st), bx, by, 0); nd++; ctx.globalAlpha = 1; }
+  if (!lit && st < 2) legPartPic(en, LEG_PARTS.abyssos[renderFrame % 2], st + 1);   // A4b: wie A1b / A3: die Bilder der nächsten Schadensstufe vorab backen, eins je Bild (kein Ruck beim Phasenwechsel)
   else { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 * pls * entL * pinK; legDrawPic(legPartPic(en, 'bodyL', st), bx, by, 0); nd++; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   if (en.mouth > 0.02) abyMouth(en, bx + Rv * 0.02, by + Rv * 0.6, Rv, en.mouth, lit, lit ? eyeK : bodyA);
   // grosses Auge (in beiden Durchgängen: im Dunkeln leuchtet es selbst), Lider aus Fleisch nur im Hautdurchgang
   const ia = (lit ? 0.95 : 0.55) * eyeK;
   if (lit || bodyA > 0) abyEye(ctx, ex, ey, rx, ry, lid, pup, ax, ay, ABY_IRIS[0], lit ? ia : ia * bodyA, true);
   if (!lit) abyLid(ctx, ex, ey, rx, ry, lid, true, bodyA);
-  if (st >= 1 && lid > 0.08) abyTear(ctx, ex, ey, rx, ry, ry * lid, lit, lit ? eyeK * (0.6 + 0.4 * pls) : bodyA);
+  if (st >= 1 && lid > 0.08) abyTear(ctx, ex, ey, rx, ry, ry * lid, lit, lit ? eyeK * bodyA * (0.6 + 0.4 * pls) : bodyA);   // A4b: vergeht mit dem Fleisch (Tod)
   if (lit) {
     ctx.globalCompositeOperation = 'lighter'; const px = ex + ax * rx * 0.32, py = ey + ay * ry * 0.25;
     if (lid > 0.06) { ctx.strokeStyle = 'rgba(140,220,255,' + (0.3 * cl(lid * 2) * eyeK) + ')'; ctx.lineWidth = Math.max(1, Rv * 0.01); const lh = ry * lid; ctx.beginPath(); ctx.moveTo(ex - rx * 0.8, ey + lh * 0.5); ctx.quadraticCurveTo(ex - rx * 0.05, ey + lh * 1.34 + 2, ex + rx * 0.74, ey + lh * 0.4); ctx.stroke(); }   // A4b: nur am Unterlid, kein Umriss   // nasser Glanz am Lidrand
