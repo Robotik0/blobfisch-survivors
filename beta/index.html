@@ -9563,6 +9563,7 @@ function drawLegAby(en, sx, sy, mode) {   // mode 0: Haut im Dunkel (Arme, Fleis
   const ex = bx, ey = by - Rv * 0.08, rx = Rv * 0.58, ry = Rv * 0.46, ax = Math.cos(lk) * 0.9, ay = Math.sin(lk) * 0.7, ps = arenaPlayers();
   const fq = ps.find(function(q) { return q.id === en.focus; }), near = fq && nm !== 'gaze' ? cl(1 - Math.hypot(fq.x - en.x, fq.y - en.y) / (R * 5)) : 0, pup = en.pup + 0.3 * near;   // die Schlitzpupille weitet sich, wenn sein Fokus näher kommt
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (lit) { ctx.beginPath(); ctx.rect(-50, -50, W + 100, H + 100); ps.forEach(function(q) { if (q.dead) return; const qx = q.x - ox, qy = q.y - oy, qr = (q.r || 19) + 6; ctx.moveTo(qx + qr, qy); ctx.arc(qx, qy, qr, 0, TAU); }); ctx.clip('evenodd'); }   // der Lichtzwilling liegt über allem: nicht über die Spieler malen
   const arms = Object.keys(en.rig.limbs);
   arms.forEach(function(k, ai) { const L = en.rig.limbs[k], lift = L.lift || 0, ext = Math.min(1, Math.hypot(L.pts[L.pts.length - 1].x - L.pts[0].x, L.pts[L.pts.length - 1].y - L.pts[0].y) / (R * 3)); nd += abyArmDraw(abyArmQ(L, ai, Rv, ox, oy), ai, Rv, lift, lit, lit ? (0.3 + 0.7 * Math.max(ext, lift)) * pinK * pls : 1); });
   if (!lit) { ctx.globalAlpha = bodyA; legDrawPic(legPartPic(en, 'body', st), bx, by, 0); nd++; ctx.globalAlpha = 1; }
