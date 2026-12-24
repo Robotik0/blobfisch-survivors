@@ -1542,12 +1542,12 @@ function sbxNoNet() {
   try { window.WebSocket = function(){ throw new Error('Testmodus: kein Netz'); }; } catch (e) {}
   try { navigator.sendBeacon = function(){ return false; }; } catch (e) {}
 }
-// Zweiter Testmodus ?lord=1 (phase N, god 1, enter 0, move flop|tide|gulp, fake 1, area, char): ebenso ohne Speicher und Netz
+// Zweiter Testmodus ?lord=1 (phase N, god 1, enter 0, suit 1, move flop|tide|gulp|arms|guard, arm <Waffe>, fake 1, area, char): ebenso ohne Speicher und Netz
 const LBX = (function(){
   try {
     const q = new URLSearchParams(location.search); if (q.get('lord') !== '1') return null;
     sbxNoNet(); const mv = q.get('move');
-    return { phase: Math.max(1, Math.min(9, parseInt(q.get('phase'), 10) || 1)), god: q.get('god') === '1', enter: q.get('enter') !== '0', kick: q.get('kick') === '1', move: ['flop', 'tide', 'gulp'].indexOf(mv) !== -1 ? mv : null, fake: q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
+    return { phase: Math.max(1, Math.min(9, parseInt(q.get('phase'), 10) || 1)), god: q.get('god') === '1', enter: q.get('enter') !== '0', kick: q.get('kick') === '1', suit: q.get('suit') === '1', arm: q.get('arm'), move: ['flop', 'tide', 'gulp', 'arms', 'guard'].indexOf(mv) !== -1 ? mv : null, fake: q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
   } catch (e) { return null; }
 })();
 const TESTBOX = !!(SBX || LBX);
@@ -2218,6 +2218,9 @@ const I18N_DATA = [["Lord Blobfisch","Lord Blobfish","Лорд Блобфіш"],
 ["Zwischen die Schleimbahnen!","Get between the slime lanes!","Між смуги слизу!"],
 ["Schwimm weg von seinem Maul!","Swim away from his mouth!","Пливи геть від його пащі!"],
 ["🏆 Lord Blobfisch besiegt!","🏆 Lord Blobfish defeated!","🏆 Лорда Блобфіша переможено!"],
+["Danke für deine Waffen.","Thank you for your weapons.","Дякую за твою зброю."],
+["Deine eigenen Waffen! Raus aus dem Roten!","Your own weapons! Get out of the red!","Твоя власна зброя! Геть із червоного!"],
+["Die Königsgarde! Runter von der Linie, dann schlag zurück!","The royal guard! Get off the line, then strike back!","Королівська гвардія! Геть із лінії, тоді бий у відповідь!"],
 ["Dachtest du das wirklich?","Did you really think so?","Ти справді так думав?"],
 ["Hier hört dich niemand.","Nobody can hear you here.","Тут тебе ніхто не чує."],
 ["Er ist schon da.","He is already here.","Він уже тут."],
@@ -16290,7 +16293,7 @@ function renderWorld() {
     if (Legend) rtry(drawLegendArena);                 // Arena oder Warnung einer Legende
     if (strategyMode) { if (SN.on) rtry(drawStratMap); rtry(drawStrategyBase); if (campsOn()) rtry(drawCamps); if (SN.on) rtry(drawStratPeers); }          // Strategie: die Karte mit den anderen Basen, deine Basis, die anderen Blobis
     rtry(drawHazards);
-    if (Lord) { rtry(drawLordGround); rtry(drawLord); }
+    if (Lord) { rtry(drawLordGround); rtry(drawLord); rtry(drawLordGuards); }
     if (bossCorpses.length) rtry(drawBossCorpses);
     const gm = 40;
     rtry(drawPickups, gm);
@@ -24868,7 +24871,7 @@ const LB = { R: 175, hit: 150, arena: 1000, bar: 78,                    // bar: 
   tide: { warn: 1.25, n: 5, step: 0.47, w: 74, len: 1250, front: 1050, life: 4.2, dry: 0.8, dmg: 14, tick: 5, slow: 0.42, rest: 0.7 },
   gulp: { warn: 1, pull: 3.1, close: 0.45, near: 172, far: 62, range: 1000, mouth: 128, dmg: 36, spit: 760, rest: 0.6 } };
 const LORD_ORDER = ['flop', 'tide', 'gulp', 'tide', 'flop', 'gulp'];
-const LORD_TIP = { flop: 'Weg aus dem Schatten – und in eine Lücke der Welle!', tide: 'Zwischen die Schleimbahnen!', gulp: 'Schwimm weg von seinem Maul!' };
+const LORD_TIP = { flop: 'Weg aus dem Schatten – und in eine Lücke der Welle!', tide: 'Zwischen die Schleimbahnen!', gulp: 'Schwimm weg von seinem Maul!', arms: 'Deine eigenen Waffen! Raus aus dem Roten!', guard: 'Die Königsgarde! Runter von der Linie, dann schlag zurück!' };
 
 // Befehle, die es nur zum Schein gibt: sie schenken nichts, sie rufen ihn
 function godmode() { return lordCall('godmode'); }
@@ -24916,7 +24919,8 @@ function lordCome(why) {
     cx: p.x, cy: p.y, x: p.x, y: p.y - 235, z: 0, sub: 1, scale: 1.25, sq: 0, sqV: 0, open: 0, openTo: 0, mood: -1, lid: 1, lidTo: 0.32, look: { x: 0, y: 0 }, lean: 0, hurt: 0, sag: 0, flare: 0, belly: 0,
     hp: 1000, maxHp: 1000, dps: 0, dealt: 0, lost: 0, num: 0, numT: 0, mv: null, mi: 0, gap: 1.2, lanes: [], waves: [], shots: [], scraps: [], drops: [], say: null, tips: {}, dark: 0, black: 0, bars: 0,
     cam: { x: camera.x, y: camera.y }, beat: 0, beatT: 0, best: 0, hide: false,
-    me: { hp: hp, mh: hp, spd: m.spd * (1 + 0.04 * (p.passives.tempo || 0)), dmg: m.dmg * (1 + 0.08 * (p.passives.schlag || 0)), arm: 1 - 0.05 * (p.passives.panzerung || 0), inv: 0, vx: 0, vy: 0, sh: 3, shOn: false, tick: 0, flash: 0 } };
+    md: -1, suit: false, on: false, pow: 0, toot: 0, ai: 0, aim: [2.4, 0.75], kick: [0, 0], marks: [], beams: [], guards: [],
+    me: { hp: hp, mh: hp, spd: m.spd * (1 + 0.04 * (p.passives.tempo || 0)), dmg: m.dmg * (1 + 0.08 * (p.passives.schlag || 0)), arm: 1 - 0.05 * (p.passives.panzerung || 0), inv: 0, vx: 0, vy: 0, mx: 0, my: 0, sh: 3, shOn: false, tick: 0, flash: 0 } };
   Lord.en = { lord: true, id: ++enemySeq, type: 'lord', name: 'Lord Blobfisch', x: Lord.x, y: Lord.y, r: LB.hit, hp: 1000, maxHp: 1000, dmg: 0, speed: 0, isBoss: true, untouch: true, noContact: true, hitFlash: 0, slowTimer: 0, orbitHitTimer: 0, phase: 1, color: '#d98296' };
   enemies = crowd.concat([Lord.en]);
   boundReset(); minionEntities = []; showScreen(null); setHudVisible(true); gameState = 'playing'; lastTime = 0;
@@ -24941,13 +24945,14 @@ function lordUpdate(dt) {
   if (lv && !me.shOn && L.st === 'fight') { me.sh -= dt; if (me.sh <= 0) me.shOn = true; }
   p.shieldReady = me.shOn;
   if (L.st === 'eat') { p.speed = 0; } else { p.x += me.vx * dt; p.y += me.vy * dt; me.vx *= Math.exp(-dt * 5); me.vy *= Math.exp(-dt * 5); }
-  updatePlayer(dt);
+  updatePlayer(dt); const go = getMoveVector(); me.mx = go.x; me.my = go.y;
   lordRim(p);
   if (L.st === 'fight') {
     L.T += dt; me.hp = Math.min(me.mh, me.hp + (BASE_REGEN + (p.passives.regeneration || 0) * 0.15) * dt);
     lordFight(dt, slime);
   } else if (L.st === 'enter') lordEnter(dt);
   else if (L.st === 'fake') lordFake(dt);
+  else if (L.st === 'suit') lordSuit(dt);
   else if (L.st === 'eat') { lordEat(dt); if (Lord !== L || L.st !== 'eat') return; }
   if (L.st === 'fight' || L.st === 'fake') updateWeapons(dt);
   updateProjectiles(dt); updateParticles(dt);
@@ -24967,12 +24972,14 @@ function lordRim(p) {
 function lordInSlime(x, y) {
   const a = Lord.lanes;
   for (let i = 0; i < a.length; i++) { const z = a[i]; if (z.t >= z.warn && z.t < z.warn + LB.tide.life && lordOnLane(z, x, y, z.reach)) return true; }
+  for (let i = 0; i < Lord.marks.length; i++) { const z = Lord.marks[i]; if (z.k === 'ink' && z.t >= z.warn && z.t < z.warn + 2.9 && Math.hypot(x - z.x, y - z.y) < z.r) return true; }      // Tinte klebt wie Schleim
   return false;
 }
 function lordOnLane(z, x, y, reach) { const dx = x - z.x, dy = y - z.y, u = dx * z.c + dy * z.s; return u > 70 && u < reach && Math.abs(dy * z.c - dx * z.s) < LB.tide.w / 2 + 6; }
 // Treffer am Lord: der Balken fällt nach Zeit (etwa LB.bar Sekunden), nicht nach Stärke. Er geht nie unter 1
 function lordHit(en, dmg) {
   const L = Lord; if (!L || L.st !== 'fight' || !(dmg > 0)) return;
+  if (en.guard) { lordGuardHit(en, dmg); return; }
   dmg = Math.min(dmg, 1e6); L.dealt += dmg; L.num += dmg; L.hurt = 0.12; L.sqV += 0.25; Sfx.hit();
   const per = Math.max(L.dps, dmg / 1.2, 1);                        // geschätzter Schaden je Sekunde
   L.hp = Math.max(1, L.hp - L.maxHp * dmg / (per * LB.bar)); en.hp = L.hp;
@@ -24990,22 +24997,23 @@ function lordHurt(dmg, fx, fy, push) {                              // eigener S
   return true;
 }
 
-// ---------- Kampf: Phase 1 (bis LB3 wiederholt sie sich und wird jedes Mal schneller) ----------
+// ---------- Kampf: Phase 1, ab Phase 2 mit lordArms und lordCallGuard (bis Phase 3 gebaut ist, wiederholt sich Phase 2 und wird schneller) ----------
 function lordFight(dt, slime) {
   const L = Lord, p = player, h = lordHaste();
-  if (L.hp <= 1.001) { L.st = 'fake'; L.t = 0; L.mv = null; L.lanes = []; L.waves = []; L.shots = []; L.z = 0; L.openTo = 0; L.en.untouch = true; L.stage = 0; return; }
+  if (L.hp <= 1.001) { L.st = 'fake'; L.t = 0; L.mv = null; lordClear(); L.z = 0; L.openTo = 0; L.en.untouch = true; L.stage = 0; return; }
   if (slime && (L.me.tick -= dt) <= 0) { L.me.tick = 0.6; lordHurt(LB.tide.tick, L.x, L.y, 0); if (L.st !== 'fight') return; }
   const dx = p.x - L.x, dy = p.y - L.y, d = Math.hypot(dx, dy) || 1;
   if (!L.mv) {
     if (d > 300) { const v = Math.min(d - 300, 52 * h); L.x += dx / d * v * dt; L.y += dy / d * v * dt; }
     if ((L.gap -= dt * h) <= 0) {
-      const k = LBX && LBX.move ? LBX.move : LORD_ORDER[L.mi++ % LORD_ORDER.length];
+      const O = L.n >= 1 ? LORD_ORDER2 : LORD_ORDER; let k = LBX && LBX.move ? LBX.move : O[L.mi++ % O.length]; if (k === 'guard' && L.guards.length > 1) k = 'arms';
       L.mv = { k: k, t: 0 };
       if (!L.tips[k]) { L.tips[k] = 1; lordSay(LORD_TIP[k], 2.6, 0); }
     }
-  } else if (L.mv.k === 'flop') lordFlop(dt, h); else if (L.mv.k === 'tide') lordTide(dt, h); else lordGulp(dt, h);
+  } else if (L.mv.k === 'flop') lordFlop(dt, h); else if (L.mv.k === 'tide') lordTide(dt, h); else if (L.mv.k === 'arms') lordArms(dt, h); else if (L.mv.k === 'guard') lordCallGuard(dt); else lordGulp(dt, h);
   if (L.st !== 'fight') return;
   if (L.z < 40 && d < 116) lordHurt(12, L.x, L.y, 420);
+  lordArsenal(dt); lordGuards(dt, h);
   for (let i = L.waves.length - 1; i >= 0; i--) {                   // Ringwelle mit Lücken
     const w = L.waves[i], r0 = w.r; w.r += LB.flop.wave * Math.sqrt(h) * dt;
     const q = Math.hypot(p.x - w.x, p.y - w.y), a = Math.atan2(p.y - w.y, p.x - w.x);
@@ -25017,9 +25025,11 @@ function lordFight(dt, slime) {
     if (z.t >= z.warn) { const r0 = z.reach; z.reach = Math.min(LB.tide.len, 70 + (z.t - z.warn) * LB.tide.front); if (!z.hit && z.reach > r0 && lordOnLane(z, p.x, p.y, z.reach)) { z.hit = true; lordHurt(LB.tide.dmg, z.x, z.y, 0); } }
     if (z.t > z.warn + LB.tide.life + LB.tide.dry) L.lanes.splice(i, 1);
   }
-  for (let i = L.shots.length - 1; i >= 0; i--) {                   // Rülpsblasen
-    const s = L.shots[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.t += dt;
-    if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.r * 0.7) { lordHurt(11, s.x, s.y, 120); s.t = 99; spawnBurst(s.x, s.y, '#ffc2e0', 8); Sfx.pop(); }
+  for (let i = L.shots.length - 1; i >= 0; i--) {                   // Blasen, kreisende Blasen, sein Schwarm-Freund
+    const s = L.shots[i]; s.t += dt;
+    if (s.o) { s.o.d += 108 * dt; s.o.a += s.o.w * dt * Math.min(1, 300 / s.o.d); s.x = s.o.x + Math.cos(s.o.a) * s.o.d; s.y = s.o.y + Math.sin(s.o.a) * s.o.d; } else { s.x += s.vx * dt; s.y += s.vy * dt; }
+    if (s.fish) { const a = Math.atan2(s.vy, s.vx), q = normalizeAngle(Math.atan2(p.y - s.y, p.x - s.x) - a), b = a + Math.max(-1.3 * dt, Math.min(1.3 * dt, q)), v = Math.hypot(s.vx, s.vy); s.vx = Math.cos(b) * v; s.vy = Math.sin(b) * v; if (s.t > s.fish) { s.t = 99; spawnBurst(s.x, s.y, '#8af5ff', 10); } }
+    if (Math.hypot(s.x - p.x, s.y - p.y) < s.r + p.r * 0.7) { lordHurt(s.dmg || 11, s.x, s.y, 120); s.t = 99; spawnBurst(s.x, s.y, '#ffc2e0', 8); Sfx.pop(); }
     if (s.t > 5) L.shots.splice(i, 1);
   }
 }
@@ -25066,6 +25076,137 @@ function lordGulp(dt, h) {                                         // Riesenschl
   }
 }
 
+// ---------- Phase 2 (LB3): das königliche Exoskelett, deine verschluckten Waffen, die Königsgarde ----------
+const LORD_ORDER2 = ['arms', 'guard', 'arms', 'flop', 'arms', 'gulp', 'guard', 'tide'];
+// was er aus jeder deiner Waffen macht: n Salven im Abstand dt
+const LORD_ARM = { blase: { n: 3, dt: 0.62 }, ring: { n: 2, dt: 1.15 }, tintenwolke: { n: 2, dt: 0.9 }, harpune: { n: 4, dt: 0.55 }, elektro: { n: 3, dt: 0.8 }, speer: { n: 7, dt: 0.36 }, begleiter: { n: 3, dt: 0.4 } };
+const LS = { len: 6.2, up: 0.9, from: [0.3, 0.55, 0.8, 1.05, 1.05, 1.35], clamp: [2.2, 2.75, 3.15, 3.65, 3.65, 4.35],     // Teile: Orgel, Arm links/rechts, Wange links/rechts, Stirn
+  hover: [[0, -0.45, 0], [-0.75, -0.55, 0.5], [0.75, -0.55, 0.5], [-0.8, -0.6, 0.35], [0.8, -0.6, 0.35], [0, -0.85, 0]] };
+function lordSuitAt(i) {                            // Lage eines Teils neben seinem Platz (Einheiten); null: noch unter Wasser
+  const L = Lord; if (L.suit) return [0, 0, 0]; if (L.st !== 'suit') return null;
+  const t = L.t - LS.from[i], h = LS.hover[i], c = LS.clamp[i]; if (t < 0) return null;
+  const u = Math.min(1, t / LS.up), e = 1 - (1 - u) * (1 - u), q = Math.max(0, Math.min(1, (L.t - c + 0.24) / 0.24)), k = 1 - q * q;
+  return [(h[0] + (1 - e) * (h[0] || (i ? 2.7 : 0)) * 0.9) * k, (h[1] + (1 - e) * 3.4 + 0.05 * Math.sin(L.at * 3 + i * 2)) * k, h[2] * k + (1 - e) * 0.8 * k];
+}
+function lordClear() { const L = Lord; L.lanes = []; L.waves = []; L.shots = []; L.marks = []; L.beams = []; L.guards = []; L.salvo = null; enemies = [L.en]; }
+function lordStart(n) {                             // die nächste Phase beginnt: ab Phase 2 im Exoskelett (beim ersten Mal steigt es aus dem Wasser)
+  const L = Lord; L.n = n; L.t = 0; L.gap = 0.8; L.openTo = 0; L.flare = 0;
+  if (n >= 1 && !L.suit && !(LBX && LBX.enter === false && !LBX.suit)) { L.st = 'suit'; L.en.untouch = true; L.mood = 1; lordSfx('rise'); return; }
+  L.suit = n >= 1; L.pow = L.suit ? 1 : 0; L.st = 'fight'; L.en.untouch = false;
+}
+function lordSuit(dt) {
+  const L = Lord, t = L.t, was = t - dt, at = function(s){ return was < s && t >= s; }, K = LB.R * L.scale;
+  L.bars = Math.min(1, L.bars + dt * 2.4); L.scale += ((t < LS.len - 0.9 ? 0.78 : 1) - L.scale) * Math.min(1, dt * 2.6); L.flare = 0.5; L.mood = 1; L.lidTo = 0.3;
+  if (at(0.05)) legShake(L.x, L.y, 8);
+  for (let i = 0; i < 6; i++) {
+    if (at(LS.from[i] + 0.2) && i !== 4) { const h = LS.hover[i]; lordSplash(L.x + (h[0] * 1.9 || (i ? 2.7 : 0)) * K, L.y, 0.7); if (i === 3) lordSplash(L.x + 1.5 * K, L.y, 0.7); }
+    if (at(LS.clamp[i]) && i !== 4) {
+      lordSfx('clang', i); legShake(L.x, L.y, 8 + i); L.sqV += i % 2 ? 6 : -5;
+      const P = [[[-0.8, -0.6], [0.8, -0.6]], [[-1.3, 0.1]], [[1.3, 0.1]], [[-1.2, 0], [1.2, 0]], [], [[-0.6, -1], [0.6, -1]]][i];
+      P.forEach(function(q){ for (let j = 0; j < (prefersReducedMotion ? 4 : 13); j++) { const a = Math.random() * 6.28, v = 90 + Math.random() * 260; particles.push({ x: L.x + q[0] * K, y: L.y + (q[1] - 0.55) * K, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, g: 500, life: 0.5, maxLife: 0.5, color: j % 3 ? '#ffd27a' : '#f4fdff', r: 1.6 + Math.random() * 2.4 }); } });
+    }
+  }
+  if (at(4.85)) { L.on = true; lordSfx('power'); }
+  if (L.on) L.pow = Math.min(1, L.pow + dt * 2.2);
+  if (at(5.05)) { L.openTo = 0.6; lordSfx('organ'); legShake(L.x, L.y, 14); lordSay('Danke für deine Waffen.', 2.6, 1); }
+  if (t >= LS.len) { L.suit = true; L.pow = 1; L.scale = 1; L.openTo = 0; L.mi = 0; lordStart(L.n); }
+}
+const lordElbow = function(s){ return { x: Lord.x + s * 1.92 * LB.R, y: Lord.y - 0.68 * LB.R }; };
+function lordMuzzle(s) { const e = lordElbow(s), a = Lord.aim[s > 0 ? 1 : 0]; return { x: e.x + Math.cos(a) * 0.86 * LB.R, y: e.y + Math.sin(a) * 0.86 * LB.R }; }
+function lordSide(i) { const s = i % 2 ? -1 : 1; Lord.kick[s > 0 ? 1 : 0] = 1; const m = lordMuzzle(s); spawnBurst(m.x, m.y, '#8af5ff', 7); return m; }
+function lordPipes(n) { const L = Lord; for (let i = 0; i < n; i++) spawnBurst(L.x + (i % 2 ? 1 : -1) * (0.95 + 0.3 * (i >> 1)) * LB.R, L.y - 2.2 * LB.R, '#ffd27a', 6); L.toot = 1; }
+function lordArms(dt, h) {                          // eine deiner eigenen Waffen, riesig und in seinen Farben
+  const L = Lord, m = L.mv, p = player; m.t += dt * Math.sqrt(h);
+  if (!m.s) {
+    const ids = Object.keys(p.weapons).filter(function(w){ return LORD_ARM[w]; }); m.w = LBX && LORD_ARM[LBX.arm] ? LBX.arm : ids[L.ai++ % ids.length] || 'blase';
+    m.s = 'warn'; m.i = 0; L.mood = 0.9; lordSfx('servo');
+  }
+  const A = LORD_ARM[m.w], n = A.n + (L.n > 2 ? 1 : 0);
+  if (m.s === 'warn') { if (m.t >= 0.85) { m.s = 'fire'; m.t = 0; } return; }
+  while (m.i < n && m.t >= m.i * A.dt) lordFire(m.w, m.i++);
+  if (m.i >= n && m.t >= n * A.dt + 0.35) lordMoveEnd(L.n >= 2 ? 0.7 : 1.1);
+}
+function lordFire(w, i) {
+  const L = Lord, p = player, mark = function(x, y, r, warn, kind, dmg){ L.marks.push({ x: x, y: y, r: r, t: 0, warn: warn, k: kind, dmg: dmg, seed: L.at + L.marks.length * 1.7 }); };
+  if (w === 'blase') { const m = lordSide(i), a = Math.atan2(p.y - m.y, p.x - m.x); for (let j = -2; j <= 2; j++) L.shots.push({ x: m.x, y: m.y, vx: Math.cos(a + j * 0.31) * 240, vy: Math.sin(a + j * 0.31) * 240, r: 18, t: 0, dmg: 11 }); lordSfx('burp'); }
+  else if (w === 'ring') {                              // eine der Blasen trifft genau, wer stehen bleibt
+    const d = Math.hypot(p.x - L.x, p.y - L.y), v = i % 2 ? -0.75 : 0.75, a0 = Math.atan2(p.y - L.y, p.x - L.x) - v / 108 * (Math.max(0, Math.min(d, 300) - 135) + 300 * Math.log(Math.max(1, d / 300)));
+    for (let j = 0; j < 9; j++) L.shots.push({ x: L.x, y: L.y, vx: 0, vy: 0, r: 19, t: -1.5, dmg: 11, o: { x: L.x, y: L.y, a: a0 + j * 0.698, w: v, d: 135 } }); lordSfx('leap');
+  }
+  else if (w === 'tintenwolke') { lordPipes(4); const a = Math.random() * 6.28; for (let j = 0; j < 3; j++) { const d = j ? 235 : 0; mark(p.x + Math.cos(a + j * 2.4) * d, p.y + Math.sin(a + j * 2.4) * d, 98, 1.15, 'ink', 9); } lordSfx('toot', i); }
+  else if (w === 'speer') { lordPipes(2); mark(p.x + (i ? L.me.mx * 60 : 0), p.y + (i ? L.me.my * 60 : 0), 76, 0.95, 'spear', 17); lordSfx('toot', i); }
+  else if (w === 'harpune') L.beams.push({ k: 'harp', side: i % 2 ? -1 : 1, t: 0, warn: 0.85, a: null, reach: 0, w: 22, dmg: 19 });
+  else if (w === 'elektro') {
+    const m = lordSide(i), a = Math.atan2(p.y - m.y, p.x - m.x), d = Math.hypot(p.x - m.x, p.y - m.y), n = Math.max(1, Math.round(d / 120)), P = [[m.x, m.y]];
+    for (let j = 1; j <= n + 2; j++) { const u = j <= n ? j / n * d : d + (j - n) * 120, v = j === n ? 0 : (j % 2 ? 1 : -1) * 42; P.push([m.x + Math.cos(a) * u - Math.sin(a) * v, m.y + Math.sin(a) * u + Math.cos(a) * v]); }
+    L.beams.push({ k: 'bolt', P: P, t: 0, warn: 0.9, w: 24, dmg: 17 }); lordSfx('servo');
+  } else { const m = lordSide(i), a = Math.atan2(p.y - m.y, p.x - m.x) + (i - 1) * 0.7; L.shots.push({ x: m.x, y: m.y, vx: Math.cos(a) * 205, vy: Math.sin(a) * 205, r: 21, t: 0, dmg: 13, fish: 4.6 }); lordSfx('leap'); }
+}
+function lordSegDist(P, x, y) { let b = 1e9; for (let i = 1; i < P.length; i++) { const ax = P[i - 1][0], ay = P[i - 1][1], dx = P[i][0] - ax, dy = P[i][1] - ay, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); b = Math.min(b, Math.hypot(x - ax - dx * u, y - ay - dy * u)); } return b; }
+function lordArsenal(dt) {                          // was seine Waffen im Wasser angerichtet haben
+  const L = Lord, p = player;
+  for (let i = L.marks.length - 1; i >= 0; i--) {
+    const z = L.marks[i], was = z.t; z.t += dt;
+    if (was < z.warn && z.t >= z.warn) { lordSfx(z.k === 'ink' ? 'splat' : 'stab'); spawnBurst(z.x, z.y, z.k === 'ink' ? '#6a3a9a' : '#ffb0a0', 9); if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.r * 0.4) lordHurt(z.dmg, z.x, z.y, 90); }
+    if (z.t > z.warn + (z.k === 'ink' ? 3.4 : 0.55)) L.marks.splice(i, 1);
+  }
+  for (let i = L.beams.length - 1; i >= 0; i--) {
+    const b = L.beams[i], was = b.t; b.t += dt; let end = b.warn + 0.28;
+    if (b.k === 'harp') {
+      const m = lordMuzzle(b.side); if (b.t < b.warn) { b.x = m.x; b.y = m.y; if (b.a === null || b.t < b.warn * 0.5) b.a = Math.atan2(p.y - m.y, p.x - m.x); }      // die Hälfte der Warnung steht die Linie still
+      else {
+        if (was < b.warn) { L.kick[b.side > 0 ? 1 : 0] = 1; lordSfx('harp'); }
+        const r0 = b.reach; b.reach += 1900 * dt; const dx = p.x - b.x, dy = p.y - b.y, u = dx * Math.cos(b.a) + dy * Math.sin(b.a);
+        if (!b.hit && u > r0 - 90 && u < b.reach + 20 && Math.abs(dy * Math.cos(b.a) - dx * Math.sin(b.a)) < b.w + p.r * 0.5) { b.hit = true; lordHurt(b.dmg, p.x - Math.cos(b.a) * 20, p.y - Math.sin(b.a) * 20, 300); }
+      }
+      end = b.warn + 0.95;
+    } else if (was < b.warn && b.t >= b.warn) { lordSfx('zap'); if (lordSegDist(b.P, p.x, p.y) < b.w + p.r * 0.5) lordHurt(b.dmg, p.x, p.y - 1, 0); }
+    if (b.t > end) L.beams.splice(i, 1);
+  }
+}
+
+// Königsgarde: kleine Trupps. Becken als Warnung, dann stossen sie einer nach dem anderen auf einer gezeigten Linie zu
+const LG = { warn: 1.15, rise: 0.5, aim: 0.8, dash: 0.62, v: 620, rest: 1.05, dashes: 3, dmg: 12, life: 1.5, r: 30 };
+function lordCallGuard(dt) {
+  const L = Lord, m = L.mv, p = player; m.t += dt;
+  if (!m.s) { m.s = 1; L.mood = 0.8; L.openTo = 0.5; L.toot = 1; lordSfx('horn'); }
+  if (m.s === 1 && m.t >= 0.55) {
+    m.s = 2; const n = Math.min(4, 3 + (L.n > 2 ? 1 : 0)), a0 = Math.atan2(p.y - L.y, p.x - L.x);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i - (n - 1) / 2) * 1.35; let x = p.x + Math.cos(a) * 270, y = p.y + Math.sin(a) * 270; const d = Math.hypot(x - L.cx, y - L.cy); if (d > LB.arena - 60) { x = L.cx + (x - L.cx) / d * (LB.arena - 60); y = L.cy + (y - L.cy) / d * (LB.arena - 60); }
+      const g = { lord: true, guard: true, id: ++enemySeq, type: 'lord', name: 'Königsgarde', x: x, y: y, r: LG.r, hp: 100, maxHp: 100, dmg: 0, speed: 0, untouch: true, noContact: true, hitFlash: 0, slowTimer: 0, orbitHitTimer: 0, color: '#e8b04a', st: 'warn', t: 0, a: a, left: LG.dashes, wait: 0.25 + i * 0.7, ang: a + 3.14 };
+      L.guards.push(g); enemies.push(g);
+    }
+  }
+  if (m.t >= 1.5) lordMoveEnd(1.9);
+}
+function lordGuardHit(g, dmg) {                     // auch hier zählt die Zeit, nicht die Stärke: rund LG.life Sekunden Beschuss
+  const L = Lord; if (g.dead || g.untouch || L.st !== 'fight' || !(dmg > 0)) return;
+  dmg = Math.min(dmg, 1e6); L.dealt += dmg; g.hitFlash = 0.12; Sfx.hit(); g.hp -= 100 * dmg / (Math.max(L.dps, dmg / 0.6, 1) * LG.life);
+  if (g.hp <= 0) { g.dead = true; spawnBurst(g.x, g.y, '#ffd27a', 18); spawnBurst(g.x, g.y, '#f2a0b8', 10); Sfx.death(true); }
+}
+function lordGuards(dt, h) {
+  const L = Lord, p = player, q = Math.sqrt(h); let gone = false;
+  L.guards.forEach(function(g) {
+    if (g.dead) { gone = true; return; }
+    if (g.hitFlash > 0) g.hitFlash -= dt; if (g.orbitHitTimer > 0) g.orbitHitTimer -= dt; g.t += dt;
+    const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1, go = function(s){ g.st = s; g.t = 0; };
+    if (g.st === 'warn') { if (g.t >= LG.warn) { go('rise'); lordSfx('drop'); spawnBurst(g.x, g.y, '#9fd8ea', 14); } }
+    else if (g.st === 'rise') { if (g.t >= LG.rise) { g.untouch = false; go('walk'); } }
+    else if (g.st === 'walk') {                     // halten Abstand und umkreisen den Blobi, bis sie dran sind
+      g.a += dt * 0.35; const x = p.x + Math.cos(g.a) * 235 - g.x, y = p.y + Math.sin(g.a) * 235 - g.y, e = Math.hypot(x, y) || 1, v = Math.min(165, e * 3); g.x += x / e * v * dt; g.y += y / e * v * dt; g.ang = Math.atan2(dy, dx);
+      if (g.t >= g.wait && d < 420) { go('aim'); lordSfx('servo'); }
+    } else if (g.st === 'aim') { if (g.t < LG.aim * 0.45) g.ang = Math.atan2(dy, dx); if (g.t >= LG.aim / q) { go('dash'); g.hit = false; lordSfx('leap'); } }
+    else if (g.st === 'dash') {
+      g.x += Math.cos(g.ang) * LG.v * dt; g.y += Math.sin(g.ang) * LG.v * dt; if (!g.hit && d < g.r + p.r * 0.7) { g.hit = true; lordHurt(LG.dmg, g.x, g.y, 240); }
+      if (g.t >= LG.dash) { go(--g.left > 0 ? 'rest' : 'sink'); }
+    } else if (g.st === 'rest') { if (g.t >= LG.rest) { g.a = Math.atan2(g.y - p.y, g.x - p.x); g.wait = 0.5; go('walk'); } }
+    else if (g.st === 'sink') { g.untouch = true; if (g.t >= 0.6) { g.dead = true; } }
+    const r = Math.hypot(g.x - L.cx, g.y - L.cy); if (r > LB.arena) { g.x = L.cx + (g.x - L.cx) / r * LB.arena; g.y = L.cy + (g.y - L.cy) / r * LB.arena; }
+  });
+  if (gone) { L.guards = L.guards.filter(function(g){ return !g.dead; }); enemies = [L.en].concat(L.guards); }
+}
+
 // ---------- Auftritt, falscher Tod, das Ende ----------
 function lordSay(text, secs, big) { Lord.say = { text: text, t: 0, d: secs, big: big }; }
 function lordEnter(dt) {
@@ -25091,7 +25232,7 @@ function lordEnter(dt) {
   for (let i = L.scraps.length - 1; i >= 0; i--) { const s = L.scraps[i]; s.t += dt / 0.85; if (s.t >= 1) { L.scraps.splice(i, 1); L.belly = Math.min(1.2, L.belly + 0.12); L.sqV += 0.6; } }
   if (at(8.25)) { L.openTo = 0; L.belly = 1.2; L.sqV = 9; L.scraps = []; lordSfx('chomp'); legShake(L.x, L.y, 8); }
   if (t > 7.6) L.scale += (1 - L.scale) * Math.min(1, dt * 3.2);
-  if (t >= LB.enter) { L.st = 'fight'; L.t = 0; L.scale = 1; L.sub = 0; L.gap = 0.9; L.mood = 0.35; L.flare = 0; L.dark = 1; L.en.untouch = false; if (LBX && LBX.fake) L.hp = 1; }
+  if (t >= LB.enter) { L.scale = 1; L.sub = 0; L.mood = 0.35; L.dark = 1; lordStart(L.n); if (LBX && LBX.fake) L.hp = 1; }
 }
 function lordFake(dt) {
   const L = Lord, t = L.t, was = t - dt, at = function(s){ return was < s && t >= s; };
@@ -25104,11 +25245,11 @@ function lordFake(dt) {
   if (t > 3.95 && t < 5.9) { L.openTo = 0.5 + 0.4 * Math.sin((t - 3.95) * 21); L.hp = Math.min(L.maxHp, L.hp + L.maxHp * dt / 1.6); L.en.hp = L.hp; }
   for (let i = 0; i < 6; i++) if (at(3.95 + i * 0.29)) { lordSfx('ha', i); L.sqV += i % 2 ? 5 : -5; legShake(L.x, L.y, 5); }
   if (at(5.95)) { L.openTo = 0.9; lordSfx('organ'); legShake(L.x, L.y, 14); lordSplash(L.x, L.y, 1.6); }
-  if (t >= LB.fake) { L.n++; L.hp = L.en.hp = L.maxHp; L.st = 'fight'; L.t = 0; L.gap = 0.7; L.mi = L.n % 3; L.openTo = 0; L.flare = 0; L.mood = 0.5; L.en.untouch = false; }
+  if (t >= LB.fake) { L.hp = L.en.hp = L.maxHp; L.mood = 0.5; L.mi = 0; lordStart(L.n + 1); }
 }
 function lordEat(dt) {                                             // besiegt: er schluckt dich
   const L = Lord, p = player, t = L.t, k = Math.min(1, t / 1.5), e = k * k * (3 - 2 * k), was = t - dt;
-  L.bars = Math.min(1, L.bars + dt * 3); L.z = 0; L.lanes = L.lanes.filter(function(z){ z.t += dt * 3; return z.t < z.warn + LB.tide.life + LB.tide.dry; }); L.waves = []; L.shots = [];
+  L.bars = Math.min(1, L.bars + dt * 3); L.z = 0; L.lanes = L.lanes.filter(function(z){ z.t += dt * 3; return z.t < z.warn + LB.tide.life + LB.tide.dry; }); L.waves = []; L.shots = []; L.marks = []; L.beams = []; if (L.guards.length) { L.guards = []; enemies = [L.en]; }
   L.scale = 1 + 1.25 * e; L.flare = 1;
   p.x = L.from.x + (L.x - L.from.x) * e; p.y = L.from.y + (L.y + 30 - L.from.y) * e; L.shrink = 1 - 0.85 * e; p.angle += dt * 9 * k;
   if (was < 1.55 && t >= 1.55) { L.hide = true; L.openTo = 0; L.belly = 1.4; L.sqV = 10; lordSfx('chomp'); legShake(L.x, L.y, 14); }
@@ -25139,11 +25280,16 @@ function lordBody(dt) {
   L.look.x += (dx / d * Math.min(1, d / 200) - L.look.x) * sm(5); L.look.y += (dy / d * Math.min(1, d / 200) - L.look.y) * sm(5);
   L.md = (L.md === undefined ? -1 : L.md) + (L.mood - (L.md === undefined ? -1 : L.md)) * sm(6); L.fl = (L.fl || 0) + (L.flare - (L.fl || 0)) * sm(4);
   if (L.belly > 0.35) L.belly = Math.max(0.35, L.belly - dt * 0.35); if (L.flash > 0) L.flash -= dt;
-  L.en.x = L.x; L.en.y = L.y; if (L.say && (L.say.t += dt) > L.say.d) L.say = null; if (L.st !== 'enter' && L.st !== 'eat') L.bars = Math.max(0, L.bars - dt * 1.6);
+  for (let i = 0; i < 2; i++) {                                     // Arme: zielen, sonst hängen sie; beim Schluck greifen sie nach dir
+    const s = i ? 1 : -1, e = lordElbow(s), k = L.mv && L.mv.k, r = k === 'gulp' ? -0.35 : k === 'guard' ? -1.1 : L.st === 'fake' && L.sag > 0 ? 0.35 : 0.85 + 0.1 * Math.sin(L.at * 1.3 + i * 2), want = k === 'arms' ? Math.atan2(p.y - e.y, p.x - e.x) : s > 0 ? r : Math.PI - r;
+    L.aim[i] += normalizeAngle(want - L.aim[i]) * sm(7); L.kick[i] = Math.max(0, L.kick[i] - dt * 4);
+  }
+  if (L.toot > 0) L.toot -= dt * 1.6; if (L.suit) L.pow += ((L.st === 'fake' && L.t < 3.9 ? 0 : 1) - L.pow) * sm(4);
+  L.en.x = L.x; L.en.y = L.y; if (L.say && (L.say.t += dt) > L.say.d) L.say = null; if (L.st !== 'enter' && L.st !== 'eat' && L.st !== 'suit') L.bars = Math.max(0, L.bars - dt * 1.6);
   if (L.st !== 'enter' && Math.random() < dt * 2.2) lordDrip();
   for (let i = L.drops.length - 1; i >= 0; i--) { const q = L.drops[i]; q.t += dt; q.v += 620 * dt; q.y += q.v * dt; if (q.y > q.end) L.drops.splice(i, 1); }
   // Kamera: zwischen Blobi und Lord, der Blobi bleibt immer gut im Bild
-  const cu = L.st === 'enter' ? 0.95 : L.st === 'fight' ? 0.56 : L.st === 'eat' ? 1 : 0.6, mx = W * (L.st === 'fight' ? 0.2 : 0.4), my = H * (L.st === 'fight' ? 0.31 : 0.38), up = L.st === 'enter' ? 120 : L.st === 'fight' ? 125 : 130;
+  const cu = L.st === 'enter' || L.st === 'suit' ? 0.95 : L.st === 'fight' ? 0.56 : L.st === 'eat' ? 1 : 0.6, mx = W * (L.st === 'fight' ? 0.2 : 0.4), my = H * (L.st === 'fight' ? 0.31 : 0.38), up = L.st === 'enter' ? 120 : L.st === 'suit' ? 170 : L.st === 'fight' ? 125 : 130;
   const tx = L.mv && L.z > 200 ? p.x : p.x + Math.max(-mx, Math.min(mx, dx * -cu)), ty = L.mv && L.z > 200 ? p.y : p.y + Math.max(-my, Math.min(my, (dy + up) * -cu));
   const ck = sm(L.st === 'enter' ? 1.7 : 4.2); L.cam.x += (tx - L.cam.x) * ck; L.cam.y += (ty - L.cam.y) * ck; camera.x = L.cam.x; camera.y = L.cam.y;
 }
@@ -25172,6 +25318,16 @@ function lordSfx(k, i) {
   else if (k === 'tide') { sn({ lp: 900, f2: 220, d: 1.1, v: 0.17, a: 0.03, rv: 0.4 }); sv({ w: 'sawtooth', f: 130, f2: 48, d: 0.8, v: 0.09, lp: 600, rv: 0.3 }); }
   else if (k === 'burp') { sv({ w: 'sawtooth', f: 92, f2: 60, d: 0.7, v: 0.13, lp: 640, vib: 26, rv: 0.4 }); }
   else if (k === 'sag') { sv({ w: 'sawtooth', f: 165, f2: 41, d: 2, v: 0.09, a: 0.05, lp: 520, vib: 7, rv: 0.6 }); }
+  else if (k === 'clang') { const f = [196, 247, 262, 220, 220, 165][i || 0]; [1, 2.76, 5.4].forEach(function(m, j){ sv({ w: j ? 'triangle' : 'square', f: f * m, d: 0.9 - j * 0.22, v: 0.07 - j * 0.02, a: 0.002, lp: 3800, rv: 0.6 }); }); sv({ f: 80, f2: 32, d: 0.5, v: 0.24, rv: 0.4 }); sn({ hp: 2400, d: 0.12, v: 0.09, rv: 0.4 }); }
+  else if (k === 'power') { sv({ w: 'sawtooth', f: 40, f2: 330, d: 1.1, v: 0.1, a: 0.3, lp: 1400, rv: 0.4 }); [440, 660, 880].forEach(function(f, j){ sv({ w: 'triangle', f: f, d: 0.7, v: 0.035, t: 0.55 + j * 0.09, rv: 0.6 }); }); }
+  else if (k === 'servo') { sv({ w: 'square', f: 170, f2: 410, d: 0.28, v: 0.028, lp: 1500, vib: 22, rv: 0.2 }); sn({ bp: 1500, f2: 2600, d: 0.22, v: 0.03, rv: 0.2 }); }
+  else if (k === 'harp') { sn({ bp: 1200, f2: 4200, d: 0.24, v: 0.14, rv: 0.3 }); sv({ w: 'triangle', f: 620, f2: 150, d: 0.26, v: 0.11, rv: 0.3 }); }
+  else if (k === 'zap') { for (let j = 0; j < 4; j++) sv({ w: 'square', f: 1300 - j * 240, f2: 90, d: 0.09, v: 0.055, t: j * 0.04, lp: 4200, rv: 0.4 }); sn({ hp: 3000, d: 0.3, v: 0.09, rv: 0.4 }); }
+  else if (k === 'toot') { [220, 330, 440].forEach(function(f){ sv({ w: 'sawtooth', f: f * [1, 1.122, 1.189, 1.335][(i || 0) & 3], d: 0.3, v: 0.03, a: 0.02, lp: 1300, rv: 0.6 }); }); sn({ lp: 900, d: 0.16, v: 0.08, rv: 0.3 }); }
+  else if (k === 'splat') { sn({ lp: 1100, f2: 180, d: 0.35, v: 0.14, rv: 0.3 }); sv({ f: 160, f2: 60, d: 0.25, v: 0.1, rv: 0.2 }); }
+  else if (k === 'stab') { sv({ w: 'triangle', f: 900, f2: 210, d: 0.16, v: 0.09, rv: 0.3 }); sn({ hp: 1800, d: 0.1, v: 0.07, rv: 0.3 }); }
+  else if (k === 'horn') { [[196, 0], [196, 0.2], [294, 0.4]].forEach(function(q){ sv({ w: 'sawtooth', f: q[0], d: q[1] > 0.3 ? 0.8 : 0.17, v: 0.085, a: 0.02, t: q[1], lp: 1500, vib: 5, rv: 0.6 }); sv({ w: 'sawtooth', f: q[0] * 1.5, d: q[1] > 0.3 ? 0.8 : 0.17, v: 0.04, a: 0.02, t: q[1], lp: 1300, rv: 0.6 }); }); }
+  else if (k === 'drop') { sn({ lp: 700, f2: 2200, d: 0.4, v: 0.09, a: 0.03, rv: 0.4 }); sv({ f: 130, f2: 300, d: 0.25, v: 0.07, rv: 0.3 }); }
   else if (k === 'ha') { const f = [150, 138, 150, 128, 116, 98][i || 0]; sv({ w: 'sawtooth', f: f, f2: f * 0.66, d: 0.24, v: 0.15, a: 0.012, lp: 900, q: 3, rv: 0.5 }); sv({ f: f / 2, f2: f / 3, d: 0.24, v: 0.14, rv: 0.4 }); sn({ bp: 700, d: 0.1, v: 0.04, rv: 0.3 }); }
 }
 const LORD_CHORD = [[73.4, 146.8, 174.6, 220], [58.3, 116.5, 146.8, 174.6], [49, 98, 116.5, 146.8], [55, 110, 138.6, 164.8]], LORD_TUNE = [587, 0, 698, 659, 587, 0, 440, 0, 466, 0, 587, 554, 440, 0, 0, 0, 392, 0, 466, 440, 392, 0, 294, 0, 277, 0, 330, 440, 554, 0, 659, 0];
@@ -25184,13 +25340,15 @@ function lordMusic(dt) {                                           // langsamer 
   if (s === 0 || s === 3 || s === 6) { sv({ w: 'triangle', f: c[0], d: 0.42, v: 0.1, a: 0.006, lp: 420, rv: 0.2 }); }
   if (s === 0 || s === 4) { sv({ f: s ? 74 : 62, f2: 32, d: 0.3, v: 0.13, rv: 0.25 }); }
   if (s % 2) sn({ hp: 5200, d: 0.05, v: 0.007, rv: 0.2 });
+  if (L.suit && s % 4 === 2) { sv({ w: 'square', f: 392, d: 0.16, v: 0.014, lp: 3000, rv: 0.4 }); sn({ hp: 3400, d: 0.06, v: 0.016, rv: 0.3 }); }      // Phase 2: Ambosse im Takt
   const f = L.n || L.T > 20 ? LORD_TUNE[b & 31] : 0; if (f) sv({ w: 'triangle', f: f, d: 0.5, v: 0.026, a: 0.004, rv: 0.6 });
 }
 
 // ---------- Bild: Teile einmal in Ruhe gemalt (Einheit = LB.R, Ursprung = Körpermitte), jedes Bild als weiche Masse bewegt ----------
 const lordPics = {};
 function lordPic(name) {                            // [Breite, Höhe, Ursprung x, y] in Einheiten
-  const S = { body: [2.9, 3.1, 1.45, 1.3], mantle: [4.4, 3.3, 2.2, 1.95], fin: [1.15, 1.25, 0.1, 0.55], nose: [0.8, 0.86, 0.4, 0.24], crown: [1.7, 1.35, 0.85, 1.12], eye: [0.72, 0.72, 0.36, 0.36], shaft: [2, 6, 1, 0], spike0: [1, 2.3, 0.5, 2.05], spike1: [1, 2.3, 0.5, 2.05], spike2: [1, 2.3, 0.5, 2.05], wreck: [2, 2, 1, 1.75] }[name.replace(/^wreck\d/, 'wreck')];
+  const S = { body: [2.9, 3.1, 1.45, 1.3], mantle: [4.4, 3.3, 2.2, 1.95], fin: [1.15, 1.25, 0.1, 0.55], nose: [0.8, 0.86, 0.4, 0.24], crown: [1.7, 1.35, 0.85, 1.12], eye: [0.72, 0.72, 0.36, 0.36], shaft: [2, 6, 1, 0], spike0: [1, 2.3, 0.5, 2.05], spike1: [1, 2.3, 0.5, 2.05], spike2: [1, 2.3, 0.5, 2.05], wreck: [2, 2, 1, 1.75],
+    organ: [5.4, 2.6, 2.7, 2.3], upper: [1.5, 1.35, 0.6, 0.9], claw: [1.55, 1.1, 0.3, 0.55], cheek: [0.95, 2.85, -0.68, 1.12], brow: [2.8, 1.95, 1.4, 2.05], harp: [1.55, 0.5, 1.42, 0.25], pet: [0.56, 0.4, 0.3, 0.2], guard: [0.68, 0.8, 0.34, 0.46], trident: [0.94, 0.3, 0.42, 0.15] }[name.replace(/^(wreck|harp)\d/, '$1')];
   const bk = Math.max(0.5, Math.min(2, Math.round(DPR * ZOOM * (Lord && Lord.scale > 1.2 ? 1.25 : 1) * 4) / 4)) * (name === 'shaft' ? 0.3 : 1);
   let e = lordPics[name];
   if (!e || (e.bk < bk && name !== 'shaft')) {
@@ -25209,6 +25367,18 @@ function lordFold(g, P, w, a) {                     // eine Hautfalte: dunkle Ke
   g.save(); g.translate(0, w * 1.15); g.beginPath(); orgSmooth(g, P, false); g.strokeStyle = 'rgba(255,214,222,' + a * 0.5 + ')'; g.lineWidth = w * 0.7; g.stroke(); g.restore();
 }
 function lordGold(g, x, y0, y1) { const q = g.createLinearGradient(x - 0.12, y0, x + 0.16, y1); q.addColorStop(0, '#fff3c4'); q.addColorStop(0.28, '#eebd57'); q.addColorStop(0.62, '#a56a26'); q.addColorStop(1, '#3d2012'); return q; }
+function lordRivet(g, x, y, r) { g.fillStyle = '#0a0612'; g.beginPath(); g.arc(x, y, r * 1.25, 0, 6.2832); g.fill(); g.fillStyle = '#c9a25a'; g.beginPath(); g.arc(x, y, r * 0.9, 0, 6.2832); g.fill(); g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.35, 0, 6.2832); g.fill(); }
+function lordPlate(g, P, v, trim, lit) {            // eine Panzerplatte: Stahl, Rost und Kratzer, innen ein Goldrand. v: Verlauf von/nach
+  const sh = function(){ g.beginPath(); P.forEach(function(p, i){ g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.closePath(); };
+  let x0 = 9, x1 = -9, y0 = 9, y1 = -9; P.forEach(function(p){ x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2, u = Math.max(rx, ry);
+  const q = g.createLinearGradient(v[0], v[1], v[2], v[3]); q.addColorStop(0, '#9db4c8'); q.addColorStop(0.22, '#566b84'); q.addColorStop(0.6, '#2a364b'); q.addColorStop(1, '#0f1422'); g.lineJoin = 'round';
+  sh(); g.fillStyle = q; g.fill(); g.save(); sh(); g.clip();
+  orgSpots(g, 7 + P.length * 3.1, 12, cx, cy, rx, ry, u * 0.03, u * 0.14, '58,140,140', 0.08, 0.24); orgSpots(g, 41 + P.length, 16, cx, cy, rx, ry, u * 0.01, u * 0.03, '8,6,16', 0.35, 0.7);
+  g.strokeStyle = 'rgba(214,236,250,0.22)'; g.lineWidth = u * 0.016; g.beginPath(); for (let i = 0; i < 6; i++) { const x = cx + (bhash(i * 3.1 + P.length) - 0.5) * 1.6 * rx, y = cy + (bhash(i * 5.7 + P.length) - 0.5) * 1.6 * ry; g.moveTo(x, y); g.lineTo(x + u * 0.16, y - u * (0.05 + 0.1 * bhash(i))); } g.stroke();
+  sh(); g.strokeStyle = 'rgba(6,4,14,0.85)'; g.lineWidth = trim * 1.5; g.stroke(); sh(); g.strokeStyle = lordGold(g, v[0], v[1], v[3]); g.lineWidth = trim * 1.12; g.stroke();
+  if (lit) { g.translate(-trim * 0.1, trim * 0.2); sh(); g.strokeStyle = 'rgba(255,250,220,0.6)'; g.lineWidth = trim * 0.62; g.globalCompositeOperation = 'overlay'; g.stroke(); }
+  g.restore(); sh(); g.strokeStyle = '#120a18'; g.lineWidth = trim * 0.48; g.stroke();
+}
 function lordGem(g, x, y, r, rgb) {
   bossGloss(g, x, y, r * 3.2, 0.55, rgb); const q = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r);
   q.addColorStop(0, '#ffffff'); q.addColorStop(0.35, 'rgb(' + rgb + ')'); q.addColorStop(1, 'rgba(10,20,50,1)'); g.fillStyle = q; g.beginPath(); g.ellipse(x, y, r, r * 1.12, 0, 0, 6.2832); g.fill();
@@ -25291,6 +25461,78 @@ const LORD_PAINT = {
     g.save(); g.clip(); g.beginPath(); for (let i = 0; i < 11; i++) { const a = i * 0.571 + 0.2; orgVeins(g, Math.cos(a) * 0.31, Math.sin(a) * 0.31, a + 3.14, 0.075, 2, i * 5.7 + 2, 0.7); } g.strokeStyle = 'rgba(196,34,62,0.6)'; g.lineWidth = 0.009; g.stroke(); g.restore();
     g.beginPath(); g.arc(0, 0, 0.3, 0, 6.2832); g.strokeStyle = '#3f1236'; g.lineWidth = 0.035; g.stroke();
   },
+  // ---- Exoskelett (Phase 2): dunkler, genieteter Stahl mit versunkenem Gold. Der Rahmen lässt Platz für die Maske aus Phase 3
+  organ: function(g) {                              // Orgelpfeifen im Rücken: hieraus kommen Tinte und Speere
+    for (const s of [-1, 1]) {
+      [[1.02, 0.1, 0.98, 1.7, 0.15], [0.62, -0.1, 0.24, 2.02, 0.16], [0.84, 0, 0.6, 2.22, 0.18]].forEach(function(p, i) {
+        g.save(); g.translate(s * p[0], p[1]); g.rotate(s * p[2]); const w = p[4], h = p[3]; let q = g.createLinearGradient(-w, 0, w, 0);
+        q.addColorStop(0, s > 0 ? '#ffe9a8' : '#7a4a1e'); q.addColorStop(0.3, '#e0a84a'); q.addColorStop(0.62, '#8d5722'); q.addColorStop(1, s > 0 ? '#3a1e10' : '#c98f3c');
+        g.beginPath(); g.moveTo(-w * 0.8, 0.1); g.lineTo(-w * 0.8, -h * 0.72); g.lineTo(-w * 1.25, -h); g.lineTo(w * 1.25, -h); g.lineTo(w * 0.8, -h * 0.72); g.lineTo(w * 0.8, 0.1); g.closePath(); g.fillStyle = q; g.fill();
+        g.save(); g.clip(); orgSpots(g, 17 + i * 9 + s, 12, 0, -h * 0.5, w, h * 0.5, 0.015, 0.07, '58,150,138', 0.25, 0.6); for (let j = 1; j < 5; j++) { g.fillStyle = 'rgba(30,14,10,0.75)'; g.fillRect(-w * 1.3, -h * 0.16 * j - 0.03, w * 2.6, 0.05); g.fillStyle = 'rgba(255,240,190,0.6)'; g.fillRect(-w * 1.3, -h * 0.16 * j - 0.045, w * 2.6, 0.014); } g.restore();
+        g.strokeStyle = '#120a18'; g.lineWidth = 0.042; g.stroke(); g.fillStyle = '#0b0612'; g.beginPath(); g.ellipse(0, -h, w * 1.22, 0.06, 0, 0, 6.2832); g.fill(); g.strokeStyle = '#ffdf92'; g.lineWidth = 0.026; g.stroke();
+        g.fillStyle = '#0b0612'; g.beginPath(); g.moveTo(-w * 0.42, -h * 0.36); g.lineTo(w * 0.42, -h * 0.36); g.lineTo(0, -h * 0.22); g.closePath(); g.fill(); g.restore();
+      });
+    }
+  },
+  upper: function(g) {                              // Oberarm: Schulterkuppel mit Zacken, Kolben zum Ellbogen (+x)
+    const rod = function(y, w, a, b){ g.lineCap = 'butt'; g.beginPath(); g.moveTo(0.1, y); g.lineTo(0.7, y); g.strokeStyle = '#0e0a18'; g.lineWidth = w + 0.07; g.stroke(); const q = g.createLinearGradient(0, y - w / 2, 0, y + w / 2); q.addColorStop(0, a); q.addColorStop(0.4, b); q.addColorStop(1, '#141a28'); g.strokeStyle = q; g.lineWidth = w; g.stroke(); g.lineCap = 'round'; };
+    rod(0.02, 0.24, '#a9bccd', '#43556d'); rod(0.17, 0.08, '#fff2bd', '#b4792f'); rod(-0.14, 0.08, '#fff2bd', '#b4792f');
+    g.fillStyle = '#0e0a18'; for (let i = 0; i < 3; i++) g.fillRect(0.4 + i * 0.09, -0.09, 0.035, 0.22);
+    for (const v of [[-0.2, -0.3, -1.85, 0.3], [0.06, -0.36, -1.35, 0.4], [0.29, -0.23, -0.8, 0.28]]) { g.save(); g.translate(v[0], v[1]); g.rotate(v[2]); g.beginPath(); g.moveTo(-0.06, -0.1); g.quadraticCurveTo(v[3] * 0.5, -0.07, v[3], 0); g.quadraticCurveTo(v[3] * 0.5, 0.05, -0.06, 0.1); g.closePath(); g.fillStyle = lordGold(g, 0, -0.1, 0.12); g.fill(); g.strokeStyle = '#1a0c10'; g.lineWidth = 0.03; g.stroke(); g.restore(); }
+    lordPlate(g, [[-0.36, 0.2], [-0.4, -0.06], [-0.26, -0.32], [0.02, -0.42], [0.3, -0.32], [0.42, -0.06], [0.38, 0.17], [0.02, 0.25]], [-0.2, -0.4, 0.2, 0.28], 0.1, true);
+    [-0.27, 0, 0.27].forEach(function(x){ lordRivet(g, x, 0.13 + (x ? 0 : 0.03), 0.026); }); bossGloss(g, -0.1, -0.24, 0.2, 0.75, '226,250,255'); lordGem(g, 0.01, -0.08, 0.09, '90,235,255');
+  },
+  claw: function(g) {                               // Unterarm: Kanone zwischen drei Klauen (+x)
+    const prong = function(k){ g.save(); g.scale(1, k); g.beginPath(); g.moveTo(0.48, -0.16); g.quadraticCurveTo(0.72, -0.44, 1.0, -0.3); g.quadraticCurveTo(1.12, -0.22, 1.13, -0.04); g.quadraticCurveTo(1.0, -0.19, 0.84, -0.18); g.quadraticCurveTo(0.7, -0.15, 0.62, -0.05); g.closePath(); g.fillStyle = lordGold(g, 0.7, -0.4, 0); g.fill(); g.strokeStyle = '#1a0c10'; g.lineWidth = 0.036; g.stroke(); g.beginPath(); g.moveTo(0.6, -0.21); g.quadraticCurveTo(0.76, -0.36, 0.98, -0.25); g.strokeStyle = 'rgba(255,250,220,0.85)'; g.lineWidth = 0.02; g.stroke(); g.restore(); };
+    prong(1); prong(-1);
+    g.fillStyle = '#0b0612'; g.fillRect(0.5, -0.12, 0.3, 0.24); const q = g.createLinearGradient(0, -0.13, 0, 0.13); q.addColorStop(0, '#c3d3e0'); q.addColorStop(0.4, '#4b5e76'); q.addColorStop(1, '#101624'); g.fillStyle = q; g.fillRect(0.5, -0.1, 0.28, 0.2); g.strokeStyle = '#0e0a18'; g.lineWidth = 0.035; g.strokeRect(0.5, -0.115, 0.29, 0.23); g.fillStyle = lordGold(g, 0.8, -0.15, 0.15); g.fillRect(0.76, -0.145, 0.07, 0.29); g.strokeRect(0.76, -0.145, 0.07, 0.29);
+    lordPlate(g, [[-0.2, -0.15], [0.02, -0.25], [0.42, -0.24], [0.6, -0.15], [0.62, 0.12], [0.42, 0.23], [0.02, 0.24], [-0.2, 0.15]], [0, -0.25, 0.08, 0.26], 0.075, true);
+    [0.2, 0.3, 0.4].forEach(function(x){ g.beginPath(); g.moveTo(x, -0.11); g.lineTo(x + 0.05, 0.11); g.strokeStyle = '#070410'; g.lineWidth = 0.042; g.stroke(); });
+    g.beginPath(); g.arc(0, 0, 0.17, 0, 6.2832); g.fillStyle = lordGold(g, 0, -0.17, 0.17); g.fill(); g.strokeStyle = '#120a18'; g.lineWidth = 0.04; g.stroke(); g.beginPath(); g.arc(0, 0, 0.09, 0, 6.2832); g.fillStyle = '#28344a'; g.fill(); g.lineWidth = 0.02; g.stroke(); bossGloss(g, -0.04, -0.06, 0.1, 0.9, '255,255,240');
+  },
+  cheek: function(g) {                              // Wangenschutz mit Scharnier und Kiemen-Schlitzen (rechts, links gespiegelt)
+    lordPlate(g, [[0.98, -1.0], [1.2, -0.96], [1.44, -0.58], [1.52, 0.02], [1.47, 0.62], [1.24, 1.3], [0.92, 1.55], [0.8, 1.3], [1.02, 1.04], [1.13, 0.72], [1.09, 0.42], [0.99, 0.14], [0.98, -0.1], [1.04, -0.36], [0.98, -0.66]], [0.95, -0.9, 1.5, 1.1], 0.1, true);
+    g.save(); g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(1.22, 0.42 + i * 0.13); g.quadraticCurveTo(1.32, 0.45 + i * 0.13, 1.38, 0.38 + i * 0.13); g.strokeStyle = 'rgba(190,220,240,0.35)'; g.lineWidth = 0.075; g.stroke(); g.strokeStyle = '#05030c'; g.lineWidth = 0.052; g.stroke(); } g.restore();
+    g.beginPath(); g.moveTo(1.12, -0.56); g.lineTo(1.3, -0.5); g.lineTo(1.4, -0.3); g.strokeStyle = 'rgba(5,3,12,0.8)'; g.lineWidth = 0.022; g.stroke();
+    g.beginPath(); g.arc(1.26, -0.04, 0.17, 0, 6.2832); g.fillStyle = lordGold(g, 1.26, -0.2, 0.14); g.fill(); g.strokeStyle = '#120a18'; g.lineWidth = 0.036; g.stroke(); g.beginPath(); g.arc(1.26, -0.04, 0.1, 0, 6.2832); g.fillStyle = '#2b374d'; g.fill(); g.lineWidth = 0.022; g.stroke(); g.beginPath(); g.moveTo(1.2, -0.08); g.lineTo(1.32, 0); g.moveTo(1.3, -0.1); g.lineTo(1.22, 0.02); g.strokeStyle = '#05030c'; g.lineWidth = 0.03; g.stroke(); bossGloss(g, 1.21, -0.13, 0.12, 0.8, '255,255,240');
+    [[1.12, -0.82], [1.38, -0.44], [1.44, 0.2], [1.36, 0.82], [1.14, 1.2]].forEach(function(p){ lordRivet(g, p[0], p[1], 0.028); });
+  },
+  brow: function(g) {                               // Stirnplatte mit Nasenschutz, daneben die zwei Hörner des Helms: dazwischen sitzt die Krone
+    for (const s of [-1, 1]) { g.save(); g.scale(s, 1); lordPlate(g, [[0.7, -0.92], [0.74, -1.5], [0.86, -1.82], [1.08, -1.92], [1.12, -1.6], [1.16, -0.92]], [0.7, -1.9, 1.15, -0.9], 0.085, s > 0); g.beginPath(); g.moveTo(0.93, -1.66); g.lineTo(0.92, -1.1); g.strokeStyle = '#05030c'; g.lineWidth = 0.05; g.stroke(); lordRivet(g, 1.05, -1.08, 0.024); lordRivet(g, 0.8, -1.08, 0.024); g.restore(); }
+    const half = [[0.7, -1.1], [1.22, -1.0], [1.3, -0.8], [1.12, -0.7], [0.76, -0.79], [0.4, -0.73], [0.18, -0.56], [0.09, -0.34]];
+    lordPlate(g, [[0, -1.02]].concat(half, [[0, -0.27]], half.slice().reverse().map(function(p){ return [-p[0], p[1]]; })), [0, -1.08, 0, -0.42], 0.075, true);
+    for (const s of [-1, 1]) [[1.15, -0.87], [0.86, -0.92], [0.56, -0.9]].forEach(function(p){ lordRivet(g, s * p[0], p[1], 0.026); }); bossGloss(g, -0.62, -0.99, 0.26, 0.55, '226,250,255'); lordGem(g, 0, -0.55, 0.07, '90,235,255');
+  },
+  harp: function(g, v) {                            // 0 Harpune · 1 Korallenspeer: Spitze bei (0, 0), Schaft nach -x
+    const q = g.createLinearGradient(0, -0.04, 0, 0.05); q.addColorStop(0, v ? '#ffc0b0' : '#e8f4ff'); q.addColorStop(0.5, v ? '#c04a5c' : '#6d8098'); q.addColorStop(1, '#1a1224');
+    g.beginPath(); g.moveTo(-1.15, 0); g.lineTo(-0.2, 0); g.strokeStyle = '#120a18'; g.lineWidth = 0.13; g.stroke(); g.strokeStyle = q; g.lineWidth = 0.075; g.stroke();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-0.3, -0.15); g.lineTo(-0.42, -0.13); g.lineTo(-0.32, -0.04); if (v) { g.lineTo(-0.5, -0.12); g.lineTo(-0.44, 0); g.lineTo(-0.5, 0.12); } g.lineTo(-0.32, 0.04); g.lineTo(-0.42, 0.13); g.lineTo(-0.3, 0.15); g.closePath(); g.fillStyle = v ? '#ff7f86' : lordGold(g, -0.2, -0.15, 0.15); g.fill(); g.strokeStyle = '#120a18'; g.lineWidth = 0.036; g.stroke(); g.beginPath(); g.moveTo(-0.04, -0.01); g.lineTo(-0.3, -0.1); g.strokeStyle = 'rgba(255,255,240,0.9)'; g.lineWidth = 0.02; g.stroke();
+    if (!v) { g.beginPath(); g.moveTo(-1.15, 0); g.lineTo(-1.28, -0.12); g.moveTo(-1.15, 0); g.lineTo(-1.28, 0.12); g.moveTo(-1.05, 0); g.lineTo(-1.18, -0.12); g.moveTo(-1.05, 0); g.lineTo(-1.18, 0.12); g.strokeStyle = '#e0a84a'; g.lineWidth = 0.035; g.stroke(); }
+  },
+  pet: function(g) {                                // dein Schwarm-Freund, eingerüstet: Blick nach +x
+    g.scale(0.17, 0.17); g.beginPath(); g.moveTo(-0.7, 0); g.lineTo(-1.45, -0.6); g.lineTo(-1.2, 0); g.lineTo(-1.45, 0.6); g.closePath(); g.fillStyle = lordGold(g, -1, -0.6, 0.6); g.fill(); g.strokeStyle = '#120a18'; g.lineWidth = 0.16; g.stroke();
+    g.beginPath(); g.ellipse(0, 0, 1, 0.72, 0, 0, 6.2832); const q = g.createRadialGradient(-0.2, -0.4, 0.1, 0, 0, 1.1); q.addColorStop(0, '#cfe0ee'); q.addColorStop(0.45, '#5a6f88'); q.addColorStop(1, '#141a2a'); g.fillStyle = q; g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(1.05, 0.12); g.lineTo(0.3, 0.3); g.lineTo(0.98, 0.46); g.closePath(); g.fillStyle = '#0b0612'; g.fill(); g.fillStyle = '#fffbe8'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(0.45 + i * 0.15, 0.25 - i * 0.03); g.lineTo(0.52 + i * 0.15, 0.36); g.lineTo(0.58 + i * 0.15, 0.22 - i * 0.03); g.fill(); }
+    g.beginPath(); g.moveTo(-0.3, -0.66); g.lineTo(-0.1, 0); g.lineTo(-0.3, 0.66); g.strokeStyle = '#e0a84a'; g.lineWidth = 0.12; g.stroke(); bossGloss(g, 0.45, -0.18, 0.5, 0.9, '255,90,120'); g.fillStyle = '#ffe3d0'; g.beginPath(); g.arc(0.45, -0.18, 0.15, 0, 6.2832); g.fill();
+  },
+  guard: function(g) {                              // Königsgarde: ein Blobfisch in Gold und Stahl, vom Gesicht sieht man nur Nase und Mundwinkel
+    g.scale(0.2, 0.2); let q = g.createRadialGradient(-0.2, -0.2, 0.1, 0, 0.1, 1.2); q.addColorStop(0, '#f6c3c8'); q.addColorStop(0.55, '#d17f98'); q.addColorStop(1, '#5a2450');
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 0.8, 0.25); g.quadraticCurveTo(s * 1.4, -0.05, s * 1.45, 0.4); g.quadraticCurveTo(s * 1.25, 0.75, s * 0.8, 0.6); g.closePath(); g.fillStyle = '#c56585'; g.fill(); g.strokeStyle = '#3f1236'; g.lineWidth = 0.13; g.stroke(); }
+    g.beginPath(); orgSmooth(g, [[0, -1], [0.7, -0.85], [0.95, -0.2], [1.12, 0.5], [0.85, 1.1], [0, 1.25], [-0.85, 1.1], [-1.12, 0.5], [-0.95, -0.2], [-0.7, -0.85]], true); g.fillStyle = q; g.fill(); g.strokeStyle = '#3f1236'; g.lineWidth = 0.14; g.stroke();
+    g.beginPath(); g.moveTo(-0.45, 0.62); g.quadraticCurveTo(0, 0.36, 0.45, 0.62); g.strokeStyle = '#6b1f4c'; g.lineWidth = 0.13; g.stroke();
+    lordPlate(g, [[-1.0, 0.72], [-0.55, 0.86], [0, 0.94], [0.55, 0.86], [1.0, 0.72], [0.92, 1.18], [0, 1.4], [-0.92, 1.18]], [0, 0.7, 0, 1.4], 0.2, true);
+    // Helm mit Sehschlitz und Kamm
+    g.beginPath(); g.moveTo(-0.12, -1.0); g.quadraticCurveTo(-0.62, -1.75, 0.05, -2.05); g.quadraticCurveTo(-0.02, -1.6, 0.5, -1.5); g.quadraticCurveTo(0.2, -1.35, 0.16, -1.0); g.closePath(); q = g.createLinearGradient(0, -2, 0, -1); q.addColorStop(0, '#ff9ec4'); q.addColorStop(1, '#7a1f56'); g.fillStyle = q; g.fill(); g.strokeStyle = '#2a0a26'; g.lineWidth = 0.12; g.stroke();
+    lordPlate(g, [[0, -1.2], [0.62, -1.02], [1.0, -0.5], [1.06, 0.12], [0.66, 0.2], [0.3, -0.02], [0, -0.06], [-0.3, -0.02], [-0.66, 0.2], [-1.06, 0.12], [-1.0, -0.5], [-0.62, -1.02]], [-0.4, -1.2, 0.5, 0.2], 0.2, true);
+    g.beginPath(); g.moveTo(-0.8, -0.38); g.lineTo(-0.1, -0.22); g.lineTo(0.1, -0.22); g.lineTo(0.8, -0.38); g.lineTo(0.76, -0.14); g.lineTo(0, -0.06); g.lineTo(-0.76, -0.14); g.closePath(); g.fillStyle = '#05030c'; g.fill();
+    for (const s of [-1, 1]) { bossGloss(g, s * 0.42, -0.23, 0.36, 0.9, '90,235,255'); g.fillStyle = '#e6fdff'; g.beginPath(); g.ellipse(s * 0.42, -0.23, 0.15, 0.06, s * -0.2, 0, 6.2832); g.fill(); }
+    g.beginPath(); g.ellipse(0, 0.2, 0.25, 0.33, 0, 0, 6.2832); q = g.createRadialGradient(-0.08, 0.08, 0.02, 0, 0.2, 0.34); q.addColorStop(0, '#ffe4e0'); q.addColorStop(0.5, '#f0a9b2'); q.addColorStop(1, '#a04a72'); g.fillStyle = q; g.fill(); g.strokeStyle = '#4a1440'; g.lineWidth = 0.09; g.stroke();
+    bossGloss(g, -0.35, -0.85, 0.4, 0.7, '226,250,255');
+  },
+  trident: function(g) {                            // Dreizack der Garde: Mitte bei (0, 0), Spitzen nach +x
+    const s = function(w, c){ g.beginPath(); g.moveTo(-0.34, 0); g.lineTo(0.3, 0); g.moveTo(0.4, -0.085); g.quadraticCurveTo(0.24, -0.09, 0.24, 0); g.quadraticCurveTo(0.24, 0.09, 0.4, 0.085); g.moveTo(0.24, 0); g.lineTo(0.45, 0); g.strokeStyle = c; g.lineWidth = w; g.stroke(); };
+    s(0.062, '#120a18'); s(0.034, '#d79a3e'); g.translate(0, -0.007); s(0.01, '#fff1bd');
+  },
   shaft: function(g) { const q = g.createLinearGradient(0, 0, 0, 6); q.addColorStop(0, 'rgba(170,235,255,0.62)'); q.addColorStop(0.55, 'rgba(110,205,245,0.28)'); q.addColorStop(1, 'rgba(90,190,240,0)'); g.fillStyle = q; for (let i = 0; i < 9; i++) { const k = 1 - i / 9; g.globalAlpha = 0.16; g.beginPath(); g.moveTo(-0.22 * k, 0); g.lineTo(0.22 * k, 0); g.lineTo(0.98 * k, 6); g.lineTo(-0.98 * k, 6); g.closePath(); g.fill(); } g.globalAlpha = 1; },
   wreck: function(g, v) {                           // 0 tote Koralle · 1 Tangstämme · 2 Walrippen · 3 Basaltsäulen
     const rim = function(f, w, col, lit){ f(); g.strokeStyle = '#040c16'; g.lineWidth = w + 0.05; g.stroke(); f(); g.strokeStyle = col; g.lineWidth = w; g.stroke(); g.save(); g.translate(-w * 0.24, -w * 0.2); f(); g.strokeStyle = lit; g.lineWidth = w * 0.24; g.stroke(); g.restore(); };
@@ -25331,8 +25573,9 @@ function lordFigure(L, o, md) {
   const t = L.at, sag = L.sag, fl = L.fl || 0, look = L.look, ql = GFX.ql, hurt = 1 - L.hp / L.maxHp;
   // Mantel
   ctx.save(); ctx.translate(0, 0.12 + sag * 0.3); ctx.scale(0.86 + 0.16 * fl + 0.014 * Math.sin(t * 1.4) - sag * 0.12, 0.84 + 0.2 * fl + 0.018 * Math.sin(t * 1.4 + 1) - sag * 0.34); ctx.rotate(Math.sin(t * 0.9) * 0.018); lordPut('mantle'); ctx.restore();
+  lordSuitBack(L);
   // Flossen
-  for (const s of [-1, 1]) { ctx.save(); ctx.translate(s * (0.98 + lordShift(0.4)), 0.36 + sag * 0.24); ctx.scale(s, 1); ctx.rotate(0.3 + Math.sin(t * 2.3 + s) * 0.16 - fl * 0.5 + sag * 0.5 - L.sq * 0.7); lordPut('fin'); ctx.restore(); }
+  for (const s of [-1, 1]) { if (L.suit || (L.st === 'suit' && L.t > LS.clamp[1])) break; ctx.save(); ctx.translate(s * (0.98 + lordShift(0.4)), 0.36 + sag * 0.24); ctx.scale(s, 1); ctx.rotate(0.3 + Math.sin(t * 2.3 + s) * 0.16 - fl * 0.5 + sag * 0.5 - L.sq * 0.7); lordPut('fin'); ctx.restore(); }
   // Körper in Streifen: wabert wie Gelee
   const b = lordPic('body'), n = ql > 2 ? 12 : 26, sh = b.c.height / n;
   for (let i = 0; i < n; i++) {
@@ -25360,15 +25603,103 @@ function lordFigure(L, o, md) {
     }
   }
   ctx.restore();
+  lordSuitFront(L);
   lordMouth(L, o, md);
   // Nase
   ctx.save(); ctx.translate(lordShift(0.1) * 1.7 + look.x * 0.03 + L.lean * 0.1, -0.12 - o * 0.27 + sag * 0.1); ctx.rotate(Math.sin(t * 2.1 - 0.9) * 0.05 + L.sq * 0.1 * Math.sin(t * 15)); ctx.scale(1 + 0.12 * L.sq - 0.05 * o, 1 - 0.2 * L.sq + sag * 0.16 - 0.1 * o); lordPut('nose'); ctx.restore();
-  lordEyes(L, md, o);
+  lordEyes(L, md, o); lordSuitBrow(L);
   // Krone
   ctx.save(); ctx.translate(lordShift(-0.9) + 0.01 - sag * 0.12, -0.97 + sag * 0.1 + L.sq * 0.05); ctx.rotate(-0.05 + L.sq * 0.12 * Math.sin(t * 13) - sag * 0.24 + L.lean * 0.05); lordPut('crown');
   ctx.globalCompositeOperation = 'lighter'; const pw = (0.5 + 0.5 * Math.sin(t * 2.7)) * (1 - sag); bkHalo(ctx, 0, 0.09, 0.3, '110,235,255', 0.35 + 0.4 * pw); bkHalo(ctx, 0.015, -0.93, 0.34, '190,246,255', 0.4 + 0.35 * pw); ctx.restore();
   if ((L.hurt > 0 && ql < 4) || L.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = L.flash > 0 ? 0.6 : 0.16; lordPut('body'); ctx.restore(); }
 }
+// ---------- Bild des Exoskeletts: L.pow = Strom (0 bis 1), beim falschen Tod geht er aus ----------
+function lordPart(i, name, x, y, s) {          // ein Teil an seinem Platz (oder unterwegs dorthin); s: -1 gespiegelt
+  const q = lordSuitAt(i); if (!q) return false;
+  ctx.save(); ctx.translate(x + q[0], y + q[1]); ctx.rotate(q[2]); ctx.scale(s, 1); lordPut(name); return true;       // der Aufrufer macht restore
+}
+function lordGlow(P, a) {                           // leuchtende Fuge
+  if (GFX.ql > 3) { ctx.beginPath(); P.forEach(function(l){ l.forEach(function(p, i){ ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); }); ctx.strokeStyle = 'rgba(140,240,255,' + a + ')'; ctx.lineWidth = 0.034; ctx.stroke(); return; }      // ohne Grafikkarte: nur die Linie
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); P.forEach(function(l){ l.forEach(function(p, i){ ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); }); ctx.strokeStyle = 'rgba(60,200,255,' + 0.34 * a + ')'; ctx.lineWidth = 0.1; ctx.stroke(); ctx.strokeStyle = 'rgba(200,250,255,' + 0.95 * a + ')'; ctx.lineWidth = 0.028; ctx.stroke(); ctx.restore();
+}
+function lordSuitBack(L) {                          // hinter dem Körper: die Orgel
+  if (!L.suit && L.st !== 'suit') return; const pw = L.pow * (0.75 + 0.25 * Math.sin(L.at * 3)), T = L.toot > 0 ? L.toot : 0;
+  if (!lordPart(0, 'organ', 0, L.sag * 0.12 - T * 0.03, 1)) return;
+  ctx.globalCompositeOperation = 'lighter'; if (pw > 0.02 || T) for (const s of [-1, 1]) [[1.02, 0.1, 0.98, 1.7], [0.84, 0, 0.6, 2.22], [0.62, -0.1, 0.24, 2.02]].forEach(function(p){ bkHalo(ctx, s * (p[0] + Math.sin(p[2]) * p[3]), p[1] - Math.cos(p[2]) * p[3], 0.24 + 0.34 * T, T ? '255,200,110' : '110,225,255', Math.min(1, 0.45 * pw + T)); });
+  ctx.restore();
+}
+function lordSuitFront(L) {                         // vor dem Körper, hinter Mund und Augen: Arme und Wangen
+  if (!L.suit && L.st !== 'suit') return; const pw = L.pow * (0.8 + 0.2 * Math.sin(L.at * 4.1));
+  const arm = function(s, claw) {                   // Oberarm hinter der Wange, Unterarm davor
+    const j = s > 0 ? 1 : 0, bob = 0.03 * Math.sin(L.at * 1.7 + s) + L.sag * 0.22, k = L.kick[j], a = s > 0 ? L.aim[1] : Math.PI - L.aim[0], q = lordSuitAt(1 + j); if (!q) return;
+    ctx.save(); ctx.translate(s * 1.32 + q[0], 0.12 + bob + q[1]); ctx.rotate(q[2]); ctx.scale(s, 1); ctx.rotate(-0.35 + L.sag * 0.5);
+    if (!claw) lordPut('upper'); else {
+      ctx.translate(0.68, 0.02); ctx.rotate(0.35 - L.sag * 0.5 + (L.suit ? a : 0.7)); ctx.translate(-0.13 * k, 0); lordPut('claw');
+      if (pw > 0.02) { lordGlow([[[0.2, -0.11], [0.25, 0.11]], [[0.3, -0.11], [0.35, 0.11]], [[0.4, -0.11], [0.45, 0.11]]], pw); const c = L.mv && L.mv.k === 'arms' && L.mv.s === 'warn' ? Math.min(1, L.mv.t / 0.85) : 0; ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, 0.84, 0, 0.24 + 0.3 * c + 0.4 * k, c || k > 0.1 ? '255,150,190' : '110,225,255', Math.min(1, 0.5 * pw + c * 0.5 + k)); }
+    }
+    ctx.restore();
+  };
+  arm(-1); arm(1);
+  for (const s of [-1, 1]) if (lordPart(s > 0 ? 4 : 3, 'cheek', s * 0.015 * Math.sin(L.at * 2.1), L.sag * 0.05, s)) { if (pw > 0.02) { lordGlow([[[1.22, 0.42], [1.31, 0.45], [1.38, 0.38]], [[1.22, 0.55], [1.31, 0.58], [1.38, 0.51]], [[1.22, 0.68], [1.31, 0.71], [1.38, 0.64]], [[1.12, -0.56], [1.3, -0.5], [1.4, -0.3]]], pw); } ctx.restore(); }
+  arm(-1, true); arm(1, true);
+}
+function lordSuitBrow(L) {
+  if (!L.suit && L.st !== 'suit') return; const pw = L.pow * (0.8 + 0.2 * Math.sin(L.at * 2.7));
+  if (!lordPart(5, 'brow', lordShift(-0.8), L.sag * 0.1, 1)) return;
+  if (pw > 0.02) { lordGlow([[[0.93, -1.66], [0.92, -1.1]], [[-0.93, -1.66], [-0.92, -1.1]]], pw); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, 0, -0.55, 0.32, '110,235,255', 0.75 * pw); } ctx.restore();
+}
+function drawLordArsenal(L, ox, oy) {               // Warnungen und Einschläge seiner Waffen, am Boden
+  const t = L.at;
+  L.marks.forEach(function(z) {
+    const x = z.x - ox, y = z.y - oy, k = Math.min(1, z.t / z.warn), on = z.t >= z.warn; if (x < -200 || x > W + 200 || y < -500 || y > H + 200) return; ctx.save();
+    if (!on) {
+      ctx.fillStyle = 'rgba(255,70,110,' + (0.1 + 0.16 * k) + ')'; ctx.strokeStyle = 'rgba(255,84,120,' + (0.5 + 0.45 * k) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, z.r, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, z.r * k, 0, 6.2832); ctx.stroke();
+      const f = Math.max(0, (k - 0.55) / 0.45); if (f > 0) { if (z.k === 'ink') { const r = 15 + 9 * f; ctx.fillStyle = '#2a0f45'; ctx.strokeStyle = '#b07be0'; ctx.lineWidth = 3; orgBlob(ctx, x, y - 620 * (1 - f), r, r * 1.25, 10, 0.1, z.seed, t * 6, 0.08); ctx.fill(); ctx.stroke(); } else { ctx.translate(x, y - 760 * (1 - f)); ctx.rotate(1.5708); ctx.scale(LB.R * 0.8, LB.R * 0.8); lordPut('harp1'); } }
+    } else if (z.k === 'ink') {
+      const o = Math.max(0, z.t - z.warn - 2.7) / 0.7, g = Math.min(1, (z.t - z.warn) * 6); ctx.globalAlpha = 0.92 * (1 - Math.min(1, o)); ctx.lineJoin = 'round'; orgBlob(ctx, x, y, z.r * 1.04 * g, z.r * 0.98 * g, 18, 0.09, z.seed, t * 1.4, 0.04); const q = ctx.createRadialGradient(x, y - 10, 8, x, y, z.r * 1.1); q.addColorStop(0, '#4a2374'); q.addColorStop(0.7, '#250d40'); q.addColorStop(1, '#12051f'); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = '#a56ad8'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = 'rgba(210,170,255,0.4)'; for (let i = 0; i < 6; i++) { const u = (t * 0.6 + bhash(i + z.seed)) % 1; ctx.beginPath(); ctx.arc(x + (bhash(i * 3 + z.seed) - 0.5) * z.r * 1.3, y + (bhash(i * 7 + z.seed) - 0.5) * z.r * 1.1, 2 + 7 * u, 0, 6.2832); ctx.globalAlpha *= 0.97; ctx.fill(); }
+    } else { const o = (z.t - z.warn) / 0.55; ctx.globalAlpha = 1 - o * o; ctx.strokeStyle = 'rgba(255,220,210,0.9)'; ctx.lineWidth = 6 * (1 - o); ctx.beginPath(); ctx.arc(x, y, z.r * (0.6 + 0.6 * o), 0, 6.2832); ctx.stroke(); ctx.beginPath(); ctx.rect(x - 200, y - 400, 400, 412); ctx.clip(); ctx.translate(x, y + 34 + 60 * o * o); ctx.rotate(1.5708 + 0.03 * Math.sin(z.t * 60) * (1 - o)); ctx.scale(LB.R * 0.8, LB.R * 0.8); lordPut('harp1'); }
+    ctx.restore();
+  });
+  L.beams.forEach(function(b) {
+    const k = Math.min(1, b.t / b.warn), on = b.t >= b.warn; ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+    if (b.k === 'harp') {
+      if (b.a === null) { ctx.restore(); return; } ctx.translate(b.x - ox, b.y - oy); ctx.rotate(b.a);
+      if (!on) { const lock = k >= 0.5; ctx.fillStyle = 'rgba(255,70,110,' + (lock ? 0.26 : 0.1) + ')'; ctx.fillRect(0, -b.w, 1500, b.w * 2); ctx.strokeStyle = 'rgba(255,120,150,' + (lock ? 0.95 : 0.5) + ')'; ctx.lineWidth = lock ? 3.5 : 2; if (!lock) ctx.setLineDash([16, 13]); ctx.lineDashOffset = -t * 90; ctx.beginPath(); ctx.moveTo(0, -b.w); ctx.lineTo(1500, -b.w); ctx.moveTo(0, b.w); ctx.lineTo(1500, b.w); ctx.stroke(); }
+      else { const q = ctx.createLinearGradient(b.reach - 520, 0, b.reach - 100, 0); q.addColorStop(0, 'rgba(160,236,255,0)'); q.addColorStop(1, 'rgba(200,246,255,0.6)'); ctx.fillStyle = q; ctx.fillRect(Math.max(0, b.reach - 520), -9, Math.min(420, b.reach), 18); ctx.translate(b.reach, 0); ctx.scale(LB.R, LB.R); lordPut('harp0'); }
+    } else {
+      const path = function(j){ ctx.beginPath(); b.P.forEach(function(p, i){ const w = j && i && i < b.P.length - 1 ? Math.sin(t * 90 + i * 9 + j * 5) * j : 0; ctx[i ? 'lineTo' : 'moveTo'](p[0] - ox + w, p[1] - oy - w); }); };
+      if (!on) { path(0); ctx.strokeStyle = 'rgba(255,70,110,' + (0.2 + 0.18 * k) + ')'; ctx.lineWidth = b.w * 2; ctx.stroke(); ctx.strokeStyle = 'rgba(255,140,170,' + (0.65 + 0.35 * k) + ')'; ctx.lineWidth = 3; ctx.setLineDash([9, 9]); ctx.stroke(); ctx.setLineDash([]); b.P.forEach(function(p, i){ if (i) drawHalo(p[0] - ox, p[1] - oy, 14 + 12 * k, '#ff8ab0', 0.5 + 0.4 * k); }); }
+      else { const a = 1 - (b.t - b.warn) / 0.28; ctx.globalAlpha = Math.max(0, a); path(3); ctx.strokeStyle = 'rgba(255,90,190,0.5)'; ctx.lineWidth = 40; ctx.stroke(); path(7); ctx.strokeStyle = '#ffb0e6'; ctx.lineWidth = 14; ctx.stroke(); path(4); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.stroke(); }
+    }
+    ctx.restore();
+  });
+  L.guards.forEach(function(g) {
+    const x = g.x - ox, y = g.y - oy;
+    if (g.st === 'warn' || g.st === 'rise') { const k = g.st === 'warn' ? g.t / LG.warn : 1; ctx.save(); ctx.fillStyle = 'rgba(2,8,18,' + 0.75 * k + ')'; ctx.strokeStyle = 'rgba(242,196,110,' + (0.4 + 0.6 * k) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(x, y + 24, 54, 27, 0, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(x, y + 24, 54 * k, 27 * k, 0, 0, 6.2832); ctx.stroke(); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 14); ctx.scale(1, 1); ctx.font = '800 26px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; if (g.st === 'warn') { ctx.fillStyle = '#ffdf9a'; ctx.fillText('!', x, y + 25); } ctx.restore(); }
+    if (g.st === 'aim') { const k = Math.min(1, g.t / LG.aim), lock = g.t >= LG.aim * 0.45, len = LG.v * LG.dash; ctx.save(); ctx.translate(x, y); ctx.rotate(g.ang); ctx.fillStyle = 'rgba(255,70,110,' + (lock ? 0.28 : 0.12) + ')'; ctx.fillRect(20, -LG.r, len, LG.r * 2); ctx.fillStyle = 'rgba(255,70,110,0.3)'; ctx.fillRect(20, -LG.r, len * k, LG.r * 2); ctx.strokeStyle = 'rgba(255,130,160,' + (lock ? 0.95 : 0.55) + ')'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(20, -LG.r); ctx.lineTo(len, -LG.r); ctx.lineTo(len + 34, 0); ctx.lineTo(len, LG.r); ctx.lineTo(20, LG.r); ctx.stroke(); ctx.restore(); }
+  });
+}
+function drawLordGuards() {
+  const L = Lord, ox = camera.x - W / 2, oy = camera.y - H / 2, K = LB.R * 1.08; if (!L.guards.length) return;
+  L.guards.slice().sort(function(a, b){ return a.y - b.y; }).forEach(function(g) {
+    if (g.st === 'warn') return; const x = g.x - ox, y = g.y - oy, up = g.st === 'rise' ? 1 - Math.min(1, g.t / LG.rise) : g.st === 'sink' ? Math.min(1, g.t / 0.5) : 0, d = g.st === 'dash', f = Math.cos(g.ang) < 0 ? -1 : 1, b = Math.sin(L.at * 5 + g.id) * 2.5;
+    ctx.save(); ctx.fillStyle = 'rgba(0,3,10,0.5)'; ctx.beginPath(); ctx.ellipse(x, y + 42, 38, 12, 0, 0, 6.2832); ctx.fill();
+    if (up) { ctx.beginPath(); ctx.rect(x - 90, y - 150, 180, 196); ctx.clip(); }
+    if (d) { ctx.strokeStyle = 'rgba(190,240,255,0.5)'; ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.beginPath(); for (let i = -1; i < 2; i++) { const nx = -Math.sin(g.ang) * i * 20, ny = Math.cos(g.ang) * i * 20; ctx.moveTo(x + nx - Math.cos(g.ang) * 40, y + ny - Math.sin(g.ang) * 40); ctx.lineTo(x + nx - Math.cos(g.ang) * (110 - 25 * Math.abs(i)), y + ny - Math.sin(g.ang) * (110 - 25 * Math.abs(i))); } ctx.stroke(); }
+    ctx.translate(x, y + b + up * 110); ctx.save(); if (d) ctx.rotate(f * 0.28); else if (g.st === 'rest') ctx.rotate(Math.sin(g.t * 9) * 0.09); ctx.scale(K * f, K); lordPut('guard'); if (g.hitFlash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.5; lordPut('guard'); } ctx.restore();
+    const down = g.st === 'aim' || d, a = down ? g.ang : -1.5708 + 0.08 * Math.sin(L.at * 3 + g.id), r = g.st === 'aim' ? -14 * Math.min(1, g.t / LG.aim) : d ? 26 : 0; ctx.save(); ctx.translate((down ? 0 : f * 37) + Math.cos(a) * r, (down ? 8 : 2) + Math.sin(a) * r); ctx.rotate(a); ctx.scale(K * 1.15, K * 1.15); lordPut('trident'); ctx.restore();
+    if (g.hp < 99 && !up) { ctx.fillStyle = 'rgba(4,8,18,0.8)'; ctx.fillRect(-27, -66, 54, 7); ctx.fillStyle = '#f2bd58'; ctx.fillRect(-26, -65, 52 * g.hp / 100, 5); }
+    ctx.restore();
+  });
+}
+function lordWeaponSign(L, ox, oy) {                // welche deiner Waffen jetzt kommt: das Zeichen fliegt aus dem Bauch in die Klauen
+  const m = L.mv; if (!m || m.k !== 'arms' || m.s !== 'warn') return; const k = Math.min(1, m.t / 0.85), e = k * k * (3 - 2 * k), z = 1.5 - 0.6 * e;
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '34px sans-serif';
+  for (const s of [-1, 1]) { const q = lordMuzzle(s), x = L.x + (q.x - L.x) * e - ox, y = L.y + 65 + (q.y - L.y - 65) * e - Math.sin(k * 3.14) * 90 - oy; drawHalo(x, y, 46 * z, '#ff9ec4', 0.9); ctx.save(); ctx.translate(x, y); ctx.scale(z, z); ctx.globalAlpha = Math.min(1, k * 5); ctx.fillText(LEVELUP_ICONS[m.w] || '', 0, 0); ctx.restore(); }
+  ctx.restore();
+}
+
 function lordEyes(L, md, o) {
   const t = L.at, dark = 1 - Math.min(1, (1 - L.sub) * 1.3);
   for (const s of [-1, 1]) {
@@ -25461,6 +25792,7 @@ function lordWaterline(x, y, K, L) {                                // Wasser vo
 function drawLordWorld() {
   const L = Lord, k = L.pool;
   if (L.st === 'enter') { if (L.warm === 10) { L.warm++; lordFloor(L); } else lordWarm(L); }
+  else if (L.st === 'fake' || L.st === 'suit') lordWarmSuit(L);
   if (k < 1) {
     drawBackground(); drawAmbientBubbles();
     const g = Math.min(1, L.t / 1.6); ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = g * 0.92; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H); ctx.restore();   // die Farben fliessen ab
@@ -25488,6 +25820,7 @@ function lordFloor(L) {                             // der Grund einmal gemalt (
   } finally { ctx = real; }
   return c;
 }
+function lordWarmSuit(L) { const N = ['organ', 'upper', 'claw', 'cheek', 'brow', 'guard', 'trident', 'harp0', 'harp1', 'pet'], i = L.warm2 || 0; if (i < N.length) { lordPic(N[i]); L.warm2 = i + 1; } }      // das Exoskelett: während des falschen Todes
 function lordWarm(L) {                              // beim Erstarren am Anfang wird jedes Bild (Frame) ein Teil gemalt, damit später nichts ruckelt
   if (L.warm === undefined) L.warm = 0;
   const N = ['mantle', 'body', 'fin', 'crown', 'eye', 'nose', 'spike0', 'spike1', 'spike2', 'shaft'];
@@ -25561,6 +25894,7 @@ function drawLordGround() {
     ctx.restore();
   }
   if (m && m.k === 'gulp' && m.s !== 'close') lordSuck(L, m, ox, oy, t);
+  drawLordArsenal(L, ox, oy);
 }
 function lordWaves(L, ox, oy) {
   const F = LB.flop;
@@ -25598,8 +25932,8 @@ function lordFins(L) {                               // online holt er dich pers
 function drawLordOver() {
   const L = Lord, t = L.at, ox = camera.x - W / 2, oy = camera.y - H / 2;
   ctx.fillStyle = 'rgba(244,178,204,0.85)'; L.drops.forEach(function(d){ ctx.beginPath(); ctx.ellipse(d.x - ox, d.y - oy, d.r * 0.7, d.r * (1 + Math.min(1.6, d.v / 260)), 0, 0, 6.2832); ctx.fill(); });
-  L.shots.forEach(function(s){ const x = s.x - ox, y = s.y - oy, r = s.r * (1 + 0.07 * Math.sin(t * 9 + s.vx)); drawHalo(x, y, r * 2.4, '#ff8ac0', 0.6); ctx.fillStyle = 'rgba(150,40,110,0.8)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.strokeStyle = '#ffd0e6'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.4, r * 0.25, r * 0.16, -0.6, 0, 6.2832); ctx.fill(); });
-  drawLord(true); lordWaves(L, ox, oy);
+  L.shots.forEach(function(s){ if (s.fish) { const f = s.vx < 0 ? -1 : 1; ctx.save(); ctx.translate(s.x - ox, s.y - oy); ctx.rotate(Math.atan2(s.vy, s.vx) + (f < 0 ? Math.PI : 0)); ctx.scale(LB.R * f, LB.R * (1 + 0.05 * Math.sin(t * 14))); lordPut('pet'); ctx.restore(); return; } const x = s.x - ox, y = s.y - oy, r = s.r * (1 + 0.07 * Math.sin(t * 9 + s.vx)); drawHalo(x, y, r * 2.4, '#ff8ac0', 0.6); ctx.fillStyle = 'rgba(150,40,110,0.8)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.strokeStyle = '#ffd0e6'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.4, r * 0.25, r * 0.16, -0.6, 0, 6.2832); ctx.fill(); });
+  drawLord(true); lordWaves(L, ox, oy); lordWeaponSign(L, ox, oy);
   if (L.st === 'eat' && !L.hide) { ctx.save(); const x = player.x - ox, y = player.y - oy; drawPlayerSprite(x, y, player.r * L.shrink, { wobble: player.bob, angle: player.angle, glow: 16 }); ctx.restore(); }
   if (L.scraps.length) { ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; L.scraps.forEach(function(s){ const e = s.t * s.t * (3 - 2 * s.t), b = Math.sin(s.t * Math.PI) * 120, x = s.x + (L.x - s.x) * e + Math.cos(s.a) * b - ox, y = s.y + (L.y - 20 - s.y) * e + Math.sin(s.a) * b - oy, z = 1.15 - 0.7 * e; drawHalo(x, y, 34 * z, s.c, 0.8); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(s.a + s.t * 5) * 0.5); ctx.scale(z, z); ctx.font = '800 25px "Baloo 2", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(4,10,24,0.85)'; ctx.strokeText(s.s, 0, 0); ctx.fillStyle = s.c; ctx.fillText(s.s, 0, 0); ctx.restore(); }); ctx.restore(); }
   if (L.deep || L.pool > 0.6) {
@@ -25635,7 +25969,7 @@ function lordHud() {
   const L = Lord, me = L.me, s = Math.floor(L.T);
   hudSet('hud-hp-fill', 'w', (me.hp / me.mh * 100).toFixed(1) + '%'); hudSet('hud-hp-text', 'text', Math.ceil(me.hp) + ' / ' + Math.round(me.mh)); hudSet('hud-xp-fill', 'w', '0.0%');
   hudSet('hud-timer', 'text', Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')); hudSet('hud-bosschip', 'disp', 'none'); hudSet('hud-ring', 'disp', 'none'); hudSet('hud-room', 'disp', 'none'); hudSet('btn-chat', 'disp', 'none');
-  const on = L.st === 'fight' || L.st === 'fake';
+  const on = L.st === 'fight' || L.st === 'fake' || L.st === 'suit';
   if (on) { if (!hudCache.boss) { UI['hud-boss'].classList.add('active', 'lord'); hudCache.boss = 1; } hudSet('hud-boss-fill', 'w', (L.hp <= 1.001 ? 0 : L.hp / L.maxHp * 100).toFixed(1) + '%'); hudSet('hud-boss-name', 'text', '👑 Lord Blobfisch · Phase ' + (L.n + 1)); }
   else if (hudCache.boss) { UI['hud-boss'].classList.remove('active', 'lord'); hudCache.boss = 0; }
 }
