@@ -8096,7 +8096,7 @@ function legShakeApply() {
   if (!ax && !ay) return null; camera.x += ax; camera.y += ay; return [ax, ay];
 }
 function legZoomStep(dt) {   // solange eine Legende im Bild ist, blendet der Zoom 10 % heraus (Grenzen in applyZoom)
-  const want = performance.now() - legFx.onT < 300 && gameState === 'playing' && !strategyMode ? (Lord ? 0.82 : LEG_FEEL.zoom) : 1;
+  const want = performance.now() - legFx.onT < 300 && gameState === 'playing' && !strategyMode ? (Lord ? LB.zoom : LEG_FEEL.zoom) : 1;
   if (legFx.zk === want) return;
   legFx.zk += (want - legFx.zk) * (1 - Math.exp(-dt / LEG_FEEL.zoomTau)); if (Math.abs(legFx.zk - want) < 0.002) legFx.zk = want;
   LEG_ZK = legFx.zk; applyZoom(); worldSpace();
@@ -24865,7 +24865,7 @@ function boundReset() { LIM.c = {}; LIM.due = false; LIM.tc = LIM.ti = LIM.lost 
 // ---------- Zahlen des Reichs (⚖ Schätzwerte für den Spieltest) ----------
 const LORD_STAGE = { id: 'lord', name: 'Reich', desc: '', bgTop: '#04121c', bgBottom: '#010308', difficulty: 1, boss: 'haikoenig', pearlChance: 0, pearlValue: 0, pearlMult: 0, bossTreasure: 0 };
 const LORD_ME = { standard: { hp: 100, spd: 188, dmg: 1 }, turbo: { hp: 85, spd: 214, dmg: 0.9 }, panzer: { hp: 140, spd: 170, dmg: 1 }, gluecks: { hp: 95, spd: 192, dmg: 1 } };
-const LB = { R: 175, hit: 150, arena: 1000, bar: 78,                    // bar: 78 heisst rund 60 s je Balken (er taucht dazwischen weg), egal wie stark man ist
+const LB = { R: 175, hit: 150, arena: 1000, zoom: 0.82, bar: 78,                    // bar: 78 heisst rund 60 s je Balken (er taucht dazwischen weg), egal wie stark man ist
   haste: 0.16, hasteMax: 2.3, late: 240, enter: 9, enterAgain: 4.25, fake: 6.6, eat: 2.7,
   flop: { crouch: 0.6, rise: 0.42, hover: 1.25, lock: 0.85, fall: 0.17, rest: 1.15, r: 178, dmg: 34, wave: 255, waveR: 660, waveDmg: 15, gaps: 3, gapW: 0.46, track: 160 },
   tide: { warn: 1.25, n: 5, step: 0.47, w: 74, len: 1250, front: 1050, life: 4.2, dry: 0.8, dmg: 14, tick: 5, slow: 0.42, rest: 0.7 },
@@ -25404,7 +25404,7 @@ function lordCard() {                                              // die Überl
   setHudVisible(false); showScreen('screen-lord');
 }
 function lordAgain() { const a = Lord ? Lord.area : selectedStageId; Lord = null; selectedStageId = a; lordCome('again'); }
-function lordLeave() { Lord = null; gameState = 'menu'; setHudVisible(false); updateMenuPearlsLabel(); showScreen('screen-menu'); }
+function lordLeave() { Lord = null; for (const k in lordStills) { lordStills[k].c.width = 0; delete lordStills[k]; } if (lordBuf) { lordBuf.c.width = 0; lordBuf = null; } gameState = 'menu'; setHudVisible(false); updateMenuPearlsLabel(); showScreen('screen-menu'); }
 
 // ---------- Körper-Federn, Tropfen, Spritzer ----------
 function lordBody(dt) {
@@ -26052,17 +26052,19 @@ function lordFlame(x, y, s, seed) {                 // eine Flamme: drei Zungen 
 function drawLordWorlds(L, ox, oy) {                // am Boden: fehlende Platten, Absturzstelle und brennendes Wrack
   const t = L.at, T = LW.tile, S = LW.ship, hs = T.s / 2 - 4;
   L.tiles.forEach(function(z) {
-    const k = Math.min(1, z.t / z.warn), u = z.t - z.warn, sq = function(m, dx, dy){ ctx.beginPath(); z.P.forEach(function(p){ const x = p[0] - ox, y = p[1] - oy; if (x > -T.s && x < W + T.s && y > -T.s && y < H + T.s) ctx.rect(x - hs * m + dx, y - hs * m + dy, hs * 2 * m, hs * 2 * m); }); };
+    const k = Math.min(1, z.t / z.warn), u = z.t - z.warn, V = []; z.P.forEach(function(p){ const x = p[0] - ox, y = p[1] - oy; if (x > -T.s && x < W + T.s && y > -T.s && y < H + T.s) V.push([x, y, p[0], p[1]]); });
+    const sq = function(m, dx, dy, how){ const w = hs * 2 * m; V.forEach(function(p){ ctx[how](p[0] - hs * m + dx, p[1] - hs * m + dy, w, w); }); };      // jede Platte einzeln: ein gemeinsamer Pfad aus 35 Platten kostet auf der Grafikkarte 20 ms
     ctx.save(); ctx.lineJoin = 'miter';
     if (u < 0) {
-      const j = Math.round(Math.sin(Math.floor(t * 7) * 12.9 + z.seed) * 3) * k; sq(1, 0, 0); ctx.fillStyle = 'rgba(255,60,90,' + (0.1 + 0.2 * k) + ')'; ctx.fill();
-      if (GFX.ql < 4) { ctx.lineWidth = 3; sq(1, -4 * k + j, 0); ctx.strokeStyle = 'rgba(60,240,255,' + 0.6 * k + ')'; ctx.stroke(); sq(1, 4 * k + j, 0); ctx.strokeStyle = 'rgba(255,40,140,' + 0.6 * k + ')'; ctx.stroke(); }
-      sq(1, j, 0); ctx.strokeStyle = 'rgba(255,150,160,' + (0.5 + 0.5 * k) + ')'; ctx.lineWidth = 2 + 3 * k; ctx.stroke(); sq(k, 0, 0); ctx.lineWidth = 2.5; ctx.stroke();
+      const j = Math.round(Math.sin(Math.floor(t * 7) * 12.9 + z.seed) * 3) * k; ctx.fillStyle = 'rgba(255,60,90,' + (0.1 + 0.2 * k) + ')'; sq(1, 0, 0, 'fillRect');
+      if (GFX.ql < 4) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(60,240,255,' + 0.6 * k + ')'; sq(1, -4 * k + j, 0, 'strokeRect'); ctx.strokeStyle = 'rgba(255,40,140,' + 0.6 * k + ')'; sq(1, 4 * k + j, 0, 'strokeRect'); }
+      ctx.strokeStyle = 'rgba(255,150,160,' + (0.5 + 0.5 * k) + ')'; ctx.lineWidth = 2 + 3 * k; sq(1, j, 0, 'strokeRect'); ctx.lineWidth = 2.5; sq(k, 0, 0, 'strokeRect');
     } else {
-      const a = Math.max(0, Math.min(1, (T.open + 0.2 - u) / 0.2)); ctx.globalAlpha = a; sq(1, 0, 0); ctx.fillStyle = '#000'; ctx.fill(); ctx.save(); ctx.clip();
-      ctx.beginPath(); z.P.forEach(function(p){ const x = p[0] - ox, y = p[1] - oy; ctx.rect(x - hs, y - hs, hs * 2, 26); }); ctx.fillStyle = '#4a1420'; ctx.fill(); ctx.beginPath(); z.P.forEach(function(p){ const x = p[0] - ox, y = p[1] - oy; for (let i = 0; i < 5; i++) { const q = (u * 1.4 + bhash(i * 3.3 + p[0])) % 1, z2 = 7 * (1 - q); ctx.rect(x + (bhash(i * 5.1 + p[1]) - 0.5) * hs * 1.5, y - hs * 0.4 + hs * 1.3 * q, z2, z2); } }); ctx.fillStyle = 'rgba(255,110,120,0.7)'; ctx.fill(); ctx.restore();
-      if (u < 0.5) { const m = 1 - u * 1.7; ctx.globalAlpha = a * (1 - u * 2); sq(m, 0, 26 * u * 2); ctx.fillStyle = '#5a1c2c'; ctx.fill(); ctx.strokeStyle = '#ff9aa4'; ctx.lineWidth = 2; ctx.stroke(); }
-      ctx.globalAlpha = a; sq(1, 0, 0); ctx.strokeStyle = '#ff5a6e'; ctx.lineWidth = 4; ctx.stroke();
+      const a = Math.max(0, Math.min(1, (T.open + 0.2 - u) / 0.2)); ctx.globalAlpha = a; ctx.fillStyle = '#000'; sq(1, 0, 0, 'fillRect');
+      ctx.fillStyle = '#4a1420'; V.forEach(function(p){ ctx.fillRect(p[0] - hs, p[1] - hs, hs * 2, 26); });
+      ctx.fillStyle = 'rgba(255,110,120,0.7)'; V.forEach(function(p){ for (let i = 0; i < 5; i++) { const q = (u * 1.4 + bhash(i * 3.3 + p[2])) % 1, z2 = 7 * (1 - q); ctx.fillRect(p[0] + (bhash(i * 5.1 + p[3]) - 0.5) * hs * 1.5, p[1] - hs * 0.4 + hs * 1.3 * q, z2, z2); } });
+      if (u < 0.5) { const m = 1 - u * 1.7; ctx.globalAlpha = a * (1 - u * 2); ctx.fillStyle = '#5a1c2c'; sq(m, 0, 52 * u, 'fillRect'); ctx.strokeStyle = '#ff9aa4'; ctx.lineWidth = 2; sq(m, 0, 52 * u, 'strokeRect'); }
+      ctx.globalAlpha = a; ctx.strokeStyle = '#ff5a6e'; ctx.lineWidth = 4; sq(1, 0, 0, 'strokeRect');
     }
     ctx.restore();
   });
@@ -26214,15 +26216,31 @@ function drawLord(over) {
   const x = L.x - camera.x + W / 2, y = L.y - camera.y + H / 2, K = LB.R * L.scale, br = Math.sin(L.at * 1.5) * 0.013, wl = 1.12, sx = 1 + L.sq * 0.34 + br, sy = 1 - L.sq * 0.4 - br - L.sag * 0.2, o = L.open, md = L.md === undefined ? -1 : L.md;
   if (y - L.z + K * 3 < -60) return;
   if (L.st === 'enter' && L.sub > 0.35) lordDeepEyes(L, x, y, K);
-  if (L.dk > 0 && GFX.ql < 4) { bkHalo(ctx, x, y - 0.3 * K, 3.3 * K, '0,0,0', 0.85 * L.dk); ctx.save(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, x, y - 1.1 * K, 2.4 * K, '190,14,24', 0.42 * L.dk * L.pow); ctx.restore(); }      // Schwärze um ihn, dahinter ein roter Schein: zuerst sieht man den Umriss
+  if (L.dk === 1 && GFX.ql < 4 && L.pow === 1 && L.scale === 1) lordStillPut(lordStill('gloom', 6.6 * K, 6.8 * K, 3.3 * K, 3.6 * K, 1, function(g){ bkHalo(g, 0, -0.3 * K, 3.3 * K, '0,0,0', 0.85); g.globalCompositeOperation = 'lighter'; bkHalo(g, 0, -1.1 * K, 2.4 * K, '190,14,24', 0.42); }), x, y);
+  else if (L.dk > 0 && GFX.ql < 4) { bkHalo(ctx, x, y - 0.3 * K, 3.3 * K, '0,0,0', 0.85 * L.dk); ctx.save(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, x, y - 1.1 * K, 2.4 * K, '190,14,24', 0.42 * L.dk * L.pow); ctx.restore(); }      // Schwärze um ihn, dahinter ein roter Schein: zuerst sieht man den Umriss
+  const buf = !air && L.st === 'fight' && L.scale === 1 && Math.abs(L.sq) < 0.2 && lordZoomed();
   const base = y + K * 0.57;                                                       // Wasserlinie auf dem Bildschirm
   if (!air) {
     if (GFX.ql < 3 && L.sub < 0.5) { ctx.save(); ctx.globalAlpha = 0.13; ctx.translate(x, base); ctx.scale(K * sx, -K * 0.42); ctx.translate(0, -wl); lordPut('body'); ctx.restore(); }   // Spiegelbild
+    if (buf) { lordFigureBuf(L, x + (L.hurt > 0 ? Math.sin(L.at * 90) * 2.5 : 0), base, K, sx, sy, wl, o, md); lordWaterline(x, base, K, L); return; }
     ctx.save(); ctx.beginPath(); ctx.moveTo(x - K * 4, base - K * 6); ctx.lineTo(x + K * 4, base - K * 6); ctx.lineTo(x + K * 4, base); for (let i = 0; i <= 16; i++) { const u = 1 - i / 8, w = Math.max(0, 1 - Math.abs(u) / 0.95); ctx.lineTo(x + u * K * 1.4, base + Math.sqrt(w) * K * 0.2 + Math.sin(L.at * 3 + i * 1.7) * K * 0.012); } ctx.lineTo(x - K * 4, base); ctx.closePath(); ctx.clip();
   } else ctx.save();
   ctx.translate(x + (L.hurt > 0 ? Math.sin(L.at * 90) * 2.5 : 0), base - L.z); ctx.scale(K * sx, K * sy); ctx.lineCap = ctx.lineJoin = 'round';
   ctx.translate(0, -wl + L.sub * 2.75 - Math.min(1, o) * 0.1); lordFigure(L, o, md); ctx.restore();
   if (!air) lordWaterline(x, base, K, L);
+}
+let lordBuf = null;
+function lordFigureBuf(L, x, base, K, sx, sy, wl, o, md) {           // im Kampf: er liegt in einem eigenen Bild und wird wie die anderen Bosse nur alle 2-3 Bilder neu gemalt (seine Stelle stimmt in jedem Bild)
+  const f = Math.min(2, DPR * ZOOM), ox = 4.5 * K, oy = 4 * K, w = Math.ceil(9 * K * f), h = Math.ceil(4.3 * K * f), key = w + '|' + L.n + '|' + (L.mv ? L.mv.k + L.mv.s : '') + (L.flash > 0);
+  let B = lordBuf; if (!B || B.w !== w) { if (B) B.c.width = B.c.height = 0; const c = document.createElement('canvas'); c.width = w; c.height = h; B = lordBuf = { c: c, g: c.getContext('2d'), w: w, n: -9, f: f, B: [-ox, -oy] }; }
+  if (B.key !== key || renderFrame - B.n >= Math.min(3, Math.max(2, QUAL[GFX.ql].every))) {
+    B.key = key; B.n = renderFrame; const real = ctx, g = B.g;
+    try {
+      ctx = g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(f, 0, 0, f, ox * f, oy * f); g.save(); g.translate(0, -L.z); g.scale(K * sx, K * sy); g.lineCap = g.lineJoin = 'round'; g.translate(0, -wl + L.sub * 2.75 - Math.min(1, o) * 0.1); lordFigure(L, o, md); g.restore();
+      g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(K * 5, K); g.lineTo(K * 5, 0); for (let i = 0; i <= 16; i++) { const u = 1 - i / 8, q = Math.max(0, 1 - Math.abs(u) / 0.95); g.lineTo(u * K * 1.4, Math.sqrt(q) * K * 0.2 + Math.sin(L.at * 3 + i * 1.7) * K * 0.012); } g.lineTo(-K * 5, 0); g.lineTo(-K * 5, K); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over';      // unter der Wasserlinie ist nichts zu sehen
+    } finally { ctx = real; }
+  }
+  lordStillPut(B, x, base);
 }
 function lordDeepEyes(L, x, y, K) {                                  // Auftritt: zwei Augen unter Wasser, viel zu gross und viel zu weit auseinander
   const a = Math.min(1, (L.t - 3.3) * 2.2) * Math.max(0, Math.min(1, (L.sub - 0.72) * 4)), t = L.at, md = L.md; if (!(a > 0)) return;
@@ -26259,7 +26277,7 @@ let lordFloorPic = null, lordShade = null;
 function lordFloor(L) {                             // der Grund einmal gemalt (weich = tief): Gebiet, aus dem du kamst, Dunkelheit, Lichtfleck
   const f = GFX.ql > 2 ? 0.4 : 0.6, key = L.area + f; if (lordFloorPic && lordFloorPic.key === key) return lordFloorPic.c;
   const R = LORD_FLOOR, c = document.createElement('canvas'), real = ctx; c.width = c.height = Math.ceil(2 * R * f);
-  const g = c.getContext('2d', { alpha: false }); lordFloorPic = { key: key, c: c };
+  const g = c.getContext('2d', { alpha: false }); lordFloorPic = { key: key, c: c, w: 2 * R, h: 2 * R };
   try {
     ctx = g; g.setTransform(f, 0, 0, f, R * f, R * f);
     const q = g.createRadialGradient(0, 0, 60, 0, 0, 1250); q.addColorStop(0, '#12455c'); q.addColorStop(0.32, '#0a2a40'); q.addColorStop(0.7, '#051424'); q.addColorStop(1, '#010409'); g.fillStyle = q; g.fillRect(-R, -R, 2 * R, 2 * R);
@@ -26273,7 +26291,7 @@ function lordFloor(L) {                             // der Grund einmal gemalt (
 let lordFloorRedPic = null;
 function lordFloorRed(L) {                          // derselbe Grund in rotem Licht
   const a = lordFloor(L); if (lordFloorRedPic && lordFloorRedPic.key === lordFloorPic.key) return lordFloorRedPic.c;
-  const c = document.createElement('canvas'), g = c.getContext('2d', { alpha: false }), R = c.width = c.height = a.width; lordFloorRedPic = { key: lordFloorPic.key, c: c };
+  const c = document.createElement('canvas'), g = c.getContext('2d', { alpha: false }), R = c.width = c.height = a.width; lordFloorRedPic = { key: lordFloorPic.key, c: c, w: lordFloorPic.w, h: lordFloorPic.h };
   g.drawImage(a, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = '#64262f'; g.fillRect(0, 0, R, R); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#5c464c'; g.fillRect(0, 0, R, R);
   g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.1; g.drawImage(stGlowImg('255,60,40', 0.3), R * 0.28, R * 0.35, R * 0.44, R * 0.3); return c;
 }
@@ -26285,37 +26303,60 @@ function lordWarmSuit(L) {                          // während des falschen Tod
 function lordWarm(L) {                              // beim Erstarren am Anfang wird jedes Bild (Frame) ein Teil gemalt, damit später nichts ruckelt
   if (L.warm === undefined) L.warm = 0;
   const N = ['mantle', 'body', 'fin', 'crown', 'eye', 'nose', 'spike0', 'spike1', 'spike2', 'shaft'];
-  if (L.warm < N.length) lordPic(N[L.warm++]);
+  if (L.warm < N.length) lordPic(N[L.warm++]); else if (L.warm > 10 && L.warm < 28) lordWreckPic(lordWreckV(L), L.warm++ - 11);
 }
 function lordRealm(L) {
   const t = L.at, cx = L.cx - camera.x + W / 2, cy = L.cy - camera.y + H / 2, R = LORD_FLOOR;
   ctx.fillStyle = '#010409'; ctx.fillRect(0, 0, W, H);
   const fx = cx - R + (camera.x - L.cx) * 0.14 + Math.sin(t * 0.4) * 7, fy = cy - R + (camera.y - L.cy) * 0.14 + Math.cos(t * 0.33) * 5;      // liegt tiefer: zieht langsamer mit
-  if (L.dk < 1) ctx.drawImage(lordFloor(L), fx, fy, 2 * R, 2 * R); if (L.dk > 0) { ctx.globalAlpha = L.dk; ctx.drawImage(lordFloorRed(L), fx, fy, 2 * R, 2 * R); ctx.globalAlpha = 1; }
+  const c = L.dk < 1 ? lordFloor(L) : lordFloorRed(L);      // ein Boden allein (nicht im Übergang): in Kacheln 1:1 kopiert
+  if (!((L.dk <= 0 || L.dk >= 1) && lordZoomed() && legFloorBlit('lord' + (L.dk < 1 ? '' : 'D') + lordFloorPic.key, L.dk < 1 ? lordFloorPic : lordFloorRedPic, fx, fy, 1, 1))) ctx.drawImage(c, fx, fy, 2 * R, 2 * R);
+  if (L.dk > 0 && L.dk < 1) { ctx.globalAlpha = L.dk; ctx.drawImage(lordFloorRed(L), fx, fy, 2 * R, 2 * R); ctx.globalAlpha = 1; }
   lordWrecks(L);
-  // Glanz auf dem Wasser
-  if (GFX.ql < 4) {
-    const G = 104, gx0 = Math.floor((camera.x - W / 2) / G), gx1 = Math.floor((camera.x + W / 2) / G) + 1, gy0 = Math.floor((camera.y - H / 2) / G), gy1 = Math.floor((camera.y + H / 2) / G) + 1;
-    for (let b = 0; b < 2; b++) { ctx.beginPath(); for (let j = gy0; j <= gy1; j++) for (let i = gx0; i <= gx1; i++) { const h = hashCell(i * 7 + 1, j * 11 + 5); if ((h > 0.5) !== !!b) continue; const s = Math.sin(t * (0.9 + h) + h * 40), w = (16 + 30 * h) * (0.55 + 0.45 * s), X = (i + h) * G - camera.x + W / 2, Y = (j + hashCell(i + 3, j - 9)) * G - camera.y + H / 2; ctx.moveTo(X - w, Y); ctx.quadraticCurveTo(X, Y + 5 * s, X + w, Y); } ctx.strokeStyle = L.dk > 0.5 ? (b ? 'rgba(255,140,120,0.14)' : 'rgba(225,90,90,0.1)') : b ? 'rgba(140,224,248,0.13)' : 'rgba(110,190,225,0.09)'; ctx.lineWidth = b ? 2.4 : 3.6; ctx.lineCap = 'round'; ctx.stroke(); }
-  }
+  if (GFX.ql < 4) lordGlints(L);
   lordRimDraw(L, cx, cy);
 }
-let lordWreckPics = {};
-function lordWreckPic(v, i, k) {                    // jedes Wrackstück fertig gedreht und in Bildschirmgrösse
-  const f = Math.min(2, DPR * ZOOM), key = v + '_' + i; let e = lordWreckPics[key]; if (e && e.f === f) return e;
-  const p = lordPic('wreck' + v), w = (p.w + 1) * k, h = (p.h + 0.6) * k; e = lordWreckPics[key] = { f: f, c: document.createElement('canvas'), w: w, h: h, x: w / 2, y: (p.oy + 0.35) * k };
-  e.c.width = Math.ceil(w * f); e.c.height = Math.ceil(h * f); const g = e.c.getContext('2d'); g.scale(f, f); g.translate(e.x, e.y); g.scale((i % 2 ? -1 : 1) * k, k); g.rotate((bhash(i * 2.3) - 0.5) * 0.34); g.globalAlpha = 0.82; lordPut('wreck' + v, g);
-  const d = g.getImageData(0, 0, e.c.width, e.c.height).data, cw = e.c.width, ch = e.c.height; let x0 = cw, x1 = 0, y0 = ch, y1 = 0;      // leeren Rand abschneiden: er kostet ohne Grafikkarte so viel wie das Bild
-  for (let y = 0; y < ch; y += 2) for (let x = 0; x < cw; x += 2) if (d[(y * cw + x) * 4 + 3] > 3) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  x0 = Math.max(0, x0 - 2); y0 = Math.max(0, y0 - 2); x1 = Math.min(cw, x1 + 3); y1 = Math.min(ch, y1 + 3); if (x1 <= x0) return e;
-  const o = document.createElement('canvas'); o.width = x1 - x0; o.height = y1 - y0; o.getContext('2d').drawImage(e.c, -x0, -y0); e.c = o; e.w = o.width / f; e.h = o.height / f; e.x -= x0 / f; e.y -= y0 / f;
-  return e;
+let lordGlintPic = null;
+function lordGlints(L) {                            // Glanz auf dem Wasser: kleine fertige Striche (ein Pfad mit 200 Bögen kostet auf der Grafikkarte 5 ms)
+  const t = L.at, G = 104, gx0 = Math.floor((camera.x - W / 2) / G), gx1 = Math.floor((camera.x + W / 2) / G) + 1, gy0 = Math.floor((camera.y - H / 2) / G), gy1 = Math.floor((camera.y + H / 2) / G) + 1, CW = 200, CH = 24;
+  if (!lordGlintPic) {                              // Spalten: 9 Biegungen; Zeilen: schwach / stark, danach dasselbe in Rot; doppelte Auflösung
+    lordGlintPic = document.createElement('canvas'); lordGlintPic.width = CW * 9; lordGlintPic.height = CH * 4; const g = lordGlintPic.getContext('2d'); g.lineCap = 'round';
+    ['rgba(110,190,225,0.09)', 'rgba(140,224,248,0.13)', 'rgba(225,90,90,0.1)', 'rgba(255,140,120,0.14)'].forEach(function(c, r){ for (let k = 0; k < 9; k++) { const x = CW * (k + 0.5), y = CH * (r + 0.5); g.beginPath(); g.moveTo(x - 92, y); g.quadraticCurveTo(x, y + 2.5 * (k - 4), x + 92, y); g.strokeStyle = c; g.lineWidth = r % 2 ? 4.8 : 7.2; g.stroke(); } });
+  }
+  for (let j = gy0; j <= gy1; j++) for (let i = gx0; i <= gx1; i++) {
+    const h = hashCell(i * 7 + 1, j * 11 + 5), s = Math.sin(t * (0.9 + h) + h * 40), w = (16 + 30 * h) * (0.55 + 0.45 * s) * CW / 184, X = (i + h) * G - camera.x + W / 2, Y = (j + hashCell(i + 3, j - 9)) * G - camera.y + H / 2;
+    ctx.drawImage(lordGlintPic, CW * Math.round(4 + 4 * s), CH * ((h > 0.5 ? 1 : 0) + (L.dk > 0.5 ? 2 : 0)), CW, CH, X - w, Y - CH / 4, 2 * w, CH / 2);
+  }
+}
+// Bilder, die sich nicht bewegen, liegen fertig gedreht in Bildschirmgröße bereit: 1:1 auf ganze Pixel kopiert kosten sie ein Fünftel vom skalierten Zeichnen.
+// Solange der Zoom gleitet, wird das alte Bild gestreckt (jedes Bild neu malen kostete 0,1-0,4 s je Bild), danach eins je Bild scharf nachgemalt.
+const lordStills = {}; let lordStillAt = -1;
+const lordZoomed = function(){ return legFx.zk === LB.zoom || legFx.zk === 1; };
+function lordStill(key, w, h, ox, oy, max, paint) {  // paint malt um den Ursprung (ox, oy) in Welt-Einheiten; max: höchste Auflösung
+  const f = Math.min(max, DPR * ZOOM); let e = lordStills[key]; if (e && (e.f === f || lordStillAt === renderFrame || !lordZoomed())) return e;
+  const draw = function(B, k, op){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(B[2] * k)); c.height = Math.max(1, Math.ceil(B[3] * k)); const g = c.getContext('2d', op); g.setTransform(k, 0, 0, k, -B[0] * k, -B[1] * k); paint(g); return c; };
+  let B = e && e.B;
+  if (e) { lordStillAt = renderFrame; e.c.width = e.c.height = 0; }
+  else {                                             // leeren Rand abschneiden (er kostet so viel wie das Bild): einmal klein gemalt und nachgesehen
+    const c = draw([-ox, -oy, w, h], 0.25, { willReadFrequently: true }), cw = c.width, ch = c.height, d = c.getContext('2d').getImageData(0, 0, cw, ch).data; let x0 = cw, x1 = -1, y0 = ch, y1 = -1;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) if (d[(y * cw + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    B = x1 < 0 ? [0, 0, 1, 1] : [(x0 - 1) * 4 - ox, (y0 - 1) * 4 - oy, (x1 - x0 + 3) * 4, (y1 - y0 + 3) * 4];
+  }
+  return lordStills[key] = { f: f, c: draw(B, f), B: B };
+}
+function lordStillPut(e, x, y) {
+  const m = ctx.getTransform(); if (e.f !== m.a) { ctx.drawImage(e.c, x + e.B[0], y + e.B[1], e.c.width / e.f, e.c.height / e.f); return; }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(e.c, Math.round((x + e.B[0]) * m.a + m.e), Math.round((y + e.B[1]) * m.d + m.f)); ctx.restore();
+}
+const lordWreckV = function(L){ return { riff: 0, kelp: 1, graben: 2, vulkan: 3 }[L.area] || 0; }, lordWreckK = function(i){ return LB.R * (0.62 + 0.55 * bhash(i * 9.1)); };
+function lordWreckPic(v, i) {
+  const k = lordWreckK(i), p = lordPic('wreck' + v), w = (p.w + 1) * k; return lordStill('w' + v + '_' + i, w, (p.h + 0.6) * k, w / 2, (p.oy + 0.35) * k, 2, function(g){ g.scale((i % 2 ? -1 : 1) * k, k); g.rotate((bhash(i * 2.3) - 0.5) * 0.34); g.globalAlpha = 0.82; lordPut('wreck' + v, g); });
 }
 function lordWrecks(L) {                                             // ertrunkene Stücke des Gebiets ragen aus dem Wasser (nur Bild, nichts blockiert)
-  const v = { riff: 0, kelp: 1, graben: 2, vulkan: 3 }[L.area] || 0, t = L.at, P = [];
-  for (let i = 0; i < 17; i++) { const a = i * 2.39996 + 0.6, r = 330 + 600 * Math.sqrt(bhash(i * 5.3 + v)), x = L.cx + Math.cos(a) * r - camera.x + W / 2, y = L.cy + Math.sin(a) * r - camera.y + H / 2, k = LB.R * (0.62 + 0.55 * bhash(i * 9.1)); if (x < -k * 1.2 || x > W + k * 1.2 || y < -30 || y > H + k * 1.8) continue; P.push([y, x, k, i]); }
+  const v = lordWreckV(L), t = L.at, P = [];
+  for (let i = 0; i < 17; i++) { const a = i * 2.39996 + 0.6, r = 330 + 600 * Math.sqrt(bhash(i * 5.3 + v)), x = L.cx + Math.cos(a) * r - camera.x + W / 2, y = L.cy + Math.sin(a) * r - camera.y + H / 2, k = lordWreckK(i); if (x < -k * 1.2 || x > W + k * 1.2 || y < -30 || y > H + k * 1.8) continue; P.push([y, x, k, i]); }
   P.sort(function(a, b){ return a[0] - b[0]; });
-  P.forEach(function(p){ const k = p[2], i = p[3]; ctx.save(); ctx.translate(p[1], p[0]); const e = lordWreckPic(v, i, k); ctx.save(); if (GFX.ql < 3) ctx.rotate(0.012 * Math.sin(t * 0.8 + i)); ctx.drawImage(e.c, -e.x, -e.y, e.w, e.h); ctx.restore();
+  P.forEach(function(p){ const k = p[2], i = p[3]; lordStillPut(lordWreckPic(v, i), p[1], p[0]); ctx.save(); ctx.translate(p[1], p[0]);
     ctx.strokeStyle = 'rgba(150,222,244,0.24)'; ctx.lineWidth = 2; for (let j = 0; j < 2; j++) { const u = (t * 0.22 + j / 2 + i * 0.37) % 1; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.ellipse(0, 2, k * (0.36 + 0.3 * u), k * (0.1 + 0.09 * u), 0, 0, 6.2832); ctx.stroke(); } ctx.restore(); });
 }
 function lordRimDraw(L, cx, cy) {
@@ -26401,14 +26442,18 @@ function drawLordOver() {
   if (L.st === 'eat' && !L.hide) { ctx.save(); const x = player.x - ox, y = player.y - oy; drawPlayerSprite(x, y, player.r * L.shrink, { wobble: player.bob, angle: player.angle, glow: 16 }); ctx.restore(); }
   if (L.scraps.length) { ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; L.scraps.forEach(function(s){ const e = s.t * s.t * (3 - 2 * s.t), b = Math.sin(s.t * Math.PI) * 120, x = s.x + (L.x - s.x) * e + Math.cos(s.a) * b - ox, y = s.y + (L.y - 20 - s.y) * e + Math.sin(s.a) * b - oy, z = 1.15 - 0.7 * e; drawHalo(x, y, 34 * z, s.c, 0.8); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(s.a + s.t * 5) * 0.5); ctx.scale(z, z); ctx.font = '800 25px "Baloo 2", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(4,10,24,0.85)'; ctx.strokeText(s.s, 0, 0); ctx.fillStyle = s.c; ctx.fillText(s.s, 0, 0); ctx.restore(); }); ctx.restore(); }
   if (L.deep || L.pool > 0.6) {
-    if (GFX.ql < 3) { const cx = L.cx - ox, e = lordPic(L.dk > 0.5 ? 'shaftD' : 'shaft'); ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { ctx.save(); ctx.globalAlpha = (0.2 + 0.09 * Math.sin(t * 0.5 + i * 2.1)) * Math.min(1, L.pool); ctx.translate(cx + (i - 2) * 210 - (cx - W / 2) * 0.35, -60); ctx.rotate((2 - i) * 0.075 + 0.02 * Math.sin(t * 0.3 + i)); ctx.scale(150 + 40 * (i % 2), H * 0.19); ctx.drawImage(e.c, -e.ox, 0, e.w, e.h); ctx.restore(); } ctx.restore(); }
+    if (GFX.ql < 3) {
+      const cx = L.cx - ox, red = L.dk > 0.5 ? 'shaftD' : 'shaft', hs = SH / (ZOOM / LEG_ZK * LB.zoom) * 0.19; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 5; i++) { const e = lordStill(red + i + '|' + Math.round(hs), 1500, hs * 6 + 80, 750, 40, 1, function(g){ const p = lordPic(red); g.rotate((2 - i) * 0.075); g.scale(150 + 40 * (i % 2), hs); g.drawImage(p.c, -p.ox, -p.oy, p.w, p.h); }); ctx.globalAlpha = (0.2 + 0.09 * Math.sin(t * 0.5 + i * 2.1)) * Math.min(1, L.pool); lordStillPut(e, cx + (i - 2) * 210 - (cx - W / 2) * 0.35 + 9 * Math.sin(t * 0.3 + i), -60); }
+      ctx.restore();
+    }
     ctx.fillStyle = 'rgba(170,226,248,0.42)'; ctx.beginPath(); for (let i = 0; i < (GFX.ql > 2 ? 16 : 44); i++) { const h = bhash(i * 1.31), d = 0.7 + 0.7 * h, x = ((bhash(i * 2.17) * 1900 - camera.x * d + Math.sin(t * 0.4 + i) * 24) % (W + 60) + W + 60) % (W + 60) - 30, y = ((bhash(i * 3.71) * 1900 - camera.y * d + t * (9 + 16 * h)) % (H + 60) + H + 60) % (H + 60) - 30, r = 0.9 + 1.9 * h; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); } ctx.fill();   // Meeresschnee
   }
   if (L.st === 'enter' && !L.quick && L.t < 3.4 && (L.why === 'kick' || (LBX && LBX.kick))) lordFins(L);
   const v = L.dark; if (v > 0 && !(GFX.ql > 3 && L.st === 'fight')) {      // ohne Grafikkarte reicht der dunkle Boden
-    const key = Math.round(W) + 'x' + Math.round(H);
-    if (!lordShade || lordShade.key !== key) { const c = document.createElement('canvas'), f = 0.125; c.width = Math.ceil(W * f); c.height = Math.ceil(H * f); const o = c.getContext('2d'); o.scale(f, f); const g = o.createRadialGradient(W / 2, H * 0.48, Math.min(W, H) * 0.34, W / 2, H * 0.5, Math.hypot(W, H) * 0.56); g.addColorStop(0, 'rgba(0,3,10,0)'); g.addColorStop(1, 'rgba(0,2,8,0.74)'); o.fillStyle = g; o.fillRect(0, 0, W + 8, H + 8); lordShade = { key: key, c: c }; }
-    ctx.save(); ctx.globalAlpha = Math.min(1, v); ctx.drawImage(lordShade.c, 0, 0, W, H); ctx.restore();
+    const w = ctx.canvas.width, h = ctx.canvas.height, key = w + 'x' + h;
+    if (!lordShade || lordShade.key !== key) { const c = document.createElement('canvas'); c.width = w; c.height = h; const o = c.getContext('2d'), g = o.createRadialGradient(w / 2, h * 0.48, Math.min(w, h) * 0.34, w / 2, h * 0.5, Math.hypot(w, h) * 0.56); g.addColorStop(0, 'rgba(0,3,10,0)'); g.addColorStop(1, 'rgba(0,2,8,0.74)'); o.fillStyle = g; o.fillRect(0, 0, w, h); lordShade = { key: key, c: c }; }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = Math.min(1, v); ctx.drawImage(lordShade.c, 0, 0); ctx.restore();
   }
 }
 function drawLordText() {                                           // Bildschirm-Pixel: Kinobalken, Name, Rufe
