@@ -8101,7 +8101,7 @@ function legDmgState(en) { if (en.type === 'tangmutter' || en.type === 'abyssos'
 function legPartDef(en, name, Rv) {   // Masse in Welt-Einheiten; Ursprung (ox, oy) = Gelenk, Bild zeigt nach +x
   const r = en.r, d = LEG_RIG[en.type].limbs, pad = Rv * 0.45;   // Platz hinter dem Gelenk für Hautfalte und Adern
   if (en.type === 'abyssos') return { w: Rv * 4, h: Rv * 4, ox: Rv * 2, oy: Rv * 2, o: {} };
-  if (en.type === 'magmaros') return name === 'torso' ? { w: Rv * 2.8, h: Rv * 3.6, ox: Rv * 1.4, oy: Rv * 2.4, o: {} } : { w: Rv * 1.7, h: Rv * 1.7, ox: Rv * 0.55, oy: Rv * 0.85, o: {} };
+  if (en.type === 'magmaros') { const b = name === 'torso' ? [2.8, 2.65, 1.4, 1.3] : (name[0] === 'h' ? [1.95, 1.7, 0.55, 0.85] : (name === 'elbow' ? [1.0, 1.0, 0.5, 0.5] : [0.8, 0.8, 0.4, 0.4])); return { w: Rv * b[0], h: Rv * b[1], ox: Rv * b[2], oy: Rv * b[3], o: {} }; }   // A5
   if (en.type === 'tangmutter') { const c = name[0], b = name === 'trunk' ? [4, 4, 2, 2] : (name === 'maw' ? [0.62, 0.42, 0.04, 0.21] : (c === 'j' ? [0.68, 0.44, 0.06, 0.31] : (c === 's' ? [1.25, 1.1, 0.95, 0.55] : [0.94, 0.6, 0.04, 0.3]))); return { w: Rv * b[0], h: Rv * b[1], ox: Rv * b[2], oy: Rv * b[3], o: {} }; }   // A3: Gelenk / Mitte im Ursprung
   if (name === 'shell') { const w = Rv * 2.2, h = Rv * 2.3; return { w: w, h: h, ox: w / 2, oy: h / 2, o: { part: 'shell', rot: 1 } }; }
   if (name === 'head') { const w = Rv * 1.9, h = Rv * 1.9;   // A1b: Platz für die vorragende Hakenspitze (0,9 Rv)
@@ -9646,7 +9646,7 @@ LEG_RIG.magmaros = { limbs: {
   hl: { k: 'ik2', root: [-0.8, 0.12], lens: [3.5, 3.4], bend: 1, rest: [-2.6, 1.3], w: 3, vmax: 1.6 },
   hr: { k: 'ik2', root: [0.8, 0.12], lens: [3.2, 3.7], bend: -1, rest: [2.4, 1.5], w: 3, vmax: 1.6 }
 } };
-LEG_PARTS.magmaros = ['torso', 'hand_l', 'hand_r'];   // 3 Bilder je 3 Stufen: 0 heil, 1 Kruste von der Brust gefallen (Phase 3), 2 Brust aufgerissen (Phase 4)
+LEG_PARTS.magmaros = ['torso', 'hand_l', 'hand_r', 'lump0', 'lump1', 'lump2', 'elbow'];   // A5: 7 Bilder je 3 Stufen (Rumpf und Armbrocken: 0 heil, 1 Brustkruste gefallen (Phase 3), 2 Brust aufgerissen (Phase 4); Hände: Zustand der Handkruste)
 function magInit(en) {
   en.fixed = true; en.hd = 0; en.hands = []; en.tilt = 0; en.hopen = 0; en.heart = false; en.beatT = 2; en.gap = 0; en.pulse = 0; en.secD = []; en.cova = null; en.covT = 1; en.plates = null; en.cracks = null; en.slapped = 0; en.hdrip = 0;
   ['hl', 'hr'].forEach(function(k, i) {
@@ -9826,117 +9826,221 @@ LEG_MOVES.magmaros = {
     impact: function(en) { en.heart = true; en.beatT = 1.6; en.covT = 1; legShake(en.x, en.y, LEG_FEEL.shake); LEG_SFX.crash(); legFxRing(en.x, en.y, 420); spawnBurst(en.x, en.y + en.r * 0.24, '#ffe08a', 30); },
     end: magEnd }
 };
-// --- Bilder: Rumpf und Hände (einmal gemalt, in bossPool) ---
-function magFinger(g, bx, by, a, len, wd, seed, broken) {   // ein Finger: zur Spitze schmal, leicht gekrümmt, Knöchelwülste; gebrochen = kurzer Stumpf mit Bruchkante, Magma darin
-  const TAU = 6.2832, L = broken ? len * 0.45 : len, ca = [a, a + 0.16, a + 0.38], pts = [{ x: bx, y: by }];
-  for (let i = 0; i < 3; i++) { const p = pts[i]; pts.push({ x: p.x + Math.cos(ca[i]) * L / 3, y: p.y + Math.sin(ca[i]) * L / 3 }); }
-  const side = function(s, k) { const p = pts[k], aa = ca[Math.min(2, k)], w = wd * (1 - 0.45 * k / 3) * (broken ? 1.05 : 1) / 2; return { x: p.x - Math.sin(aa) * w * s, y: p.y + Math.cos(aa) * w * s }; };
-  for (let pass = 0; pass < 2; pass++) {
-    g.fillStyle = pass ? '#3c343e' : 'rgba(6,3,8,0.85)'; g.beginPath(); const e = pass ? 0 : 1.15;
-    for (let k = 0; k <= 3; k++) { const q = side(-e, k); k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); }
-    if (broken) { const q1 = side(-1, 3), q2 = side(1, 3); g.lineTo((q1.x * 2 + q2.x) / 3 + wd * 0.1, (q1.y * 2 + q2.y) / 3 - wd * 0.12); g.lineTo((q1.x + q2.x * 2) / 3 - wd * 0.1, (q1.y + q2.y * 2) / 3 + wd * 0.1); }
-    for (let k = 3; k >= 0; k--) { const q = side(e, k); g.lineTo(q.x, q.y); }
-    g.closePath(); g.fill();
-  }
-  g.strokeStyle = 'rgba(120,104,124,0.5)'; g.lineWidth = wd * 0.12; g.beginPath(); for (let k = 0; k <= 3; k++) { const q = side(-0.8, k); k ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y); } g.stroke();
-  g.strokeStyle = 'rgba(8,4,8,0.6)'; g.lineWidth = wd * 0.1; for (let k = 1; k <= 2; k++) { const q1 = side(-1, k), q2 = side(1, k); g.beginPath(); g.moveTo(q1.x, q1.y); g.quadraticCurveTo((q1.x + q2.x) / 2 + Math.cos(ca[k]) * wd * 0.15, (q1.y + q2.y) / 2 + Math.sin(ca[k]) * wd * 0.15, q2.x, q2.y); g.stroke(); }
-  if (broken) { const e1 = side(0, 3); g.fillStyle = 'rgba(255,150,50,0.9)'; g.beginPath(); g.arc(e1.x, e1.y, wd * 0.22, 0, TAU); g.fill(); bkHalo(g, e1.x, e1.y, wd * 0.8, '255,140,50', 0.7); }
-  else { const e1 = side(0, 3); g.fillStyle = '#1c161c'; g.beginPath(); g.ellipse(e1.x, e1.y, wd * 0.25, wd * 0.2, ca[2], 0, TAU); g.fill(); }
+// --- A5 Kunstdurchgang (HANDOFF 0.76): ein aufgestandener Vulkan im Stil des Spiels: Lavakruste, Basaltbrocken, Magma in den Fugen, kein Umriss, kein Gesicht ausser zwei Schlitzen ---
+// Gebackene Teile (legPartPic): 'torso' (Stufe = Schaden), 'hand_l' / 'hand_r' (Stufe = Zustand der Handkruste: 0 heil, 1 gesprungen, 2 zerbrochen), 'lump0-2' und 'elbow' für die Arme.
+const MAG_SIL = [[-1.15, 0.8], [-1.22, 0.4], [-1.16, 0.0], [-1.02, -0.3], [-0.8, -0.46], [-0.58, -0.56], [-0.42, -0.76], [-0.28, -0.9], [-0.1, -0.95], [0.1, -0.92], [0.3, -0.94], [0.44, -0.72], [0.6, -0.56], [0.84, -0.44], [1.04, -0.24], [1.16, 0.08], [1.2, 0.48], [1.1, 0.82], [0.6, 0.98], [0, 1.03], [-0.6, 0.98]];
+const MAG_HAND = [   // Handteller [x, y, rx, ry]; Finger / Daumen [Basis x, y, Winkel, Länge, Breite, Krümmung, gebrochen]; Masse in Rv, Handgelenk im Ursprung, Finger nach +x. Links breit und gespreizt, rechts knorrig, halb geschlossen, Zeigefinger gebrochen
+  { palm: [0.32, 0, 0.4, 0.37], f: [[0.58, -0.28, -0.6, 0.5, 0.2, 0.1, 0], [0.66, -0.1, -0.18, 0.56, 0.22, 0.06, 0], [0.66, 0.1, 0.14, 0.54, 0.21, 0.04, 0], [0.58, 0.29, 0.5, 0.44, 0.19, 0.08, 0]], th: [0.18, -0.32, -1.2, 0.42, 0.21, 0.25, 0] },
+  { palm: [0.3, 0.02, 0.43, 0.39], f: [[0.58, -0.27, -0.38, 0.38, 0.21, 0, 1], [0.66, -0.09, -0.1, 0.46, 0.23, 0.55, 0], [0.65, 0.11, 0.16, 0.44, 0.22, 0.6, 0], [0.56, 0.3, 0.42, 0.38, 0.2, 0.7, 0]], th: [0.16, 0.34, 1.15, 0.38, 0.22, -0.35, 0] }
+];
+function magLump(g, x, y, rx, ry, rot, seed, c, lit, hot) {   // runder Krustenbrocken: unebener Rand, Licht oben links (auch gedreht), Glut von unten aus der Fuge
+  const m = Math.max(rx, ry), cr = Math.cos(rot), sr = Math.sin(rot), lx = -0.4 * cr - 0.5 * sr, ly = 0.4 * sr - 0.5 * cr, dx = sr, dy = cr;
+  g.save(); g.translate(x, y); g.rotate(rot); orgBlob(g, 0, 0, rx, ry, 9, 0.14, seed, 0, 0);
+  const q = g.createRadialGradient(lx * rx, ly * ry, m * 0.08, 0, 0, m * 1.1); q.addColorStop(0, stHex(c, '#a0929a', lit)); q.addColorStop(0.55, c); q.addColorStop(1, stHex(c, '#030102', 0.7)); g.fillStyle = q; g.fill();
+  if (hot > 0) { g.clip(); const h = g.createLinearGradient(dx * m * 0.2, dy * m * 0.2, dx * m, dy * m); h.addColorStop(0, 'rgba(255,90,20,0)'); h.addColorStop(1, 'rgba(255,100,24,' + hot + ')'); g.fillStyle = h; g.fillRect(-m, -m, m * 2, m * 2); }
+  g.restore();
 }
-function magHandPaint(g, Rv, st, right) {   // Hand von oben: Handrücken mit Magmarissen, vier Finger (rechts: der Zeigefinger ist abgebrochen), Daumen, Kruste legt sich als Wulst über das Handgelenk
-  const TAU = 6.2832, F = right ? [[-0.58, 0.62, 0.17], [-0.2, 0.64, 0.15], [0.18, 0.58, 0.15], [0.52, 0.46, 0.13]] : [[-0.52, 0.5, 0.15], [-0.17, 0.64, 0.17], [0.2, 0.68, 0.16], [0.54, 0.52, 0.14]];
-  F.forEach(function(f, i) { magFinger(g, Rv * 0.5, f[0] * Rv * 0.34, f[0] * 0.5, f[1] * Rv, f[2] * Rv, (right ? 10 : 20) + i, right && i === 0); });
-  magFinger(g, Rv * 0.34, (right ? 1 : 1) * Rv * 0.22, 1.25, Rv * 0.34, Rv * 0.17, 40, false);   // Daumen
-  kelpBody(g, Rv * 0.3, 0, Rv * 0.3, Rv * 0.29, right ? '#3e3640' : '#443c46', { lt: 0.22, dk: 0.62 }, 2130 + (right ? 7 : 3), 0, { dark: '8,3,10', light: '255,130,70', vein: '255,100,30', va: 0.35, veins: 4, n: 9, sh: 0.3 });
-  for (let i = 0; i < 4; i++) { const y = (-0.5 + i * 0.34) * Rv * 0.3; bkBody(g, Rv * 0.5, y, Rv * 0.08, Rv * 0.07, '#4a4150', { lt: 0.2, dk: 0.55 }); g.strokeStyle = 'rgba(255,120,40,0.6)'; g.lineWidth = Rv * 0.012; g.beginPath(); g.moveTo(Rv * 0.46, y - Rv * 0.03); g.lineTo(Rv * 0.54, y + Rv * 0.03); g.stroke(); }
-  g.lineCap = 'round'; g.lineJoin = 'round'; const cr = [[0.1, -0.2, 0.3, -0.05, 0.38, 0.12], [0.24, 0.22, 0.32, 0.05, 0.2, -0.08], [0.45, -0.1, 0.4, 0.1, 0.5, 0.22]];
-  for (let c = 0; c < (st >= 1 ? 3 : 2); c++) { const p = cr[c]; g.strokeStyle = 'rgba(255,90,20,0.55)'; g.lineWidth = Rv * 0.035; g.beginPath(); g.moveTo(p[0] * Rv, p[1] * Rv); g.lineTo(p[2] * Rv, p[3] * Rv); g.lineTo(p[4] * Rv, p[5] * Rv); g.stroke(); g.strokeStyle = '#ffb858'; g.lineWidth = Rv * 0.012; g.stroke(); }
-  bkBody(g, Rv * 0.0, 0, Rv * 0.16, Rv * 0.3, '#2a232c', { lt: 0.15, dk: 0.5 });   // Wulst über dem Handgelenk deckt die Naht
-  g.strokeStyle = 'rgba(255,110,30,0.55)'; g.lineWidth = Rv * 0.02; g.beginPath(); g.moveTo(-Rv * 0.04, -Rv * 0.2); g.quadraticCurveTo(Rv * 0.02, -Rv * 0.02, -Rv * 0.03, Rv * 0.2); g.stroke();
-  g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(12,6,10,0.22)'; g.fillRect(-Rv * 0.6, -Rv, Rv * 2.4, Rv * 2); g.restore();
+function magChunk(g, x, y, r, seed, c, lit, hot) {   // kantiger Basaltbrocken von oben: dunkle Flanken, hellere Deckfläche oben links, Glut am Fuss
+  const n = 5 + (bhash(seed) * 3 | 0), P = [];
+  for (let i = 0; i < n; i++) { const a = (i + 0.35 * bhash(seed + i * 1.3)) / n * 6.2832, rr = r * (0.78 + 0.32 * bhash(seed + i * 2.3)); P.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.88]); }
+  const path = function(Q) { g.beginPath(); Q.forEach(function(p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); };
+  path(P); const q = g.createLinearGradient(x - r, y - r, x + r, y + r); q.addColorStop(0, stHex(c, '#9a8c94', lit * 0.6)); q.addColorStop(1, stHex(c, '#030102', 0.6)); g.fillStyle = q; g.fill();
+  if (hot > 0) { g.save(); g.clip(); const h = g.createLinearGradient(0, y + r * 0.2, 0, y + r); h.addColorStop(0, 'rgba(255,90,20,0)'); h.addColorStop(1, 'rgba(255,100,24,' + hot + ')'); g.fillStyle = h; g.fillRect(x - r, y, r * 2, r); g.restore(); }
+  path(P.map(function(p) { return [x - r * 0.1 + (p[0] - x) * 0.6, y - r * 0.16 + (p[1] - y) * 0.56]; }));
+  const f = g.createLinearGradient(x - r * 0.6, y - r * 0.7, x + r * 0.4, y + r * 0.3); f.addColorStop(0, stHex(c, '#a89aa2', lit * 0.75)); f.addColorStop(1, stHex(c, '#a89aa2', lit * 0.3)); g.fillStyle = f; g.fill();
 }
-function magTorsoExtra(g, R, o) {   // nur im Teilebild: Schultern, dunkler Ton, Schlitzaugen, Brust ohne Kruste (Stufe 1), aufgerissen (Stufe 2)
-  const st = o.st | 0, TAU = 6.2832;
-  for (const s of [-1, 1]) {
-    kelpBody(g, s * R * 0.8, R * 0.12, R * 0.42, R * 0.37, s < 0 ? '#3c343e' : '#443c46', { lt: 0.18, dk: 0.65 }, 2120 + s, 0, { dark: '8,3,10', light: '255,120,60', vein: '255,90,20', va: 0.4, veins: 4, n: 8, sh: 0.3 });
-    g.strokeStyle = 'rgba(8,4,8,0.55)'; g.lineWidth = R * 0.03; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(s * R * (0.55 + 0.1 * k), R * (-0.1 + 0.1 * k)); g.quadraticCurveTo(s * R * (0.82 + 0.05 * k), R * (0.05 + 0.12 * k), s * R * (1.08 - 0.08 * k), R * (0.22 + 0.06 * k)); g.stroke(); }
-    g.strokeStyle = 'rgba(255,120,40,0.6)'; g.lineWidth = R * 0.025; g.beginPath(); g.moveTo(s * R * 0.7, R * -0.05); g.lineTo(s * R * 0.84, R * 0.12); g.lineTo(s * R * 0.78, R * 0.3); g.stroke();
+function magRopes(g, x, y, w, a, n, seed, al) {   // Stricklava: gebogene parallele Wülste (dunkle Furche, helle Kante)
+  g.save(); g.translate(x, y); g.rotate(a); g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const yy = (i - (n - 1) / 2) * w * 0.22, bow = w * (0.18 + 0.1 * bhash(seed + i)), hw = w * (0.5 - 0.06 * Math.abs(i - (n - 1) / 2));
+    for (let p = 0; p < 2; p++) { const o = p ? -w * 0.035 : 0; g.strokeStyle = p ? 'rgba(170,150,160,' + al * 0.5 + ')' : 'rgba(6,2,4,' + al + ')'; g.lineWidth = w * (p ? 0.03 : 0.06); g.beginPath(); g.moveTo(-hw, yy + o); g.quadraticCurveTo(0, yy + bow + o, hw, yy + o); g.stroke(); }
   }
-  g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(12,6,10,0.3)'; g.fillRect(-R * 2, -R * 3, R * 4, R * 6); g.restore();
-  for (const s of [-1, 1]) { g.save(); g.translate(s * R * 0.22, -R * 0.47); g.rotate(s * -0.3); g.fillStyle = '#050204'; g.beginPath(); g.ellipse(0, 0, R * 0.15, R * 0.035, 0, 0, TAU); g.fill(); g.fillStyle = '#ffb04a'; g.beginPath(); g.ellipse(0, 0, R * 0.12, R * 0.016, 0, 0, TAU); g.fill(); g.restore(); }   // zwei schmale Schlitze unter dem Kraterrand, kein Gesicht
-  if (st >= 1) {   // die Kruste ist von der Brust gefallen: blankes Magma, gezackter Rand, Brocken darum
-    g.fillStyle = '#16100f'; g.beginPath(); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU, r = R * (0.4 + 0.1 * bhash(k + 70)) * (k % 2 ? 1 : 1.15); g.lineTo(Math.cos(a) * r * 1.05, R * 0.22 + Math.sin(a) * r * 0.9); } g.closePath(); g.fill();
-    const mg = g.createRadialGradient(0, R * 0.22, R * 0.04, 0, R * 0.22, R * 0.4); mg.addColorStop(0, '#fff0b0'); mg.addColorStop(0.35, '#ff9a3a'); mg.addColorStop(1, 'rgba(120,30,10,0.9)'); g.fillStyle = mg; g.beginPath(); for (let k = 0; k < 11; k++) { const a = k / 11 * TAU, r = R * (0.3 + 0.08 * bhash(k + 70)); g.lineTo(Math.cos(a) * r, R * 0.22 + Math.sin(a) * r * 0.88); } g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(255,110,30,0.7)'; g.lineWidth = R * 0.02; for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.4; g.beginPath(); g.moveTo(Math.cos(a) * R * 0.38, R * 0.22 + Math.sin(a) * R * 0.34); g.lineTo(Math.cos(a + 0.1) * R * 0.6, R * 0.22 + Math.sin(a + 0.1) * R * 0.52); g.stroke(); }
+  g.restore();
+}
+function magCrack(g, P, w, a) {   // glühende Fuge: dunkler Rand, Glut, heller Kern
+  g.beginPath(); g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(16,5,4,' + Math.min(0.8, a + 0.2) + ')'; g.lineWidth = w * 2.3; g.stroke();
+  g.strokeStyle = 'rgba(255,96,24,' + a + ')'; g.lineWidth = w; g.stroke();
+  g.strokeStyle = 'rgba(255,214,130,' + a * 0.85 + ')'; g.lineWidth = w * 0.35; g.stroke();
+}
+function magZig(x0, y0, x1, y1, n, amp, seed) { const P = [[x0, y0]], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1; for (let i = 1; i < n; i++) { const t = i / n, o = (bhash(seed + i * 1.7) - 0.5) * 2 * amp; P.push([x0 + dx * t - dy / l * o, y0 + dy * t + dx / l * o]); } P.push([x1, y1]); return P; }
+function magTorso(g, R, st) {   // Rumpf: gebückter Berg aus Krustenplatten über Magma; Krater oben, zwei Schlitze darunter; Stufe 1 Brustkruste abgefallen, Stufe 2 Brust aufgerissen (das Herz ist live)
+  const TAU = 6.2832, S = MAG_SIL.map(function(p) { return [p[0] * R, p[1] * R]; }), sil = function() { g.beginPath(); orgSmooth(g, S, true); }, cy = R * 0.24;
+  const inChest = function(x, y) { const dx = x / (R * 0.46), dy = (y - cy) / (R * 0.42); return dx * dx + dy * dy < 1; };
+  sil(); const q = g.createLinearGradient(0, -R, 0, R); q.addColorStop(0, '#2a0a04'); q.addColorStop(0.55, '#3a1006'); q.addColorStop(1, '#1a0604'); g.fillStyle = q; g.fill();
+  g.save(); sil(); g.clip();
+  bkHalo(g, 0, cy, R * (st ? 1.0 : 0.75), '255,130,40', st ? 0.6 : 0.4); bkHalo(g, 0, -R * 0.8, R * 0.5, '255,140,50', 0.45);
+  for (let j = 0; j < 9; j++) for (let i = 0; i < 10; i++) {   // Kruste in Reihen von oben nach unten (untere überdecken obere), die Fugen bleiben offen
+    const sd = i * 7.13 + j * 13.7, x = -R * 1.3 + (i + (j % 2) * 0.5 + (bhash(sd) - 0.5) * 0.6) * R * 0.27, y = -R * 0.98 + j * R * 0.24 + (bhash(sd + 3) - 0.5) * R * 0.08;
+    if (st >= 1 && inChest(x, y)) continue;
+    const r = R * (0.14 + 0.07 * bhash(sd + 5)), low = (y + R) / (R * 2), lit = 0.3 - 0.16 * low - 0.07 * x / R, v = bhash(sd + 9), c = v < 0.3 ? '#211a1f' : (v < 0.65 ? '#2a2228' : '#30272d');
+    if (bhash(sd + 11) < 0.75) magChunk(g, x, y, r, sd, c, lit, 0.12 + 0.16 * (1 - low));
+    else { magLump(g, x, y, r * 1.12, r * 0.9, (bhash(sd + 2) - 0.5) * 1.2, sd, c, lit * 0.8, 0.14); if (bhash(sd + 6) < 0.4) magRopes(g, x, y - r * 0.05, r * 1.4, (bhash(sd + 4) - 0.5) * 0.8, 2, sd, 0.22); }
   }
-  if (st >= 2) {   // Brust aufgerissen: schwarze Höhle, links und rechts aufgebogene Krustenplatten mit glühender Kante
-    g.fillStyle = '#080406'; g.beginPath(); g.ellipse(0, R * 0.22, R * 0.3, R * 0.34, 0, 0, TAU); g.fill();
-    for (const s of [-1, 1]) { g.fillStyle = '#2c2430'; g.beginPath(); g.moveTo(s * R * 0.22, R * -0.08); g.lineTo(s * R * 0.52, R * -0.2); g.lineTo(s * R * 0.62, R * 0.2); g.lineTo(s * R * 0.4, R * 0.52); g.lineTo(s * R * 0.26, R * 0.34); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,130,40,0.8)'; g.lineWidth = R * 0.025; g.stroke(); }
+  [[-0.74, 0.3, 0.3, 501], [0.72, 0.4, 0.28, 502], [-0.38, 0.74, 0.27, 503], [0.42, 0.76, 0.25, 504], [-0.24, -0.34, 0.2, 505], [0.34, -0.3, 0.19, 506], [-1.0, -0.05, 0.2, 507]].forEach(function(b) { magChunk(g, b[0] * R, b[1] * R, b[2] * R, b[3], b[3] % 2 ? '#2a2228' : '#2f262c', 0.3 - 0.1 * b[1], 0.2); });   // grosse Platten geben dem Berg Masse
+  [[-0.2, -0.82, -0.66, 0.66, 10], [0.24, -0.82, 0.72, 0.5, 10], [-0.38, 0.28, -1.0, 0.46, 6], [0.38, 0.3, 1.02, 0.34, 6]].forEach(function(f, i) {   // Lavaläufe vom Krater, Risse von der Brust
+    magCrack(g, magZig(f[0] * R, f[1] * R, f[2] * R, f[3] * R, f[4], R * 0.045, 300 + i * 9), R * (i < 2 ? 0.024 : 0.018), i < 2 ? 0.6 : 0.45);
+  });
+  const cool = g.createRadialGradient(0, cy, R * 0.3, 0, 0, R * 1.35); cool.addColorStop(0, 'rgba(10,5,8,0)'); cool.addColorStop(1, 'rgba(10,5,8,0.55)'); g.fillStyle = cool; g.fillRect(-R * 1.4, -R * 1.2, R * 2.8, R * 2.4);   // aussen abgekühlt
+  const sh = g.createLinearGradient(-R * 1.1, -R, R * 0.9, R * 0.7); sh.addColorStop(0, 'rgba(150,140,170,0.12)'); sh.addColorStop(0.5, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.28)'); g.fillStyle = sh; g.fillRect(-R * 1.4, -R * 1.2, R * 2.8, R * 2.4);
+  g.restore();
+  [[-1.2, 0.86, -1.36, 1.02], [-0.5, 1.0, -0.62, 1.16], [0.3, 1.02, 0.4, 1.18], [1.12, 0.84, 1.32, 0.98]].forEach(function(f, i) { magCrack(g, magZig(f[0] * R, f[1] * R, f[2] * R, f[3] * R, 3, R * 0.03, 890 + i * 5), R * 0.03, 0.55); });   // Lavazungen fliessen vom Fuss auf den Boden
+  for (let k = 0; k < 7; k++) { const x = (-1.18 + k * 0.39 + (bhash(k + 900) - 0.5) * 0.2) * R, y = R * (0.8 + 0.2 * (1 - Math.pow(x / R / 1.2, 2)) + 0.06 * bhash(k + 905)); magChunk(g, x, y, R * (0.07 + 0.09 * bhash(k + 910)), 920 + k, '#1e171c', 0.16, 0.55); }   // Geröll am Fuss, Glut aus der Lache
+  for (const s of [-1, 1]) {   // Schultern: grosse Massen über den Armwurzeln
+    magChunk(g, s * R * 0.86, -R * 0.14, R * 0.32, 410 + s, s < 0 ? '#30272d' : '#2a2228', 0.34 - s * 0.06, 0.25);
+    magChunk(g, s * R * 0.62, -R * 0.36, R * 0.17, 430 + s, '#2c242a', 0.36, 0.25); magChunk(g, s * R * 1.06, R * 0.1, R * 0.17, 440 + s, '#262025', 0.2, 0.35); magChunk(g, s * R * 0.82, R * 0.2, R * 0.15, 450 + s, '#282026', 0.22, 0.4);
+    magRopes(g, s * R * 0.92, R * 0.02, R * 0.36, s * 0.5, 2, 460 + s, 0.25);
+    magCrack(g, magZig(s * R * 0.62, -R * 0.06, s * R * 1.08, R * 0.26, 4, R * 0.04, 470 + s), R * 0.022, 0.6);
   }
+  const kx = R * 0.03, ky = -R * 0.93;   // Krater: hinterer Rand, Öffnung mit Magma, vorderer Rand hängt darüber
+  for (let k = 0; k < 5; k++) { const a = Math.PI * (1.08 + k / 4 * 0.84); magChunk(g, kx + Math.cos(a) * R * (0.33 + 0.05 * bhash(k + 471)), ky + Math.sin(a) * R * 0.12, R * (0.09 + 0.05 * bhash(k + 470)), 475 + k, '#2c2329', 0.42, 0.5); }
+  g.fillStyle = '#120604'; g.beginPath(); g.ellipse(kx, ky, R * 0.34, R * 0.12, -0.08, 0, TAU); g.fill();
+  const cg = g.createRadialGradient(kx, ky + R * 0.01, R * 0.02, kx, ky, R * 0.28); cg.addColorStop(0, '#fff2b8'); cg.addColorStop(0.35, '#ffa040'); cg.addColorStop(1, 'rgba(160,40,10,0)'); g.fillStyle = cg; g.beginPath(); g.ellipse(kx, ky + R * 0.01, R * 0.27, R * 0.075, -0.05, 0, TAU); g.fill();
+  for (let k = 0; k < 6; k++) { const a = Math.PI * (0.06 + k / 5 * 0.88); magChunk(g, kx + Math.cos(a) * R * (0.35 + 0.05 * bhash(k + 481)), ky + Math.sin(a) * R * 0.12 + R * 0.04, R * (0.08 + 0.05 * bhash(k + 480)), 480 + k, '#2a2127', 0.36, 0.65); }
+  for (const s of [-1, 1]) {   // zwei schmale Glutschlitze unter dem Kraterrand, eine schwere Brauenplatte darüber
+    const ex = s * R * 0.18 + R * 0.02, ey = -R * 0.58;
+    g.save(); g.translate(ex, ey); g.rotate(s * 0.22);
+    g.fillStyle = 'rgba(8,3,4,0.92)'; g.beginPath(); g.ellipse(0, R * 0.01, R * 0.15, R * 0.05, 0, 0, TAU); g.fill();
+    g.fillStyle = '#ff9a3a'; g.beginPath(); g.ellipse(0, R * 0.016, R * 0.115, R * 0.017, 0, 0, TAU); g.fill(); g.fillStyle = '#ffe6a0'; g.beginPath(); g.ellipse(0, R * 0.016, R * 0.065, R * 0.007, 0, 0, TAU); g.fill();
+    g.restore();
+    magLump(g, ex - s * R * 0.01, ey - R * 0.085, R * 0.18, R * 0.06, s * 0.22, 500 + s, '#2c2329', 0.4, 0);
+  }
+  if (st === 0) {   // geschlossene Brustkruste: dicke Platten, Fugen kreuzen sich über dem Herzen
+    magLump(g, -R * 0.13, cy - R * 0.05, R * 0.22, R * 0.2, 0.3, 520, '#302830', 0.26, 0.35); magLump(g, R * 0.15, cy + R * 0.02, R * 0.21, R * 0.19, -0.2, 521, '#2a2229', 0.2, 0.35); magChunk(g, 0, cy + R * 0.21, R * 0.14, 522, '#2c242a', 0.2, 0.4);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.5, l = R * (0.18 + 0.12 * bhash(k + 530)); magCrack(g, magZig(0, cy, Math.cos(a) * l, cy + Math.sin(a) * l * 0.9, 4, R * 0.03, 540 + k), R * 0.018, 0.65); }
+    return;
+  }
+  const hole = function(k) { g.beginPath(); for (let i = 0; i < 18; i++) { const a = i / 18 * TAU, r = (0.36 + 0.12 * bhash(i * 3.1 + 600)) * (i % 2 ? 0.88 : 1.06) * k; g.lineTo(Math.cos(a) * r * R * 1.05, cy + Math.sin(a) * r * R * 0.92); } g.closePath(); };
+  hole(1.04); g.fillStyle = '#1a0806'; g.fill();
+  hole(0.9); const mg = g.createRadialGradient(0, cy, R * 0.03, 0, cy, R * 0.42);
+  if (st === 1) { mg.addColorStop(0, '#ffe9a0'); mg.addColorStop(0.28, '#ff8a2a'); mg.addColorStop(0.7, '#8a2008'); mg.addColorStop(1, '#3a0c06'); } else { mg.addColorStop(0, '#120403'); mg.addColorStop(0.55, '#2a0905'); mg.addColorStop(1, '#c0400c'); }
+  g.fillStyle = mg; g.fill();
+  if (st === 1) for (let k = 0; k < 5; k++) { const a = k * 1.3 + 0.4, r = R * (0.16 + 0.1 * bhash(k + 612)); magLump(g, Math.cos(a) * r, cy + Math.sin(a) * r * 0.85, R * (0.05 + 0.03 * bhash(k + 614)), R * 0.035, a, 615 + k, '#1e1214', 0.1, 0.6); }   // treibende Krustenschollen auf dem Magma
+  for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.2, r = R * (0.44 + 0.04 * bhash(i + 620)); magChunk(g, Math.cos(a) * r, cy + Math.sin(a) * r * 0.9, R * (0.06 + 0.035 * bhash(i + 630)), 640 + i, '#2a2127', 0.3, 0.85); }   // abgebrochene Plattenkanten, glühend
+  if (st >= 2) for (const s of [-1, 1]) {   // aufgebogene Krustenlappen links und rechts, glühende Bruchkante innen
+    const P = [[s * 0.18, -0.36], [s * 0.6, -0.32], [s * 0.74, 0.1], [s * 0.52, 0.46], [s * 0.3, 0.32], [s * 0.36, 0.02]].map(function(p) { return [p[0] * R, cy + p[1] * R]; });
+    g.beginPath(); P.forEach(function(p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath();
+    const lg = g.createLinearGradient(s * R * 0.2, 0, s * R * 0.74, 0); lg.addColorStop(0, '#4a3a40'); lg.addColorStop(1, '#1c1519'); g.fillStyle = lg; g.fill();
+    magRopes(g, s * R * 0.5, cy + R * 0.02, R * 0.34, s * 1.2, 3, 650 + s, 0.4);
+    magCrack(g, [P[3], P[4], P[5], P[0]], R * 0.03, 0.9);
+  }
+  for (let k = 0; k < 5; k++) magChunk(g, (bhash(k + 660) - 0.5) * R * 1.1, R * (0.86 + 0.1 * bhash(k + 670)), R * (0.05 + 0.03 * bhash(k + 680)), 690 + k, '#2a2127', 0.3, 0.6);   // gefallene Brocken am Fuss
+}
+function magDigit(g, R, f, sd, col, ea) {   // Finger von oben: drei Glieder als Brocken, Glut in den Gelenken, dunkle Kralle; gebrochen = Stumpf mit Magma
+  const TAU = 6.2832, L = f[3] * R, w = f[4] * R, cu = f[5], bro = f[6], fr = [0.42, 0.33, 0.25], n = bro ? 2 : 3;
+  let x = f[0] * R, y = f[1] * R, a = f[2], l = 0, ww = w;
+  g.beginPath(); g.moveTo(x, y); for (let i = 0, px = x, py = y, pa = a; i < n; i++) { const ll = L * fr[i] * (1 - cu * 0.35 * i) * (bro && i === 1 ? 0.55 : 1); px += Math.cos(pa) * ll * 0.85; py += Math.sin(pa) * ll * 0.85; g.lineTo(px, py); pa += cu * 0.8; }
+  g.strokeStyle = '#1a1216'; g.lineWidth = w * 0.85; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke();   // durchgehender Finger unter den Gliedern
+  for (let i = 0; i < n; i++) {
+    l = L * fr[i] * (1 - cu * 0.35 * i) * (bro && i === 1 ? 0.55 : 1); ww = w * (1 - 0.16 * i);
+    if (i) { g.fillStyle = 'rgba(255,110,30,' + 0.4 * ea + ')'; g.beginPath(); g.arc(x, y, ww * 0.2, 0, TAU); g.fill(); }
+    magLump(g, x + Math.cos(a) * l / 2, y + Math.sin(a) * l / 2, l * 0.68, ww * 0.53, a, sd + i, col, 0.34 - 0.05 * i, 0.12 * ea);
+    x += Math.cos(a) * l * 0.85; y += Math.sin(a) * l * 0.85; if (i < n - 1) a += cu * 0.8;
+  }
+  if (bro) {
+    g.fillStyle = '#140606'; g.beginPath(); for (let k = 0; k < 7; k++) { const b = k / 7 * TAU, r = ww * (0.32 + 0.14 * bhash(sd + k)); g.lineTo(x + Math.cos(b) * r, y + Math.sin(b) * r); } g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,176,80,' + 0.95 * ea + ')'; g.beginPath(); g.arc(x, y, ww * 0.2, 0, TAU); g.fill(); bkHalo(g, x, y, ww, '255,130,40', 0.75 * ea);
+    return;
+  }
+  const cw = ww * 0.36, cl = ww * 1.0, sx = x - Math.cos(a) * l * 0.12, sy = y - Math.sin(a) * l * 0.12, tx = sx + Math.cos(a + 0.22) * cl, ty = sy + Math.sin(a + 0.22) * cl;
+  g.fillStyle = '#0c080b'; g.beginPath(); g.moveTo(sx - Math.sin(a) * cw, sy + Math.cos(a) * cw); g.quadraticCurveTo(sx + Math.cos(a) * cl * 0.7 - Math.sin(a) * cw * 0.8, sy + Math.sin(a) * cl * 0.7 + Math.cos(a) * cw * 0.8, tx, ty); g.lineTo(sx + Math.sin(a) * cw, sy - Math.cos(a) * cw); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(180,160,190,0.35)'; g.lineWidth = Math.max(1, ww * 0.06); g.beginPath(); g.moveTo(sx + Math.sin(a) * cw * 0.6, sy - Math.cos(a) * cw * 0.6); g.lineTo(tx, ty); g.stroke();
+}
+function magHand(g, R, cs, right) {   // Hand von oben; cs = Kruste: 0 heil (Platten, feine Fugen), 1 gesprungen (breite Glutrisse, ein Stück fehlt), 2 zerbrochen (Platten weg, rohes Gestein, abgekühlt)
+  const H = MAG_HAND[right ? 1 : 0], sd = right ? 700 : 600, col = right ? '#2e2529' : '#332a30', br = cs >= 2, ea = br ? 0.25 : 1, p = H.palm;
+  H.f.forEach(function(f, i) { magDigit(g, R, f, sd + i * 10, col, ea); });
+  magDigit(g, R, H.th, sd + 50, col, ea);
+  magLump(g, p[0] * R, p[1] * R, p[2] * R, p[3] * R, right ? 0.15 : -0.1, sd + 60, br ? '#241c20' : col, 0.3, 0.3 * ea);
+  H.f.forEach(function(f, i) { magChunk(g, (f[0] - 0.06) * R, f[1] * R, R * 0.1, sd + 70 + i, col, 0.46, 0.2 * ea); });   // Knöchel
+  const pl = right ? [[0.22, -0.1, 0.17], [0.42, 0.1, 0.14], [0.16, 0.18, 0.13]] : [[0.27, -0.14, 0.16], [0.4, 0.09, 0.15], [0.18, 0.14, 0.13]];
+  if (!br) {
+    pl.forEach(function(q, i) { if (cs === 1 && i === 1) return; magChunk(g, q[0] * R, q[1] * R, q[2] * R, sd + 80 + i, '#2a2228', 0.38, 0.3); });
+    if (right) magChunk(g, R * 0.34, -R * 0.24, R * 0.15, sd + 95, '#2c2329', 0.46, 0.3);   // Krustenauswuchs auf dem Handrücken
+    if (cs === 1) { const q = pl[1]; g.fillStyle = '#1a0806'; g.beginPath(); for (let k = 0; k < 7; k++) { const b = k / 7 * 6.2832, r = q[2] * R * (0.8 + 0.3 * bhash(sd + k)); g.lineTo(q[0] * R + Math.cos(b) * r, q[1] * R + Math.sin(b) * r); } g.closePath(); g.fill(); bkHalo(g, q[0] * R, q[1] * R, q[2] * R * 1.4, '255,130,40', 0.8); }   // ausgebrochenes Stück, Magma darunter
+  } else pl.forEach(function(q, i) { g.fillStyle = 'rgba(14,8,9,0.85)'; g.beginPath(); for (let k = 0; k < 7; k++) { const b = k / 7 * 6.2832, r = q[2] * R * (0.7 + 0.35 * bhash(sd + i * 9 + k)); g.lineTo(q[0] * R + Math.cos(b) * r, q[1] * R + Math.sin(b) * r); } g.closePath(); g.fill(); magChunk(g, (q[0] + 0.05) * R, (q[1] + 0.06) * R, q[2] * R * 0.45, sd + 120 + i, '#3a3236', 0.3, 0); });   // Platten abgeschlagen: Gruben, ein paar Splitter
+  const C = cs === 1 ? [[0.02, -0.2, 0.5, 0.06, 5], [0.12, 0.22, 0.46, -0.1, 4], [0.3, -0.28, 0.24, 0.26, 4]] : [[0.06, -0.16, 0.44, 0.04, 4], [0.14, 0.2, 0.4, -0.06, 3]];
+  C.forEach(function(c, i) { magCrack(g, magZig(c[0] * R, c[1] * R, c[2] * R, c[3] * R, c[4], R * 0.04, sd + 140 + i * 5), R * (cs === 1 ? 0.03 : 0.014), cs === 1 ? 0.9 : (br ? 0.22 : 0.4)); });
+  magLump(g, R * 0.0, 0, R * 0.2, R * 0.34, 0, sd + 90, '#261e24', 0.22, 0.35 * ea); magRopes(g, R * 0.0, 0, R * 0.44, 1.57, 2, sd + 91, 0.3);   // Krustenwulst über dem Handgelenk
+  if (br) { g.save(); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(40,36,40,0.25)'; g.fillRect(-R, -R, R * 3, R * 2); g.restore(); }   // abgekühlt, grauer
+}
+function magLumpPaint(g, R, k, st) {   // Krustenbrocken für die Arme (k 0-2) und der Ellbogen (k 3); Ursprung in der Mitte
+  const sd = 800 + k * 31, hot = 0.35 + 0.15 * st;
+  if (k === 3) { magLump(g, 0, R * 0.04, R * 0.36, R * 0.3, 0.2, sd, '#2c2429', 0.3, hot); magChunk(g, -R * 0.14, -R * 0.08, R * 0.17, sd + 1, '#30282e', 0.4, hot); magChunk(g, R * 0.15, -R * 0.02, R * 0.15, sd + 2, '#282026', 0.3, hot); magChunk(g, R * 0.02, R * 0.18, R * 0.13, sd + 3, '#2a2228', 0.25, hot); magRopes(g, 0, R * 0.08, R * 0.4, 0.3, 2, sd + 4, 0.22); magCrack(g, magZig(-R * 0.3, R * 0.1, R * 0.3, -R * 0.06, 5, R * 0.04, sd + 5), R * 0.022, 0.6 + 0.15 * st); return; }
+  if (k === 0) { magChunk(g, 0, 0, R * 0.3, sd, '#2e262c', 0.34, hot); magChunk(g, R * 0.12, R * 0.1, R * 0.14, sd + 1, '#272025', 0.26, hot); }
+  else if (k === 1) { magLump(g, 0, 0, R * 0.32, R * 0.26, 0.4, sd, '#30272d', 0.3, hot); magChunk(g, -R * 0.08, -R * 0.06, R * 0.16, sd + 2, '#2e262c', 0.4, 0); }
+  else { magChunk(g, -R * 0.06, 0, R * 0.24, sd, '#2a2228', 0.3, hot); magLump(g, R * 0.12, R * 0.06, R * 0.18, R * 0.15, 0, sd + 1, '#2e252b', 0.3, hot); }
 }
 function magPaint(g, name, Rv, st) {
-  if (name === 'torso') drawMagmaros(g, Rv, { color: '#4a4048', t: 0, time: 0, phase: st >= 2 ? 3 : (st === 1 ? 3 : 1), part: 'torso', st: st, lookX: 0, lookY: 0, roar: 0, vv: 0, face: 1 });
-  else magHandPaint(g, Rv, st, name === 'hand_r');
+  if (name === 'torso') magTorso(g, Rv, st);
+  else if (name[0] === 'h') magHand(g, Rv, st, name === 'hand_r');
+  else magLumpPaint(g, Rv, name === 'elbow' ? 3 : +name[4], st);
 }
 // --- Zeichnung ---
-function magQuad(c, p0, p1, w0, w1) { const dx = p1.x - p0.x, dy = p1.y - p0.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d * 0.5, ny = dx / d * 0.5; c.beginPath(); c.moveTo(p0.x + nx * w0, p0.y + ny * w0); c.lineTo(p1.x + nx * w1, p1.y + ny * w1); c.lineTo(p1.x - nx * w1, p1.y - ny * w1); c.lineTo(p0.x - nx * w0, p0.y - ny * w0); c.closePath(); }
-function magArm(en, h, ox, oy, Rv, tm, a) {   // Arm: zwei zur Hand schmaler werdende Stücke aus Kruste (Schatten, Haut, Lichtkante, Wülste, Magmaadern), Ellbogen mit Krustenfalte
-  const L = en.rig.limbs[h.k], P = L.pts, lift = h.lift * Rv * 0.55, off = [0, 0.45 * lift, lift], wd = [Rv * 0.64, Rv * 0.5, Rv * 0.4], col = h.i ? '#3a3240' : '#40363c', hot = h.down > 0 ? 0.15 : 1;
-  const pt = P.map(function(p, i) { return { x: p.x - ox, y: p.y - oy - off[i] }; }), gr = P.map(function(p) { return { x: p.x - ox + 7, y: p.y - oy + 12 }; });
+function magArm(en, h, ox, oy, Rv, tm, a, st) {   // A5: Arm = glühender Kern (die Fugen) unter überlappenden Krustenbrocken (gebackene Bilder, kaum gedreht: das Licht bleibt oben links); ein Krustenwulst deckt den Ellbogen
+  const P = en.rig.limbs[h.k].pts, lift = h.lift * Rv * 0.55, off = [0, 0.45 * lift, lift], hot = h.down > 0 ? 0.25 : 1, pul = 0.5 + 0.5 * Math.sin(tm * 2.2 + h.i * 2), Q = [], G = [], W = [];
+  for (let b = 0; b < 2; b++) for (let s = 0; s < (b ? 6 : 5); s++) { const t = s / 5, p0 = P[b], p1 = P[b + 1], x = p0.x + (p1.x - p0.x) * t - ox, y = p0.y + (p1.y - p0.y) * t - oy; Q.push([x, y - (off[b] + (off[b + 1] - off[b]) * t)]); G.push([x + 8, y + 14]); W.push(Rv * (0.36 - 0.075 * (b + t))); }
   ctx.save(); ctx.globalAlpha *= a;
-  ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let b = 0; b < 2; b++) { magQuad(ctx, gr[b], gr[b + 1], wd[b] * 1.1, wd[b + 1] * 1.1); ctx.fill(); }
-  for (let b = 0; b < 2; b++) {
-    const p0 = pt[b], p1 = pt[b + 1], dx = p1.x - p0.x, dy = p1.y - p0.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, sg = ny > 0 ? -1 : 1;
-    ctx.fillStyle = col; magQuad(ctx, p0, p1, wd[b], wd[b + 1]); ctx.fill(); ctx.strokeStyle = 'rgba(8,4,8,0.6)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = 'rgba(120,104,124,0.45)'; ctx.lineWidth = Rv * 0.05; ctx.beginPath(); ctx.moveTo(p0.x + nx * sg * wd[b] * 0.38, p0.y + ny * sg * wd[b] * 0.38); ctx.lineTo(p1.x + nx * sg * wd[b + 1] * 0.38, p1.y + ny * sg * wd[b + 1] * 0.38); ctx.stroke();
-    ctx.strokeStyle = 'rgba(8,4,8,0.55)'; ctx.lineWidth = Rv * 0.028;   // Krustenwülste quer, ungleich verteilt
-    for (let k = 0; k < 5; k++) { const t = (k + 0.5 + 0.5 * (bhash(k + b * 7 + h.i * 13) - 0.5)) / 5, c = { x: p0.x + dx * t, y: p0.y + dy * t }, w = (wd[b] + (wd[b + 1] - wd[b]) * t) * 0.46, bul = (bhash(k * 3 + b) - 0.5) * Rv * 0.2; ctx.beginPath(); ctx.moveTo(c.x + nx * w, c.y + ny * w); ctx.quadraticCurveTo(c.x + dx / d * bul, c.y + dy / d * bul, c.x - nx * w, c.y - ny * w); ctx.stroke(); }
-    if (GFX.ql < 5) for (let k = 0; k < 2; k++) {   // Magmaadern: laufen im Zickzack durch das Stück
-      const fl = (0.5 + 0.5 * Math.sin(tm * 3 + k * 2 + b + h.i * 5)) * hot; ctx.strokeStyle = 'rgba(255,100,20,' + (0.25 + 0.4 * fl) + ')'; ctx.lineWidth = Rv * 0.035; ctx.beginPath();
-      for (let s = 0; s <= 5; s++) { const t = s / 5, w = (wd[b] + (wd[b + 1] - wd[b]) * t) * 0.3 * Math.sin(s * 2.3 + k * 4 + b * 1.7), x = p0.x + dx * t + nx * w, y = p0.y + dy * t + ny * w; s ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); ctx.strokeStyle = 'rgba(255,200,110,' + (0.25 + 0.5 * fl) + ')'; ctx.lineWidth = Rv * 0.01; ctx.stroke();
-    }
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); orgLimb(ctx, G, W[0], W[10], 0); ctx.fill();
+  ctx.fillStyle = '#240a06'; ctx.beginPath(); orgLimb(ctx, Q, W[0] * 0.9, W[10] * 0.9, 0.05); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,' + (90 + 40 * pul | 0) + ',24,' + (0.3 + 0.25 * pul) * hot + ')'; ctx.lineWidth = Rv * 0.13; ctx.beginPath(); Q.forEach(function(q, i) { if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.stroke();
+  const D = [0]; for (let i = 1; i < Q.length; i++) D.push(D[i - 1] + Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]));
+  const tot = D[D.length - 1], PIC = [legPartPic(en, 'lump0', st), legPartPic(en, 'lump1', st), legPartPic(en, 'lump2', st)];
+  let u = Rv * 0.25, j = 0;   // an der Schulter deckt der Rumpf
+  while (u < tot - Rv * 0.1) {
+    let i = 1; while (i < D.length - 1 && D[i] < u) i++;
+    const sl = (D[i] - D[i - 1]) || 1, f = (u - D[i - 1]) / sl, w = W[i - 1] + (W[i] - W[i - 1]) * f, nx = -(Q[i][1] - Q[i - 1][1]) / sl, ny = (Q[i][0] - Q[i - 1][0]) / sl, hs = bhash(h.i * 50 + j * 3.1), sd = (j % 2 ? 1 : -1) * w * 0.22 * hs;
+    legDrawPicS(PIC[(j + h.i) % 3], Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * f + nx * sd, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * f + ny * sd, (hs - 0.5) * 0.6, w * 2.2 / (Rv * 0.62) * (0.75 + 0.5 * bhash(j * 7.7 + h.i)));
+    u += w * (0.62 + 0.25 * hs); j++;
   }
-  ctx.fillStyle = '#2e2630'; orgBlob(ctx, pt[1].x, pt[1].y, Rv * 0.34, Rv * 0.3, 9, 0.22, 2300 + h.i, 0, 0); ctx.fill(); ctx.strokeStyle = 'rgba(8,4,8,0.65)'; ctx.lineWidth = 2.5; ctx.stroke();   // Krustenfalte deckt das Ellbogengelenk
-  ctx.strokeStyle = 'rgba(255,110,30,' + (0.35 + 0.35 * hot) + ')'; ctx.lineWidth = Rv * 0.03; ctx.beginPath(); ctx.moveTo(pt[1].x - Rv * 0.22, pt[1].y - Rv * 0.06); ctx.lineTo(pt[1].x - Rv * 0.02, pt[1].y + Rv * 0.04); ctx.lineTo(pt[1].x + Rv * 0.2, pt[1].y - Rv * 0.08); ctx.stroke();
-  ctx.restore();
+  legDrawPicS(legPartPic(en, 'elbow', st), Q[5][0], Q[5][1], h.i ? 0.4 : -0.3, W[5] * 1.35 / (Rv * 0.36));
+  ctx.restore(); return j + 4;
 }
-function magHandDraw(en, h, ox, oy, Rv, st, tm, a) {
+function magHandDraw(en, h, ox, oy, Rv, st, tm, a) {   // A5: Bild nach dem Zustand der Handkruste; jede Hand dreht etwas anders (nur Zeichnung), damit sie nicht wie Zwillinge daliegen; Schwachpunkt = glühende Knöchel
   const L = en.rig.limbs[h.k], P = L.pts, ang = Math.atan2(P[2].y - P[1].y, P[2].x - P[1].x), ca = Math.cos(ang), sa = Math.sin(ang), wx = P[2].x - ox, wy = P[2].y - oy, lf = h.lift, sc = 1 + 0.3 * lf, hot = h.down > 0 ? 0 : 1;
+  const cs = h.down > 0 ? 2 : (h.crust < en.maxHp * 0.025 ? 1 : 0), e = legPartPic(en, h.i ? 'hand_r' : 'hand_l', cs), ra = ang + (h.i ? -0.22 : 0.26) + 0.04 * Math.sin(tm * 0.8 + h.i * 2);
   ctx.save(); ctx.globalAlpha *= a;
   const sr = Rv * (0.46 + 0.28 * lf); ctx.fillStyle = 'rgba(0,0,0,' + (0.26 + 0.14 * lf) + ')'; ctx.beginPath(); ctx.ellipse(wx, wy + 6, sr, sr * 0.7, 0, 0, 6.2832); ctx.fill();
   const hx = wx - ca * Rv * 0.34 * sc, hy = wy - sa * Rv * 0.34 * sc - lf * Rv * 0.55;
-  ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang); ctx.scale(sc, sc); if (lf > 0.9 && en.mv && en.mv.name === 'plates') ctx.translate(0, Math.sin(tm * 60) * 2); ctx.drawImage(legPartPic(en, h.i ? 'hand_r' : 'hand_l', st).c, -Rv * 0.55, -Rv * 0.85, Rv * 1.7, Rv * 1.7); ctx.restore();
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(ra); ctx.scale(sc, sc); if (lf > 0.9 && en.mv && en.mv.name === 'plates') ctx.translate(0, Math.sin(tm * 60) * 2); ctx.drawImage(e.c, -e.ox, -e.oy, e.w, e.h);
+  if (h.weak && hot) { ctx.globalCompositeOperation = 'lighter'; const k = 0.6 + 0.3 * Math.sin(tm * 10); MAG_HAND[h.i].f.forEach(function(f) { bkHalo(ctx, (f[0] - 0.04) * Rv, f[1] * Rv, Rv * 0.17, '255,200,80', k); }); bkHalo(ctx, Rv * 0.5, 0, Rv * 0.5, '255,150,50', 0.35 * k); ctx.globalCompositeOperation = 'source-over'; }
+  ctx.restore();
   const px = wx, py = wy - lf * Rv * 0.55;
-  if (h.weak && hot) { ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, px + ca * Rv * 0.2, py + sa * Rv * 0.2, Rv * 0.6, '255,200,80', 0.55 + 0.3 * Math.sin(tm * 10)); ctx.globalCompositeOperation = 'source-over'; }
   if (lf > 0.25 && hot) { ctx.fillStyle = 'rgba(255,140,40,0.85)'; for (let k = 0; k < 3; k++) { const f = (tm * 1.4 + k * 0.37) % 1; ctx.beginPath(); ctx.arc(px + (k - 1) * Rv * 0.16, py + Rv * 0.1 + f * Rv * 0.6 * lf, 2.4, 0, 6.2832); ctx.fill(); } }
-  if (h.down > 0) { ctx.fillStyle = 'rgba(10,8,10,0.5)'; ctx.beginPath(); ctx.ellipse(px, py, Rv * 0.5, Rv * 0.4, ang, 0, 6.2832); ctx.fill(); }
   const bw = 64, by = py - Rv * 0.62, fr = h.down > 0 ? 1 - h.down / 15 : Math.max(0, h.crust / (en.maxHp * 0.05));
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(px - bw / 2, by, bw, 5); ctx.fillStyle = h.down > 0 ? '#8a8494' : '#ff9a3a'; ctx.fillRect(px - bw / 2, by, bw * fr, 5);
   ctx.restore();
+}
+function magHeart(x, y, Rv, pul, k, tm) {   // Phase 4: das Herz in der aufgerissenen Brust schlägt (k = en.hopen macht es grösser und heller)
+  const b = Math.pow(Math.max(0, Math.sin(tm * 6)), 6), r = Rv * (0.15 + 0.03 * pul + 0.04 * b) * (0.9 + 0.35 * k);
+  ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, x, y, r * 3.2, '255,140,40', 0.35 + 0.35 * k + 0.25 * b); ctx.globalCompositeOperation = 'source-over';
+  const q = ctx.createRadialGradient(x - r * 0.25, y - r * 0.3, r * 0.1, x, y, r * 1.1); q.addColorStop(0, '#fff6d0'); q.addColorStop(0.4, '#ffb648'); q.addColorStop(1, '#b83a0c');
+  ctx.fillStyle = q; orgBlob(ctx, x, y, r, r * 1.12, 9, 0.12, 91, tm * 3, 0.04); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,16,6,0.55)'; ctx.lineWidth = Math.max(1.5, r * 0.09); ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) { const c = i * 1.7 + 0.5; ctx.beginPath(); ctx.moveTo(x + Math.cos(c) * r * 0.2, y + Math.sin(c) * r * 0.2); ctx.quadraticCurveTo(x + Math.cos(c + 0.5) * r * 0.6, y + Math.sin(c + 0.5) * r * 0.6, x + Math.cos(c + 0.2) * r * 0.95, y + Math.sin(c + 0.2) * r * 0.95); ctx.stroke(); }
 }
 function magWedges(g0, cx, cy, ox, oy, gw, rmax, a) {   // sichere Lücken einer Ringwelle: drei Keile vom Mittelpunkt
   ctx.save(); ctx.translate(cx - ox, cy - oy);
   for (let k = 0; k < 3; k++) { const c = g0 + k * 2.0944; ctx.fillStyle = 'rgba(150,255,200,' + (0.13 * a) + ')'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, rmax, c - gw, c + gw); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(150,255,200,' + (0.5 * a) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Math.cos(c - gw) * 40, Math.sin(c - gw) * 40); ctx.lineTo(Math.cos(c - gw) * rmax, Math.sin(c - gw) * rmax); ctx.moveTo(Math.cos(c + gw) * 40, Math.sin(c + gw) * 40); ctx.lineTo(Math.cos(c + gw) * rmax, Math.sin(c + gw) * rmax); ctx.stroke(); }
   ctx.restore();
 }
-function drawLegMag(en, sx, sy) {   // Rumpf aus einem Bild, zwei Arme aus Krustenstücken, zwei Hände, lebendige Lichter; Auftritt: er klettert aus einem glühenden Riss
+function drawLegMag(en, sx, sy) {   // A5: Rumpf aus einem Bild, Arme aus Krustenbrocken über glühendem Kern, zwei verschiedene Hände, lebendige Lichter, Phase 4 das schlagende Herz; Auftritt: er klettert aus einem glühenden Riss
   if (!en.rig) return;
   const ox = camera.x - W / 2, oy = camera.y - H / 2, R = en.r, Rv = R * bossVisOf(en.type), st = legDmgState(en), TAU = 6.2832, tm = runTime, cl = function(v) { return Math.max(0, Math.min(1, v)); };
   const er = en.enterT > 0 ? 1 - en.enterT / LEG_FEEL.enter : 1, dk = en.dying > 0 ? en.dying / LEG_FEEL.death : 1, rise = cl((er - 0.28) / 0.5), ease = rise * rise * (3 - 2 * rise);
   const glow = cl(ease * 1.5) * (0.25 + 0.75 * dk), bodyA = cl(ease * 4) * (0.45 + 0.55 * cl(dk * 1.6)), handA = er < 0.3 ? 0 : cl((er - 0.3) / 0.1);
   const bx = en.x + en.shx - ox, by = en.y + en.shy - oy + (1 - ease) * Rv * 1.2 + (1 - dk) * Rv * 0.3, pul = 0.5 + 0.5 * Math.sin(tm * (en.heart ? 6 : 2)) + en.pulse * 0.5;
+  if (st < 2) legPartPic(en, ['torso', 'lump0', 'lump1', 'lump2', 'elbow'][renderFrame % 5], st + 1);   // die nächste Schadensstufe vorbacken, ein Teil je Bild
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; let nd = 0;
   ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(bx, by + Rv * 0.78, Rv * 1.15, Rv * 0.3, 0, 0, TAU); ctx.fill();
-  en.hands.forEach(function(h) { magArm(en, h, ox, oy, Rv, tm, handA); nd += 2; });
-  ctx.globalAlpha = bodyA; legDrawPic(legPartPic(en, 'torso', st), bx, by, 0); nd++; ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'lighter';   // lebendige Lichter: Krater (heller beim Zurücklehnen), Schlitze, das Herz
-  bkHalo(ctx, bx, by - Rv * 0.86, Rv * (0.9 + 0.4 * en.tilt), '255,140,50', (0.5 + 0.35 * en.tilt) * glow * (0.85 + 0.15 * pul));
-  for (const s of [-1, 1]) bkHalo(ctx, bx + s * Rv * 0.22, by - Rv * 0.47, Rv * 0.2, '255,200,90', (0.5 + 0.4 * en.flare) * glow);
-  if (st >= 1) bkHalo(ctx, bx, by + Rv * 0.24, Rv * (0.5 + 0.15 * pul), '255,138,42', (en.heart ? 0.5 : 0.3) * glow);
-  if (en.hopen > 0.05) {   // das offene Herz pocht
-    const k = en.hopen, r = Rv * 0.26 * (0.9 + 0.12 * pul) * k; ctx.fillStyle = 'rgba(255,220,130,' + (0.9 * k) + ')'; ctx.beginPath(); ctx.arc(bx, by + Rv * 0.24, r, 0, TAU); ctx.fill(); ctx.fillStyle = 'rgba(255,252,225,' + (0.9 * k) + ')'; ctx.beginPath(); ctx.arc(bx, by + Rv * 0.24, r * 0.5, 0, TAU); ctx.fill();
-    bkHalo(ctx, bx, by + Rv * 0.24, Rv * (0.7 + 0.2 * pul), '255,170,60', 0.7 * k);
-  }
+  ctx.globalAlpha = bodyA; bkHalo(ctx, bx, by + Rv * 0.92, Rv * 1.3, '255,70,16', 0.3 * glow); ctx.globalAlpha = 1;   // Lavalache am Fuss (live: im Rumpfbild hätte sie eine harte Kante)
+  en.hands.forEach(function(h) { nd += magArm(en, h, ox, oy, Rv, tm, handA, st); });
+  ctx.globalAlpha = bodyA; legDrawPic(legPartPic(en, 'torso', st), bx, by, 0); nd++;
+  if (st >= 2 || en.hopen > 0.05) magHeart(bx, by + Rv * 0.24, Rv, pul, en.hopen || 0, tm);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';   // lebendige Lichter: Krater (heller beim Zurücklehnen), Schlitze, die offene Brust
+  bkHalo(ctx, bx + Rv * 0.03, by - Rv * 0.93, Rv * (0.8 + 0.4 * en.tilt), '255,140,50', (0.45 + 0.35 * en.tilt) * glow * (0.85 + 0.15 * pul));
+  for (const s of [-1, 1]) bkHalo(ctx, bx + s * Rv * 0.17 + Rv * 0.02, by - Rv * 0.62, Rv * 0.15, '255,190,80', (0.35 + 0.5 * en.flare) * glow);
+  if (st === 1) bkHalo(ctx, bx, by + Rv * 0.24, Rv * (0.55 + 0.12 * pul), '255,150,50', (en.heart ? 0.5 : 0.35) * glow);
   ctx.globalCompositeOperation = 'source-over';
   if (en.tilt > 0.3) { ctx.fillStyle = 'rgba(255,170,60,0.8)'; for (let i = 0; i < 9; i++) { const f = (tm * 0.9 + i * 0.13) % 1; ctx.beginPath(); ctx.arc(bx + Math.sin(i * 2.7) * Rv * 0.3 * f, by - Rv * 0.95 - f * Rv * 1.1, 3 * en.tilt, 0, TAU); ctx.fill(); } }   // Funken aus dem Krater
   en.hands.forEach(function(h) { magHandDraw(en, h, ox, oy, Rv, st, tm, handA); nd++; });
@@ -14469,7 +14573,6 @@ function drawMagmaros(g, R, o) {
   else { bkBody(g, 0, R * 0.24, R * 0.22, R * 0.2, '#3a3440', { lt: 0.2, dk: 0.5 }); g.strokeStyle = 'rgba(255,120,30,' + (0.6 + 0.3 * pulse) + ')'; g.lineWidth = R * 0.03; g.lineCap = 'round'; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + 0.4; g.beginPath(); g.moveTo(Math.cos(a) * R * 0.04, R * 0.24 + Math.sin(a) * R * 0.04); g.lineTo(Math.cos(a) * R * 0.2, R * 0.24 + Math.sin(a) * R * 0.18); g.stroke(); } bkHalo(g, 0, R * 0.24, R * 0.12, '255,160,60', 0.5 * pulse); }
   for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { g.fillStyle = '#1a1620'; g.beginPath(); g.moveTo(s * R * (0.74 + k * 0.1), R * (0.0 + k * 0.22)); g.lineTo(s * R * (1.0 + k * 0.1), R * (-0.14 + k * 0.22)); g.lineTo(s * R * (0.8 + k * 0.1), R * (0.16 + k * 0.22)); g.closePath(); g.fill(); bossRim(g, R * 0.2, 0.4); }
   g.fillStyle = 'rgba(255,100,30,0.8)'; for (let i = 0; i < 7; i++) { const f = (t * 0.5 + i * 0.15) % 1; g.beginPath(); g.ellipse((i - 3) * R * 0.3, R * (0.78 + f * 0.18), R * 0.02, R * (0.03 + f * 0.05), 0, 0, TAU); g.fill(); }
-  if (o.part) magTorsoExtra(g, R, o);
 }
 // 7.16 Stapel 4: Lichter der Legenden (im Dunkeln voll gezeichnet, BOSS_GLOW)
 function abyssosGlow(g, R, o) {   // das Auge, die vier Nebenaugen und der Lichtkranz am Rand
