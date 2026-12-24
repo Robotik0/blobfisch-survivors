@@ -24920,7 +24920,7 @@ function lordCome(why) {
     hp: 1000, maxHp: 1000, dps: 0, dealt: 0, lost: 0, num: 0, numT: 0, mv: null, mi: 0, gap: 1.2, lanes: [], waves: [], shots: [], scraps: [], drops: [], say: null, tips: {}, dark: 0, black: 0, bars: 0,
     cam: { x: camera.x, y: camera.y }, beat: 0, beatT: 0, best: 0, hide: false,
     md: -1, suit: false, on: false, pow: 0, toot: 0, ai: 0, aim: [2.4, 0.75], kick: [0, 0], marks: [], beams: [], guards: [],
-    red: false, dk: 0, mk: 1, vis: 1, lit: 0, lied: false, rips: [], hulks: [], tiles: [], walls: [], pings: [], pingT: 0, night: 0, nightTo: 0,
+    red: false, dk: 0, mk: 1, vis: 1, lit: 0, tw: 0, twTo: 0, twT: 1.2, twN: 0, bo: 0, boT: 0, oo: 0, jw: 0, lied: false, rips: [], hulks: [], tiles: [], walls: [], pings: [], pingT: 0, night: 0, nightTo: 0,
     me: { hp: hp, mh: hp, spd: m.spd * (1 + 0.04 * (p.passives.tempo || 0)), dmg: m.dmg * (1 + 0.08 * (p.passives.schlag || 0)), arm: 1 - 0.05 * (p.passives.panzerung || 0), inv: 0, vx: 0, vy: 0, mx: 0, my: 0, sh: 3, shOn: false, tick: 0, flash: 0 } };
   Lord.en = { lord: true, id: ++enemySeq, type: 'lord', name: 'Lord Blobfisch', x: Lord.x, y: Lord.y, r: LB.hit, hp: 1000, maxHp: 1000, dmg: 0, speed: 0, isBoss: true, untouch: true, noContact: true, hitFlash: 0, slowTimer: 0, orbitHitTimer: 0, phase: 1, color: '#d98296' };
   enemies = crowd.concat([Lord.en]);
@@ -25037,7 +25037,7 @@ function lordFight(dt, slime) {
     if (s.t > 5) L.shots.splice(i, 1);
   }
 }
-function lordMoveEnd(rest) { const L = Lord; L.mv = null; L.openTo = 0; L.mood = 0.35; L.flare = 0; L.gap = rest; }
+function lordMoveEnd(rest) { const L = Lord; if (L.red && L.mi % 2) { L.boT = 0.42; lordSfx('heart'); } L.mv = null; L.openTo = 0; L.mood = 0.35; L.flare = 0; L.gap = rest; }
 function lordFlop(dt, h) {                                         // Bauchplatscher: springt aus dem Bild, sein Schatten jagt dich, dann der Aufschlag
   const L = Lord, m = L.mv, F = LB.flop, p = player; m.t += dt * (m.s === 'fall' || m.s === 'rest' ? 1 : m.s === 'lock' ? Math.sqrt(h) : h);
   if (!m.s) { m.s = 'crouch'; L.mood = 1; lordSfx('grunt'); }
@@ -25217,7 +25217,7 @@ function lordGuards(dt, h) {
 // ---------- Phase 3 (LB3): der Dunkle. Das Exoskelett glüht rot, die Maske fällt; er reisst Löcher in andere Blobigames-Welten ----------
 const LORD_ORDER3 = ['fruit', 'tiles', 'arms', 'night', 'ship', 'gulp', 'fruit', 'flop', 'tiles', 'ship', 'guard', 'night'];
 const LORD_DARK = { fruit: lordFruit, ship: lordShip, tiles: lordTiles, night: lordNight };
-const LD = { len: 7.6, red: 0.95, mask: 2.6, shut: 3.15, light: 4.05, jaws: 4.9 };      // Zeiten der Verwandlung: rotes Licht, Maske, Visier zu, Augen an, Kiefer frei
+const LD = { len: 7.6, red: 0.95, mask: 2.6, shut: 3.15, light: 4.05, jaws: 4.9, name: 5.6 };      // Zeiten der Verwandlung: rotes Licht, Maske, Visier zu, Augen an, Kiefer frei
 const LW = {
   fruit: { n: 8, first: 0.65, step: 0.32, r: 56, warn: 1.05, dmg: 12, boomR: 128, fuse: 1.8, boom: 24, half: 250, halfDmg: 8 },
   ship: { n: 2, step: 1.7, len: 320, w: 108, warn: 1.95, dmg: 30, burn: 4.2, tick: 6, embers: 7 },
@@ -25227,7 +25227,7 @@ const LW = {
 function lordSparks(x, y, n, a, b) { for (let j = 0; j < (prefersReducedMotion ? n * 0.3 : n); j++) { const q = Math.random() * 6.28, v = 90 + Math.random() * 260; particles.push({ x: x, y: y, vx: Math.cos(q) * v, vy: Math.sin(q) * v - 60, g: 500, life: 0.5, maxLife: 0.5, color: j % 3 ? a : b, r: 1.6 + Math.random() * 2.4 }); } }
 function lordDark(dt) {                             // dieselbe Figur wird zum Dunklen: Strom aus, rotes Licht von innen, Maske, Stille, Augen, Kiefer
   const L = Lord, t = L.t, was = t - dt, at = function(s){ return was < s && t >= s; }, K = LB.R * L.scale;
-  L.bars = Math.min(1, L.bars + dt * 2.4); L.scale += ((t < LD.len - 0.9 ? 0.84 : 1) - L.scale) * Math.min(1, dt * 2.6); L.flare = t < LD.red ? 0 : 0.7;
+  L.bars = Math.min(1, L.bars + dt * 2.4); const lunge = t > LD.jaws && t < LD.name; L.scale += ((lunge ? (prefersReducedMotion ? 1.15 : 1.75) : t < LD.name ? 0.84 : 1) - L.scale) * Math.min(1, dt * (lunge ? 15 : 3.4));      // aus dem Schwarz schnellt er dir entgegen L.flare = t < LD.red ? 0 : 0.7;
   if (at(0.05)) { L.mood = -1; L.lidTo = 0.7; L.openTo = 0; lordSfx('die'); }
   if (at(LD.red)) { L.mood = 1; L.lidTo = 0.2; }
   [LD.red, 1.5, 2.05].forEach(function(s, i){ if (at(s)) { lordSfx('heart'); legShake(L.x, L.y, 4 + 2 * i); L.sqV += 3; } });
@@ -25237,10 +25237,13 @@ function lordDark(dt) {                             // dieselbe Figur wird zum D
   if (at(LD.shut)) { lordSfx('clang', 1); legShake(L.x, L.y, 9); L.sqV -= 4; for (const s of [-1, 1]) lordSparks(L.x + s * 0.9 * K, L.y - 0.4 * K, 12, '#ff7a4a', '#fff0e0'); }
   if (at(LD.light)) lordSfx('eyes');
   if (at(LD.jaws)) {
-    L.openTo = 1; lordSfx('roar'); legShake(L.x, L.y, 20); lordSplash(L.x, L.y, 1.5); L.sayName = L.at; L.sayWho = 'Dark Blobfisch'; L.sayLine = 'Genug gespielt.';
+    L.openTo = 1; lordSfx('roar'); legShake(L.x, L.y, 20); lordSplash(L.x, L.y, 1.5);
+  }
+  if (at(LD.name)) {
+    L.sayName = L.at; L.sayWho = 'Dark Blobfisch'; L.sayLine = 'Genug gespielt.';
     [['ninja', -3.1, -0.9], ['ship', 3.1, -0.9], ['night', 0, -2.75]].forEach(function(r){ const p = lordInView(L.x + r[1] * K, L.y + r[2] * K, 70); lordRip(r[0], p[0], p[1], r[1] ? 150 : 104, 2.4); });
   }
-  if (at(6.7)) L.openTo = 0;
+  if (at(6.9)) L.openTo = 0;
   if (t >= LD.len) { L.scale = 1; L.openTo = 0; L.mi = 0; L.red = true; L.dk = 1; L.mk = 0; lordStart(L.n); }
 }
 function lordInView(x, y, m) { return [Math.max(camera.x - W / 2 + m, Math.min(camera.x + W / 2 - m, x)), Math.max(camera.y - H / 2 + m, Math.min(camera.y + H / 2 - m, y))]; }
@@ -25414,13 +25417,16 @@ function lordBody(dt) {
   L.md = (L.md === undefined ? -1 : L.md) + (L.mood - (L.md === undefined ? -1 : L.md)) * sm(6); L.fl = (L.fl || 0) + (L.flare - (L.fl || 0)) * sm(4);
   if (L.belly > 0.35) L.belly = Math.max(0.35, L.belly - dt * 0.35); if (L.flash > 0) L.flash -= dt;
   for (let i = 0; i < 2; i++) {                                     // Arme: zielen, sonst hängen sie; beim Schluck greifen sie nach dir
-    const s = i ? 1 : -1, e = lordElbow(s), k = L.mv && L.mv.k, r = k === 'gulp' ? -0.35 : k === 'guard' || LORD_DARK[k] || (L.st === 'dark' && L.t > LD.jaws) ? -1.1 : L.st === 'fake' && L.sag > 0 ? 0.35 : 0.85 + 0.1 * Math.sin(L.at * 1.3 + i * 2), want = k === 'arms' ? Math.atan2(p.y - e.y, p.x - e.x) : s > 0 ? r : Math.PI - r;
+    const s = i ? 1 : -1, e = lordElbow(s), k = L.mv && L.mv.k, r = k === 'gulp' ? -0.35 : k === 'guard' || LORD_DARK[k] || (L.st === 'dark' && L.t > LD.jaws) ? -1.1 : L.st === 'fake' && L.sag > 0 ? 0.35 : (L.red ? 0.1 : 0.85) + 0.1 * Math.sin(L.at * 1.3 + i * 2), want = k === 'arms' ? Math.atan2(p.y - e.y, p.x - e.x) : s > 0 ? r : Math.PI - r;
     L.aim[i] += normalizeAngle(want - L.aim[i]) * sm(7); L.kick[i] = Math.max(0, L.kick[i] - dt * 4);
   }
   if (L.toot > 0) L.toot -= dt * 1.6; if (L.suit) L.pow += (((L.st === 'fake' && L.t < 3.9) || (L.st === 'dark' && L.t < LD.red) ? 0 : 1) - L.pow) * sm(4);
-  if (L.red || L.st === 'dark') {                                   // der Dunkle: Licht im Helm; das Visier ist zu, nur wenn er etwas tut, liegen die Kiefer frei
-    const scene = L.st === 'dark', lit = scene ? L.t > LD.light : !(L.st === 'fake' && L.t < 3.2), open = scene ? L.t < LD.shut - 0.12 || L.t > LD.jaws : L.st !== 'fight' || (L.mv && L.mv.k !== 'flop' && L.mv.k !== 'guard');
-    L.lit += ((lit ? 1 : 0) - L.lit) * sm(9); L.vis = Math.max(0, Math.min(1, L.vis + (open ? 7 : -7) * dt));
+  if (L.red || L.st === 'dark') {                                   // der Dunkle: Licht im Helm; seit der Verwandlung liegen die Kiefer frei
+    const scene = L.st === 'dark', lit = scene ? L.t > LD.light : !(L.st === 'fake' && L.t < 3.2), open = scene ? L.t < LD.shut - 0.12 || L.t > LD.jaws : true;
+    L.boT = Math.max(0, L.boT - dt); L.bo += ((scene ? L.t > 3.2 && L.t < LD.jaws : L.boT > 0) ? 1 - L.bo : -L.bo) * sm(18);      // das Licht geht aus: nur Augen und Zähne bleiben
+    if ((L.twT -= dt) < 0) { const h = bhash(++L.twN * 3.7); L.twTo = L.twTo ? 0 : (h < 0.5 ? -1 : 1) * (0.1 + 0.12 * bhash(L.twN * 1.9)); L.twT = L.twTo ? 0.5 + h : 1.5 + 2.4 * h; }      // der Kopf knickt ruckartig zur Seite
+    L.tw += ((L.st === 'fake' || (scene && L.t < LD.light) ? 0 : L.twTo) - L.tw) * sm(prefersReducedMotion ? 4 : 30);
+    L.jw += ((L.mv ? 0.62 : 0.16 + 0.07 * Math.sin(L.at * 1.5)) - L.jw) * sm(L.mv ? 12 : 5); L.lit += ((lit ? 1 : 0) - L.lit) * sm(9); L.vis = Math.max(0, Math.min(1, L.vis + (open ? 7 : -7) * dt));
   }
   L.night += (L.nightTo - L.night) * sm(3.5); for (let i = L.rips.length - 1; i >= 0; i--) if ((L.rips[i].t += dt) > L.rips[i].d) L.rips.splice(i, 1);
   L.en.x = L.x; L.en.y = L.y; if (L.say && (L.say.t += dt) > L.say.d) L.say = null; if (L.st !== 'enter' && L.st !== 'eat' && L.st !== 'suit' && L.st !== 'dark') L.bars = Math.max(0, L.bars - dt * 1.6);
@@ -25502,22 +25508,22 @@ function lordMusic(dt) {                                           // langsamer 
 // ---------- Bild: Teile einmal in Ruhe gemalt (Einheit = LB.R, Ursprung = Körpermitte), jedes Bild als weiche Masse bewegt ----------
 const lordPics = {};
 // Farbe, in die ein Teil getaucht wird, wenn er zum Dunklen wird (Bild mit der Endung D)
-const LORD_RED = { body: '#7d1024', mantle: '#8c1226', organ: '#c2342c', upper: '#d2283a', claw: '#d2283a', cheek: '#d2283a', brow: '#d2283a', brow1: '#d2283a', crown: '#ff8a5c', hood: '#de2c3c', visor: '#b8202e', jaw0: '#e08478', jaw1: '#e08478', guard: '#ff5a54', trident: '#ff9a80', harp0: '#ff8070', pet: '#ff7a70', shaft: '#ff4a34' };
-function lordTint(c, g, col) {
+const LORD_RED = { body: '#30060f', mantle: '#2e0610', organ: '#42101a', upper: '#6a1420', claw: '#6a1420', cheek: '#74141f', brow: '#74141f', brow1: '#74141f', crown: '#6e2222', hood: '#7c1622', visor: '#5e101b', jaw: '#5e2024', guard: '#ff5a54', trident: '#ff9a80', harp0: '#ff8070', pet: '#ff7a70', shaft: '#ff4a34' };
+function lordTint(c, g, col, rest) {
   const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.1; g.drawImage(o, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(o, 0, 0);
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter'; g.globalAlpha = rest; g.drawImage(o, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(o, 0, 0);
 }
 function lordPic(name) {                            // [Breite, Höhe, Ursprung x, y] in Einheiten
   const red = name.slice(-1) === 'D', base = red ? name.slice(0, -1) : name;
   const S = { body: [2.9, 3.1, 1.45, 1.3], mantle: [4.4, 3.3, 2.2, 1.95], fin: [1.15, 1.25, 0.1, 0.55], nose: [0.8, 0.86, 0.4, 0.24], crown: [1.7, 1.35, 0.85, 1.12], eye: [0.72, 0.72, 0.36, 0.36], shaft: [2, 6, 1, 0], spike0: [1, 2.3, 0.5, 2.05], spike1: [1, 2.3, 0.5, 2.05], spike2: [1, 2.3, 0.5, 2.05], wreck: [2, 2, 1, 1.75],
     organ: [5.4, 2.6, 2.7, 2.3], upper: [1.5, 1.35, 0.6, 0.9], claw: [1.55, 1.1, 0.3, 0.55], cheek: [0.95, 2.85, -0.68, 1.12], brow: [2.8, 1.95, 1.4, 2.05], harp: [1.55, 0.5, 1.42, 0.25], pet: [0.56, 0.4, 0.3, 0.2], guard: [0.68, 0.8, 0.34, 0.46], trident: [0.94, 0.3, 0.42, 0.15],
-    mask: [2.3, 1.45, 1.15, 0.92], hood: [2.7, 0.75, 1.35, 1.22], visor: [2.6, 1.75, 1.3, 0.15], jaw: [2.1, 0.62, 1.05, 0.2], rip: [2, 2.2, 1, 1.1], hull: [4.1, 1.9, 2, 1.2], fruit: [0.66, 0.74, 0.33, 0.42], half: [0.56, 0.42, 0.28, 0.14], bomb: [0.52, 0.66, 0.26, 0.4] }[base.replace(/^(wreck|harp|brow|jaw|rip|fruit|half)\d/, '$1')];
+    mask: [2.3, 1.45, 1.15, 0.92], hood: [2.7, 0.75, 1.35, 1.22], visor: [2.6, 1.75, 1.3, 0.15], jaw: [2.1, 0.62, 1.05, 0.2], teeth: [2.1, 1.7, 1.05, 0.6], rip: [2, 2.2, 1, 1.1], hull: [4.1, 1.9, 2, 1.2], fruit: [0.66, 0.74, 0.33, 0.42], half: [0.56, 0.42, 0.28, 0.14], bomb: [0.52, 0.66, 0.26, 0.4] }[base.replace(/^(wreck|harp|brow|rip|fruit|half|teeth)\d/, '$1')];
   const bk = Math.max(0.5, Math.min(2, Math.round(DPR * ZOOM * (Lord && Lord.scale > 1.2 ? 1.25 : 1) * 4) / 4)) * (base === 'shaft' ? 0.3 : 1);
   let e = lordPics[name];
   if (!e || (e.bk < bk && base !== 'shaft')) {
     const c = document.createElement('canvas'), k = LB.R * bk; c.width = Math.ceil(S[0] * k); c.height = Math.ceil(S[1] * k);
     const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, S[2] * k, S[3] * k); g.lineCap = g.lineJoin = 'round';
-    LORD_PAINT[base.replace(/\d/, '')](g, +base.slice(-1) || 0); if (red) lordTint(c, g, LORD_RED[base]);
+    LORD_PAINT[base.replace(/\d/, '')](g, +base.slice(-1) || 0); if (red) lordTint(c, g, LORD_RED[base], /^(guard|trident|harp0|pet|shaft)$/.test(base) ? 0.1 : 0.035);
     e = lordPics[name] = { c: c, bk: bk, w: S[0], h: S[1], ox: S[2], oy: S[3] };
   }
   return e;
@@ -25703,7 +25709,7 @@ const LORD_PAINT = {
   // ---- Der Dunkle (Phase 3): Maske, Haube mit Sehschlitz, Visier und Kiefer nach dem Dark Blobfisch aus Blobfish Defence 2, hier nass und schattiert
   mask: function(g) {                               // das zerknitterte Gesicht, von innen rot beleuchtet; die Augen dahinter leben
     const P = [[-1.08, -0.86], [1.08, -0.86], [1.1, 0.02], [0.74, 0.3], [0.34, 0.4], [0, 0.45], [-0.34, 0.4], [-0.74, 0.3], [-1.1, 0.02]], poly = function(Q){ g.beginPath(); Q.forEach(function(p, i){ g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.closePath(); };
-    poly(P); let q = g.createRadialGradient(0, -0.5, 0.04, 0, -0.36, 1.15); q.addColorStop(0, '#ffdccf'); q.addColorStop(0.16, '#ff7a5e'); q.addColorStop(0.42, '#c3202a'); q.addColorStop(0.72, '#610a18'); q.addColorStop(1, '#1c0208'); g.fillStyle = q; g.fill();
+    poly(P); let q = g.createRadialGradient(0, -0.5, 0.04, 0, -0.36, 1.15); q.addColorStop(0, '#d8553f'); q.addColorStop(0.14, '#a3202a'); q.addColorStop(0.4, '#5c0d18'); q.addColorStop(0.7, '#26040c'); q.addColorStop(1, '#0a0004'); g.fillStyle = q; g.fill();
     g.save(); poly(P); g.clip();
     const F = [[[0, -0.86], [0.34, -0.6], [0, -0.16], '0,0,0', 0.05], [[0, -0.86], [-0.34, -0.6], [0, -0.16], '255,190,170', 0.2], [[0.34, -0.6], [0.2, -0.3], [0, -0.16], '60,0,8', 0.35], [[-0.34, -0.6], [-0.2, -0.3], [0, -0.16], '255,170,150', 0.14], [[0, -0.16], [0.42, 0.06], [0, 0.45], '30,0,6', 0.5], [[0, -0.16], [-0.42, 0.06], [0, 0.45], '255,120,100', 0.16], [[0.42, 0.06], [0.74, 0.3], [0, 0.45], '20,0,4', 0.38], [[-0.42, 0.06], [-0.74, 0.3], [0, 0.45], '60,0,8', 0.25], [[0.42, 0.06], [1.1, 0.02], [0.74, 0.3], '255,80,70', 0.12], [[-0.42, 0.06], [-1.1, 0.02], [-0.74, 0.3], '0,0,0', 0.3], [[0.34, -0.6], [1.08, -0.86], [0.9, -0.5], '255,130,110', 0.14], [[-0.34, -0.6], [-1.08, -0.86], [-0.9, -0.5], '0,0,0', 0.22]];
     F.forEach(function(f){ poly(f.slice(0, 3)); g.fillStyle = 'rgba(' + f[3] + ',' + f[4] + ')'; g.fill(); });
@@ -25713,13 +25719,12 @@ const LORD_PAINT = {
     g.strokeStyle = 'rgba(255,214,200,0.3)'; g.lineWidth = 0.008; g.beginPath(); for (let i = 0; i < 9; i++) { const x = (bhash(i * 3.3) - 0.5) * 1.9, y = -0.7 + bhash(i * 6.1) * 0.95; g.moveTo(x, y); g.lineTo(x + 0.12, y - 0.06 - 0.06 * bhash(i)); } g.stroke();
     for (const s of [-1, 1]) {                      // Augenlöcher mit schwarzen Tränen, darüber eine böse Falte
       q = g.createRadialGradient(s * 0.56, -0.22, 0.05, s * 0.56, -0.2, 0.5); q.addColorStop(0, 'rgba(12,0,4,0.85)'); q.addColorStop(1, 'rgba(12,0,4,0)'); g.fillStyle = q; g.fillRect(s * 0.56 - 0.5, -0.7, 1, 1);
-      g.beginPath(); [[0.4, 0.3, 0.03], [0.52, 0.36, 0.045], [0.66, 0.24, 0.035], [0.76, 0.14, 0.024]].forEach(function(d, i){ g.moveTo(s * d[0], -0.1); g.quadraticCurveTo(s * (d[0] + 0.03 * (i % 2 ? 1 : -1)), d[1] * 0.4, s * d[0], d[1]); }); g.strokeStyle = 'rgba(10,0,4,0.85)'; g.lineWidth = 0.034; g.stroke(); g.save(); g.translate(-0.012, 0); g.strokeStyle = 'rgba(255,130,110,0.4)'; g.lineWidth = 0.007; g.stroke(); g.restore();
-      poly([[0.17, -0.2], [0.42, -0.35], [0.94, -0.5], [0.86, -0.2], [0.7, -0.06], [0.34, -0.05]].map(function(p){ return [s * p[0], p[1]]; })); g.fillStyle = '#050003'; g.fill(); g.strokeStyle = 'rgba(255,96,76,0.55)'; g.lineWidth = 0.014; g.stroke();
+      g.beginPath(); [[0.36, 0.36, 0.03], [0.48, 0.42, 0.045], [0.67, 0.34, 0.035], [0.86, 0.2, 0.024]].forEach(function(d, i){ g.moveTo(s * d[0], -0.1); g.quadraticCurveTo(s * (d[0] + 0.03 * (i % 2 ? 1 : -1)), d[1] * 0.4, s * d[0], d[1]); }); g.strokeStyle = 'rgba(10,0,4,0.85)'; g.lineWidth = 0.034; g.stroke(); g.save(); g.translate(-0.012, 0); g.strokeStyle = 'rgba(255,130,110,0.4)'; g.lineWidth = 0.007; g.stroke(); g.restore();
+      poly([[0.13, -0.25], [0.42, -0.36], [0.98, -0.56], [1.0, -0.2], [0.9, 0.04], [0.8, -0.01], [0.68, 0.16], [0.58, 0.07], [0.46, 0.13], [0.36, 0.0], [0.24, -0.02]].map(function(p){ return [s * p[0], p[1]]; })); g.fillStyle = '#050003'; g.fill(); g.strokeStyle = 'rgba(255,96,76,0.55)'; g.lineWidth = 0.014; g.stroke();
       poly([[1.1, -0.74], [0.72, -0.66], [0.3, -0.45], [0.08, -0.17], [0.42, -0.31], [0.98, -0.47]].map(function(p){ return [s * p[0], p[1]]; })); q = g.createLinearGradient(s * 0.1, -0.2, s * 1.05, -0.7); q.addColorStop(0, '#d8303a'); q.addColorStop(0.5, '#6d0c1a'); q.addColorStop(1, '#22030a'); g.fillStyle = q; g.fill(); g.strokeStyle = '#0a0004'; g.lineWidth = 0.03; g.stroke();
       g.beginPath(); g.moveTo(s * 0.98, -0.7); g.lineTo(s * 0.7, -0.62); g.lineTo(s * 0.32, -0.42); g.strokeStyle = 'rgba(255,190,170,0.75)'; g.lineWidth = 0.014; g.stroke();
     }
-    bossGloss(g, -0.5, 0.12, 0.3, 0.32, '255,190,176'); bossGloss(g, 0.24, -0.62, 0.24, 0.4, '255,240,230');
-    g.fillStyle = 'rgba(255,240,234,0.7)'; [[-0.62, 0.06, 0.07, 0.014, -0.25], [-0.2, 0.27, 0.05, 0.012, 0.2], [0.13, -0.68, 0.05, 0.013, -0.6]].forEach(function(e){ g.beginPath(); g.ellipse(e[0], e[1], e[2], e[3], e[4], 0, 6.2832); g.fill(); });
+    bossGloss(g, 0.24, -0.62, 0.22, 0.2, '255,200,180');
     g.restore(); poly(P); g.strokeStyle = '#0a0004'; g.lineWidth = 0.05; g.stroke();
   },
   hood: function(g) {                               // Helmrahmen über der Stirn, darin der Sehschlitz (sein Licht kommt lebendig dazu)
@@ -25734,9 +25739,13 @@ const LORD_PAINT = {
     g.lineCap = 'round'; g.beginPath(); [[0.5, 0.64], [0.44, 0.78], [0.38, 0.92]].forEach(function(l){ g.moveTo(-l[0], l[1] - 0.03); g.quadraticCurveTo(0, l[1] + 0.05, l[0], l[1] - 0.03); }); g.strokeStyle = 'rgba(190,220,240,0.35)'; g.lineWidth = 0.085; g.stroke(); g.strokeStyle = '#05030c'; g.lineWidth = 0.06; g.stroke();
     for (const s of [-1, 1]) [[0.98, 0.2], [1.04, 0.6], [0.9, 0.98], [0.42, 1.28]].forEach(function(p){ lordRivet(g, s * p[0], p[1], 0.027); }); bossGloss(g, -0.72, 0.5, 0.3, 0.5, '226,250,255');
   },
-  jaw: function(g, v) {                             // 0 Oberkiefer · 1 Unterkiefer: blankes Metall mit Kolben
-    const P = v ? [[-0.92, -0.12], [-0.74, 0.02], [-0.4, 0.06], [0, 0.08], [0.4, 0.06], [0.74, 0.02], [0.92, -0.12], [0.9, 0.14], [0.6, 0.3], [0, 0.36], [-0.6, 0.3], [-0.9, 0.14]] : [[-0.96, 0.02], [-0.5, -0.02], [0, 0], [0.5, -0.02], [0.96, 0.02], [0.92, 0.26], [0.6, 0.24], [0.3, 0.27], [0, 0.28], [-0.3, 0.27], [-0.6, 0.24], [-0.92, 0.26]];
-    lordPlate(g, P, v ? [0, -0.1, 0, 0.36] : [0, 0, 0, 0.3], 0.045, true); for (const s of [-1, 1]) { [0.2, 0.5].forEach(function(x){ lordRivet(g, s * x, v ? 0.2 : 0.12, 0.026); }); g.beginPath(); g.arc(s * 0.84, v ? 0.02 : 0.14, 0.085, 0, 6.2832); g.fillStyle = '#6d8098'; g.fill(); g.strokeStyle = '#0a0612'; g.lineWidth = 0.03; g.stroke(); lordRivet(g, s * 0.84, v ? 0.02 : 0.14, 0.03); }
+  teeth: function(g, v) {                           // 0 oben · 1 unten: lang, krumm, keiner wie der andere
+    if (v) for (let i = 0; i < 12; i++) { const u = (i + 0.5) / 6 - 1, h = bhash(i * 2.7 + 9); lordShard(g, u * 0.8, 0.06 - 0.12 * u * u, 0.05 + 0.02 * h, -(0.14 + 0.24 * h * h + 0.1 * (i % 2)), (h - 0.5) * 0.14 - u * 0.05); }
+    else for (let i = 0; i < 13; i++) { const u = i / 6 - 1, h = bhash(i * 5.1 + 3); lordShard(g, u * 0.86, 0.37 - 0.32 * u * u, 0.045 + 0.028 * h, 0.17 + 0.28 * h * h + 0.13 * (i % 2 ? 0 : 1) * (1 - 0.6 * u * u), (h - 0.5) * 0.16 - u * 0.06); }
+  },
+  jaw: function(g) {                                // Unterkiefer mit Kolben
+    lordPlate(g, [[-0.92, -0.12], [-0.74, 0.02], [-0.4, 0.06], [0, 0.08], [0.4, 0.06], [0.74, 0.02], [0.92, -0.12], [0.9, 0.14], [0.6, 0.3], [0, 0.36], [-0.6, 0.3], [-0.9, 0.14]], [0, -0.1, 0, 0.36], 0.045, true);
+    for (const s of [-1, 1]) { [0.2, 0.5].forEach(function(x){ lordRivet(g, s * x, 0.2, 0.026); }); g.beginPath(); g.arc(s * 0.84, 0.02, 0.085, 0, 6.2832); g.fillStyle = '#6d8098'; g.fill(); g.strokeStyle = '#0a0612'; g.lineWidth = 0.03; g.stroke(); lordRivet(g, s * 0.84, 0.02, 0.03); }
   },
   rip: function(g, v) {                             // was man durch die Löcher sieht: 0 Ninja · 1 Five Nights at Blobis · 2 Destructor
     const lin = function(y0, y1, C){ const q = g.createLinearGradient(0, y0, 0, y1); C.forEach(function(c, i){ q.addColorStop(i / (C.length - 1), c); }); return q; };
@@ -25833,7 +25842,7 @@ function lordCrackDraw(L, red) {                    // red: auf der Maske, Glut 
 }
 // g ist schon auf Einheiten (LB.R) gestellt, Ursprung = Körpermitte. wl: Wasserlinie (Einheiten), darunter ist nichts zu sehen
 function lordFigure(L, o, md) {
-  const t = L.at, sag = L.sag, fl = L.fl || 0, look = L.look, ql = GFX.ql, hurt = 1 - L.hp / L.maxHp;
+  const t = L.at, sag = L.sag, fl = L.fl || 0, look = L.look, ql = GFX.ql, hurt = 1 - L.hp / L.maxHp; L.oo = Math.max(o, L.jw * L.vis) * (1 - L.mk); if (L.dk > 0) lordLegs(L);
   // Mantel
   ctx.save(); ctx.translate(0, 0.12 + sag * 0.3); ctx.scale(0.86 + 0.16 * fl + 0.014 * Math.sin(t * 1.4) - sag * 0.12, 0.84 + 0.2 * fl + 0.018 * Math.sin(t * 1.4 + 1) - sag * 0.34); ctx.rotate(Math.sin(t * 0.9) * 0.018); lordPut('mantle'); ctx.restore();
   lordSuitBack(L);
@@ -25866,10 +25875,10 @@ function lordFigure(L, o, md) {
   // Nase
   ctx.save(); ctx.translate(lordShift(0.1) * 1.7 + look.x * 0.03 + L.lean * 0.1, -0.12 - o * 0.27 + sag * 0.1); ctx.rotate(Math.sin(t * 2.1 - 0.9) * 0.05 + L.sq * 0.1 * Math.sin(t * 15)); ctx.scale(1 + 0.12 * L.sq - 0.05 * o, 1 - 0.2 * L.sq + sag * 0.16 - 0.1 * o); lordPut('nose'); ctx.restore();
   lordEyes(L, md, o); ctx.restore(); }
-  lordSuitBrow(L); if (L.mk < 1) lordHood(L);
+  ctx.save(); lordHead(L); lordSuitBrow(L); ctx.restore(); if (L.mk < 1) lordHood(L);
   // Krone
-  ctx.save(); ctx.translate(lordShift(-0.9) + 0.01 - sag * 0.12, -0.97 - 0.13 * (1 - L.mk) + sag * 0.1 + L.sq * 0.05); ctx.rotate(-0.05 + L.sq * 0.12 * Math.sin(t * 13) - sag * 0.24 + L.lean * 0.05); lordPut('crown');
-  ctx.globalCompositeOperation = 'lighter'; const pw = (0.5 + 0.5 * Math.sin(t * 2.7)) * (1 - sag); bkHalo(ctx, 0, 0.09, 0.3, lordPow(), 0.35 + 0.4 * pw); bkHalo(ctx, 0.015, -0.93, 0.34, L.dk > 0.5 ? '255,150,110' : '190,246,255', 0.4 + 0.35 * pw); ctx.restore();
+  ctx.save(); lordHead(L); ctx.translate(lordShift(-0.9) + 0.01 - sag * 0.12, -0.97 - 0.13 * (1 - L.mk) + sag * 0.1 + L.sq * 0.05); ctx.rotate(-0.05 + L.sq * 0.12 * Math.sin(t * 13) - sag * 0.24 + L.lean * 0.05); lordPut('crown');
+  ctx.globalCompositeOperation = 'lighter'; const pw = (0.5 + 0.5 * Math.sin(t * 2.7)) * (1 - sag); bkHalo(ctx, 0, 0.09, 0.3, lordPow(), 0.35 + 0.4 * pw); bkHalo(ctx, 0.015, -0.93, 0.34, L.dk > 0.5 ? '255,60,40' : '190,246,255', (0.4 + 0.35 * pw) * (1 - 0.6 * L.dk)); ctx.restore();
   if ((L.hurt > 0 && ql < 4) || L.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = L.flash > 0 ? 0.6 : 0.16; lordPut('body'); ctx.restore(); }
 }
 // ---------- Bild des Exoskeletts: L.pow = Strom (0 bis 1), beim falschen Tod geht er aus ----------
@@ -25893,7 +25902,7 @@ function lordSuitFront(L) {                         // vor dem Körper, hinter M
     const j = s > 0 ? 1 : 0, bob = 0.03 * Math.sin(L.at * 1.7 + s) + L.sag * 0.22, k = L.kick[j], a = s > 0 ? L.aim[1] : Math.PI - L.aim[0], q = lordSuitAt(1 + j); if (!q) return;
     ctx.save(); ctx.translate(s * 1.32 + q[0], 0.12 + bob + q[1]); ctx.rotate(q[2]); ctx.scale(s, 1); ctx.rotate(-0.35 + L.sag * 0.5);
     if (!claw) lordPut('upper'); else {
-      ctx.translate(0.68, 0.02); ctx.rotate(0.35 - L.sag * 0.5 + (L.suit ? a : 0.7)); ctx.translate(-0.13 * k, 0); lordPut('claw');
+      ctx.translate(0.68, 0.02); ctx.rotate(0.35 - L.sag * 0.5 + (L.suit ? a : 0.7)); ctx.translate(-0.13 * k, 0); if (L.dk > 0) lordTalons(L, s); lordPut('claw');
       if (pw > 0.02) { lordGlow([[[0.2, -0.11], [0.25, 0.11]], [[0.3, -0.11], [0.35, 0.11]], [[0.4, -0.11], [0.45, 0.11]]], pw); const c = L.mv && L.mv.k === 'arms' && L.mv.s === 'warn' ? Math.min(1, L.mv.t / 0.85) : 0; ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, 0.84, 0, 0.24 + 0.3 * c + 0.4 * k, c || k > 0.1 ? '255,150,190' : lordPow(), Math.min(1, 0.5 * pw + c * 0.5 + k)); }
     }
     ctx.restore();
@@ -25962,32 +25971,64 @@ function lordWeaponSign(L, ox, oy) {                // welche deiner Waffen jetz
 
 // ---------- Bild des Dunklen (Phase 3). L.dk: rotes Licht 0 bis 1 · L.mk: Maske 1 = noch weg, 0 = sitzt · L.vis: Visier 0 = zu, 1 = unten · L.lit: Licht in Schlitz und Augen ----------
 const lordPow = function(){ return Lord.dk > 0.5 ? '255,84,60' : '110,225,255'; };
-function lordHelm(L, o) {                           // Gesicht des Dunklen, vor dem Körper und hinter Wangen und Armen
-  const t = L.at, sag = L.sag, lit = L.lit * (0.86 + 0.14 * Math.sin(t * 3.1)), up = 0.17 * o, lo = 0.84 + 0.2 * o + (L.st === 'eat' || o > 0.5 ? Math.sin(t * 34) * 0.012 : 0), drop = -L.mk * 3.3 + sag * 0.09;
-  if (L.mk <= 0) {
-    ctx.beginPath(); ctx.moveTo(-1.0, 0.1); ctx.lineTo(1.0, 0.1); ctx.lineTo(1.04, 0.8); ctx.lineTo(0.7, 1.36); ctx.lineTo(-0.7, 1.36); ctx.lineTo(-1.04, 0.8); ctx.closePath(); let q = ctx.createRadialGradient(0, 0.74, 0.03, 0, 0.74, 0.95); q.addColorStop(0, '#4a0410'); q.addColorStop(0.5, '#1c0208'); q.addColorStop(1, '#030001'); ctx.fillStyle = q; ctx.fill();
-    ctx.save(); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, 0, 0.72, 0.4 + 0.5 * o, '255,60,30', (0.2 + 0.6 * o) * L.lit); if ((L.mv && L.mv.k === 'gulp') || L.st === 'eat') lordVortex(0, 0.72, 0.86, 0.75, '255,120,70', '255,60,90'); ctx.restore();
-    const spike = function(i, y, l, dir) { const u = (i - 4) / 4, x = u * 0.7 * (1 - 0.06 * o), w = 0.05, tx = x - u * 0.05, z = ctx.createLinearGradient(0, y, 0, y + dir * l); z.addColorStop(0, '#5a1a20'); z.addColorStop(0.45, '#d98a80'); z.addColorStop(1, '#fff2ea'); ctx.beginPath(); ctx.moveTo(x - w, y); ctx.lineTo(x + w, y); ctx.lineTo(tx + 0.012, y + dir * l); ctx.lineTo(tx - 0.012, y + dir * l); ctx.closePath(); ctx.fillStyle = z; ctx.fill(); ctx.strokeStyle = '#0a0004'; ctx.lineWidth = 0.02; ctx.stroke(); };
-    ctx.save(); ctx.translate(0, lo); lordPut('jaw1'); for (let i = 0; i < 9; i++) spike(i, 0.05 - 0.012 * (i - 4) * (i - 4) * 0.35, 0.2 + 0.06 * bhash(i * 2.7) + 0.08 * o, -1); ctx.restore();
-    ctx.save(); ctx.translate(0, 0.36 - up); lordPut('jaw0'); for (let i = 0; i < 9; i++) spike(i, 0.25, 0.19 + 0.07 * bhash(i * 5.1) + 0.12 * o, 1); ctx.restore();
-  }
-  ctx.save(); ctx.translate(lordShift(-0.3) * 0.5, drop - up); ctx.rotate(sag * 0.05); lordPut('mask');
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; if (lit > 0.02) bkHalo(ctx, 0, -0.5, 0.62, '255,120,90', 0.5 * lit); ctx.restore();
-  const cl = Math.max(0, 1 - Math.min(1, L.lid) * 1.05) * Math.min(1, L.lit * 1.4);
-  for (const s of [-1, 1]) {                        // die Augen darin: stumpf, nass und viel zu klein. Sie folgen dir
-    const ex = s * 0.56 + L.look.x * 0.035, ey = -0.2 + L.look.y * 0.02; ctx.save(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, ex, ey, 0.36, '255,70,40', 0.75 * L.lit); ctx.restore(); if (cl < 0.04) continue;
-    ctx.save(); ctx.translate(ex, ey); ctx.rotate(-s * 0.16); ctx.beginPath(); ctx.ellipse(0, 0, 0.15, 0.082 * cl, 0, 0, 6.2832); ctx.fillStyle = '#e8b8a4'; ctx.fill(); ctx.clip(); ctx.strokeStyle = 'rgba(180,14,30,0.8)'; ctx.lineWidth = 0.011; ctx.beginPath(); for (const d of [-1, 1]) { ctx.moveTo(d * 0.15, -0.02); ctx.lineTo(d * 0.07, 0.008); ctx.moveTo(d * 0.14, 0.035); ctx.lineTo(d * 0.08, 0.02); } ctx.stroke();
-    ctx.translate(L.look.x * 0.07, L.look.y * 0.026); ctx.fillStyle = '#7a0a14'; ctx.beginPath(); ctx.arc(0, 0, 0.056, 0, 6.2832); ctx.fill(); ctx.fillStyle = '#050002'; ctx.beginPath(); ctx.arc(0, 0, 0.032, 0, 6.2832); ctx.fill(); ctx.fillStyle = '#ffe8dc'; ctx.beginPath(); ctx.arc(-0.017, -0.019, 0.0125, 0, 6.2832); ctx.fill(); ctx.restore();
+function lordHead(L) { ctx.translate(0, 0.5); ctx.rotate(L.tw * (1 - L.mk)); ctx.translate(0, -0.5 - 0.34 * L.oo); }      // Oberkopf: knickt und klappt beim Öffnen hoch
+function lordStare(L, a) {                          // keine Augen mehr, nur zwei Glutpunkte tief in den Höhlen, die dich nicht loslassen
+  const t = L.at, on = L.lit * a, h = bhash(Math.floor(t * 11)), fl = h > 0.93 ? 0.35 : 1; if (on < 0.03) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const s of [-1, 1]) {
+    const x = s * 0.57 + L.look.x * 0.15, y = -0.17 + L.look.y * 0.07, r = s > 0 ? 0.05 : 0.041;
+    bkHalo(ctx, x, y, 0.4, '255,24,14', 0.75 * on * fl); bkHalo(ctx, x, y, 0.15, '255,120,70', on * fl);
+    ctx.globalAlpha = on * fl; ctx.strokeStyle = 'rgba(255,50,30,0.55)'; ctx.lineWidth = 0.016; ctx.beginPath(); ctx.moveTo(x - 0.2, y + s * 0.035); ctx.lineTo(x + 0.2, y - s * 0.035); ctx.stroke();
+    ctx.fillStyle = '#fff3e6'; ctx.beginPath(); ctx.ellipse(x, y, r * 0.72, r * 1.25, s * 0.2, 0, 6.2832); ctx.fill();
   }
   ctx.restore();
+}
+function lordShard(g, x, y, w, l, lean) {         // ein Zahn: krummer Splitter aus blankem Metall, eine Seite im Schatten
+  const q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, '#1c0308'); q.addColorStop(0.4, '#7c4a48'); q.addColorStop(1, '#ffeee0');
+  g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x - w * 0.5 + lean * 0.2, y + l * 0.55, x + lean, y + l); g.quadraticCurveTo(x + w * 0.9 + lean * 0.4, y + l * 0.45, x + w, y); g.closePath(); g.fillStyle = q; g.fill(); g.strokeStyle = '#080002'; g.lineWidth = 0.018; g.stroke();
+  g.beginPath(); g.moveTo(x + w, y); g.quadraticCurveTo(x + w * 0.9 + lean * 0.4, y + l * 0.45, x + lean, y + l); g.lineTo(x + w * 0.1 + lean * 0.3, y + l * 0.2); g.closePath(); g.fillStyle = 'rgba(20,0,6,0.5)'; g.fill();
+  g.beginPath(); g.moveTo(x - w * 0.8, y + l * 0.1); g.quadraticCurveTo(x - w * 0.5 + lean * 0.2, y + l * 0.55, x + lean, y + l); g.strokeStyle = 'rgba(255,96,60,0.75)'; g.lineWidth = 0.012; g.stroke();
+}
+function lordTeeth(L, a) {                          // oben hängen sie an der Maske, unten stehen sie im Kiefer; weit offen werden sie länger
+  const o = L.oo, ga = ctx.globalAlpha, jit = L.st === 'eat' || o > 0.5 ? Math.sin(L.at * 34) * 0.012 : 0; ctx.globalAlpha = ga * a;
+  ctx.save(); ctx.translate(0, 0.82 + 0.16 * o + jit); if (a === 1) lordPut('jaw'); ctx.scale(1, 0.8 + 0.5 * o); lordPut('teeth1'); ctx.restore();
+  ctx.save(); lordHead(L); ctx.translate(0, 0.25); ctx.scale(1, 0.85 + 0.5 * o); ctx.translate(0, -0.25); lordPut('teeth0'); ctx.restore(); ctx.globalAlpha = ga;
+}
+function lordMaw(L) {                               // Schlund: ein Mahlwerk aus zwei Klingenringen vor der Glut
+  const t = L.at, o = L.oo, top = 0.14 - 0.36 * o, cy = 0.68 - 0.14 * o, pull = (L.mv && L.mv.k === 'gulp') || L.st === 'eat';
+  ctx.beginPath(); ctx.moveTo(-1.02, top); ctx.lineTo(1.02, top); ctx.lineTo(1.04, 0.8); ctx.lineTo(0.7, 1.36); ctx.lineTo(-0.7, 1.36); ctx.lineTo(-1.04, 0.8); ctx.closePath(); ctx.fillStyle = '#050001'; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, 0, cy, 0.62 + 0.4 * o, '255,34,14', (0.45 + 0.5 * o) * L.lit); bkHalo(ctx, 0, cy, 0.26 + 0.2 * o, '255,170,90', (0.3 + 0.6 * o) * L.lit); if (pull) lordVortex(0, cy, 0.86, 0.75, '255,120,70', '255,60,90'); ctx.globalCompositeOperation = 'source-over';
+  ctx.translate(0, cy); ctx.scale(1, 0.62 + 0.24 * o);
+  [[9, 0.78, 0.4, 0.8], [7, 0.5, 0.22, -1.3]].forEach(function(r){ const v = t * r[3] * (pull ? 3.5 : 1); ctx.beginPath(); for (let i = 0; i < r[0]; i++) { const a = v + i / r[0] * 6.2832, b = 0.62 * 3.1416 / r[0]; ctx.moveTo(Math.cos(a - b) * r[1], Math.sin(a - b) * r[1]); ctx.lineTo(Math.cos(a + b * 1.5) * r[2], Math.sin(a + b * 1.5) * r[2]); ctx.lineTo(Math.cos(a + b) * r[1], Math.sin(a + b) * r[1]); } ctx.fillStyle = '#0c0104'; ctx.fill(); ctx.strokeStyle = 'rgba(255,70,40,' + 0.6 * L.lit + ')'; ctx.lineWidth = 0.012; ctx.stroke(); });
+  ctx.restore();
+}
+function lordLegs(L) {                              // aus dem Rücken: sechs schwarze Gliederbeine, die sich um dich legen
+  const k = L.red ? 1 : L.st === 'dark' ? Math.max(0, Math.min(1, (L.t - LD.jaws) / 0.28)) : 0, t = L.at; if (k <= 0) return; ctx.save(); ctx.lineWidth = 0.024;
+  const seg = function(a, b, w, v){ const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d; ctx.beginPath(); ctx.moveTo(a[0] + nx * w, a[1] + ny * w); ctx.quadraticCurveTo((a[0] + b[0]) / 2 + nx * w * 1.5, (a[1] + b[1]) / 2 + ny * w * 1.5, b[0] + nx * v, b[1] + ny * v); ctx.lineTo(b[0] - nx * v, b[1] - ny * v); ctx.lineTo(a[0] - nx * w, a[1] - ny * w); ctx.closePath(); const q = ctx.createLinearGradient(0, a[1], 0, b[1]); q.addColorStop(0, a[2] || '#1c050b'); q.addColorStop(1, b[2] || '#5a111b'); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = '#080002'; ctx.stroke(); };
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const p = Math.max(0, Math.sin(t * 1.1 + i * 2.1 + s)), up = p * p * p * p * 0.34 + (L.fl || 0) * 0.12, sw = 0.05 * Math.sin(t * 1.7 + i + s), B = [s * 0.8, -0.3 + 0.24 * i], N = [s * (1.86 + 0.34 * i + sw) * (1 - 0.08 * L.sag), -1.62 + 0.72 * i - up + 0.5 * L.sag], T = [s * (2.72 + 0.22 * i + sw * 2), -0.42 + 0.72 * i - up * 1.7 + 0.35 * L.sag], m = function(P){ return [B[0] + (P[0] - B[0]) * k, B[1] + (P[1] - B[1]) * k]; }, n = m(N), e = m(T); e.push('#d99a88');
+    seg(n, e, 0.11, 0.006); seg(B, n, 0.15, 0.1); ctx.beginPath(); ctx.arc(n[0], n[1], 0.12, 0, 6.2832); ctx.fillStyle = '#4a0f18'; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(n[0] - 0.05 * s, n[1] - 0.07); ctx.lineTo(n[0] + 0.12 * s, n[1] - 0.3); ctx.lineTo(n[0] + 0.08 * s, n[1] - 0.02); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+function lordTalons(L, s) {                         // zwei lange Sensen statt runder Zangen
+  const k = L.dk, w = 0.06 * Math.sin(L.at * 2.3 + s * 2); ctx.lineWidth = 0.026;
+  for (const d of [-1, 1]) { const x = 1 + 1.02 * k, y = d * (0.1 + w), q = ctx.createLinearGradient(0.7, 0, x, 0); q.addColorStop(0, '#22060c'); q.addColorStop(0.5, '#6e2a2c'); q.addColorStop(1, '#ffe4d6'); ctx.beginPath(); ctx.moveTo(0.5, d * 0.1); ctx.bezierCurveTo(0.8, d * 0.66, 1.45, d * 0.8, x, y); ctx.bezierCurveTo(1.5, d * 0.46, 1.1, d * 0.38, 0.8, d * 0.12); ctx.closePath(); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = '#080002'; ctx.stroke(); }
+}
+function lordHelm(L, o) {                           // Gesicht des Dunklen, vor dem Körper und hinter Wangen und Armen
+  const t = L.at, sag = L.sag, lit = L.lit * (0.86 + 0.14 * Math.sin(t * 3.1));
+  if (L.mk <= 0 && L.vis > 0.01) { lordMaw(L); lordTeeth(L, 1); }
+  ctx.save(); lordHead(L); ctx.translate(lordShift(-0.3) * 0.5, -L.mk * 3.3 + sag * 0.09); ctx.rotate(sag * 0.05); lordPut('mask');
+  if (lit > 0.02) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, 0, -0.5, 0.5, '255,60,40', 0.3 * lit); ctx.restore(); }
+  lordStare(L, 1); ctx.restore();
   if (L.mk <= 0) {
-    ctx.save(); ctx.translate(0, L.vis * 0.96 + sag * 0.06); ctx.rotate(sag * 0.13); lordPut('visor'); if (lit > 0.02) lordGlow([[[-0.5, 0.61], [0, 0.65], [0.5, 0.61]], [[-0.44, 0.75], [0, 0.79], [0.44, 0.75]], [[-0.38, 0.89], [0, 0.93], [0.38, 0.89]]], lit * (1 - L.vis)); ctx.restore();
+    ctx.save(); ctx.translate(0, L.vis * 0.96 + sag * 0.06); ctx.rotate(sag * 0.13); lordPut('visor'); if (lit > 0.02) lordGlow([[[-0.5, 0.61], [0, 0.65], [0.5, 0.61]], [[-0.44, 0.75], [0, 0.79], [0.44, 0.75]], [[-0.38, 0.89], [0, 0.93], [0.38, 0.89]]], 0.3 * lit * (1 - L.vis)); ctx.restore();
     if (1 - L.hp / L.maxHp > 0.2) lordCrackDraw(L, true);
   }
 }
 function lordHood(L) {                              // zuletzt: der Rahmen mit dem weissen Schlitz
-  const lit = L.lit * (0.9 + 0.1 * Math.sin(L.at * 4.3)); ctx.save(); ctx.translate(lordShift(-0.8), -L.mk * 3.3 + L.sag * 0.1); ctx.rotate(L.sag * 0.05); lordPut('hood');
-  if (lit > 0.02) { ctx.globalAlpha = lit; ctx.fillStyle = '#fff4ee'; ctx.fillRect(-0.29, -0.885, 0.58, 0.13); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; bkHalo(ctx, 0, -0.82, 0.95, '255,84,56', 0.7 * lit); bkHalo(ctx, 0, -0.82, 0.42, '255,196,170', 0.6 * lit); } ctx.restore();
+  const lit = L.lit * (0.9 + 0.1 * Math.sin(L.at * 4.3)); ctx.save(); lordHead(L); ctx.translate(lordShift(-0.8), -L.mk * 3.3 + L.sag * 0.1); ctx.rotate(L.sag * 0.05); lordPut('hood');
+  if (lit > 0.02) { ctx.globalAlpha = lit; ctx.fillStyle = '#fff4ee'; ctx.fillRect(-0.29, -0.885, 0.58, 0.13); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; bkHalo(ctx, 0, -0.82, 0.7, '255,50,34', 0.4 * lit); bkHalo(ctx, 0, -0.82, 0.36, '255,150,120', 0.4 * lit); } ctx.restore();
 }
 function lordVortex(x, y, w, h, a, b) { const t = Lord.at; for (let j = 0; j < 4; j++) { ctx.beginPath(); for (let i = 0; i <= 22; i++) { const k = i / 22, q = j * 1.571 - t * 5.2 + k * 4.4, r = 1 - k; ctx[i ? 'lineTo' : 'moveTo'](x + Math.cos(q) * r * w, y + Math.sin(q) * r * h * 0.62); } ctx.strokeStyle = 'rgba(' + (j % 2 ? a : b) + ',0.36)'; ctx.lineWidth = 0.035; ctx.stroke(); } }
 
@@ -26059,10 +26100,9 @@ function drawLordThrown(L, ox, oy) {                // was gerade durch die Luft
   });
 }
 function drawLordNight(L, ox, oy) {                 // Dunkelheit, Scanner-Ringe, Mauern: man sieht sie nah am Blobi und dort, wo der Ring war
-  const a = L.night, N = LW.night, px = player.x - ox, py = player.y - oy; if (a < 0.01) return; ctx.save();
+  const a = Math.max(L.night, 0.96 * L.bo), N = LW.night, px = player.x - ox, py = player.y - oy; if (a < 0.01) return; ctx.save();
   const q = ctx.createRadialGradient(px, py, 50, px, py, 400); q.addColorStop(0, 'rgba(2,3,9,0)'); q.addColorStop(0.4, 'rgba(2,3,9,0.5)'); q.addColorStop(1, 'rgba(1,1,6,0.93)'); ctx.globalAlpha = a; ctx.fillStyle = q; ctx.fillRect(-10, -10, W + 20, H + 20);
-  const K = LB.R * L.scale, X = L.x - ox, Y = L.y - oy - 0.55 * K; ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, X, Y - 0.82 * K, 0.6 * K, '255,90,60', 0.5 * L.lit); const cl = Math.max(0, 1 - L.lid * 1.05); ctx.fillStyle = 'rgba(255,240,232,' + 0.9 * a * L.lit + ')'; ctx.fillRect(X - 0.29 * K, Y - 0.885 * K, 0.58 * K, 0.12 * K);
-  for (const s of [-1, 1]) { const ex = X + (s * 0.56 + L.look.x * 0.035) * K, ey = Y - 0.2 * K; bkHalo(ctx, ex, ey, 0.3 * K, '255,60,36', 0.55 * L.lit); ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.translate(ex, ey); ctx.rotate(-s * 0.16); ctx.beginPath(); ctx.ellipse(0, 0, 0.15 * K, 0.08 * K * cl + 0.01, 0, 0, 6.2832); ctx.fillStyle = '#ffb49c'; ctx.fill(); ctx.beginPath(); ctx.arc(L.look.x * 0.07 * K, L.look.y * 0.026 * K, 0.045 * K * Math.min(1, cl * 1.3), 0, 6.2832); ctx.fillStyle = '#200004'; ctx.fill(); ctx.restore(); }     // nur Schlitz und Augen bleiben
+  const K = LB.R * L.scale; ctx.save(); ctx.translate(L.x - ox, L.y - oy - 0.55 * K); ctx.scale(K, K); ctx.lineJoin = ctx.lineCap = 'round'; ctx.save(); lordHead(L); lordStare(L, a); ctx.restore(); if (L.vis > 0.5) lordTeeth(L, 0.8 * a * L.lit); ctx.restore(); ctx.globalCompositeOperation = 'lighter';     // nur Schlitz und Augen bleiben
   L.pings.forEach(function(p){ const x = p.x - ox, y = p.y - oy, f = Math.max(0, 1 - p.r / 1100); ctx.beginPath(); ctx.arc(x, y, p.r, 0, 6.2832); ctx.strokeStyle = 'rgba(110,255,206,' + 0.7 * f + ')'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = 'rgba(80,230,190,' + 0.2 * f + ')'; ctx.lineWidth = 26; ctx.stroke(); });
   ctx.globalCompositeOperation = 'source-over'; const hgt = 62, seg = 60, G = [];
   L.walls.forEach(function(w) {
@@ -26174,6 +26214,7 @@ function drawLord(over) {
   const x = L.x - camera.x + W / 2, y = L.y - camera.y + H / 2, K = LB.R * L.scale, br = Math.sin(L.at * 1.5) * 0.013, wl = 1.12, sx = 1 + L.sq * 0.34 + br, sy = 1 - L.sq * 0.4 - br - L.sag * 0.2, o = L.open, md = L.md === undefined ? -1 : L.md;
   if (y - L.z + K * 3 < -60) return;
   if (L.st === 'enter' && L.sub > 0.35) lordDeepEyes(L, x, y, K);
+  if (L.dk > 0 && GFX.ql < 4) { bkHalo(ctx, x, y - 0.3 * K, 3.3 * K, '0,0,0', 0.85 * L.dk); ctx.save(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, x, y - 1.1 * K, 2.4 * K, '190,14,24', 0.42 * L.dk * L.pow); ctx.restore(); }      // Schwärze um ihn, dahinter ein roter Schein: zuerst sieht man den Umriss
   const base = y + K * 0.57;                                                       // Wasserlinie auf dem Bildschirm
   if (!air) {
     if (GFX.ql < 3 && L.sub < 0.5) { ctx.save(); ctx.globalAlpha = 0.13; ctx.translate(x, base); ctx.scale(K * sx, -K * 0.42); ctx.translate(0, -wl); lordPut('body'); ctx.restore(); }   // Spiegelbild
@@ -26233,12 +26274,12 @@ let lordFloorRedPic = null;
 function lordFloorRed(L) {                          // derselbe Grund in rotem Licht
   const a = lordFloor(L); if (lordFloorRedPic && lordFloorRedPic.key === lordFloorPic.key) return lordFloorRedPic.c;
   const c = document.createElement('canvas'), g = c.getContext('2d', { alpha: false }), R = c.width = c.height = a.width; lordFloorRedPic = { key: lordFloorPic.key, c: c };
-  g.drawImage(a, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = '#6e2a34'; g.fillRect(0, 0, R, R); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#8a7078'; g.fillRect(0, 0, R, R);
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.16; g.drawImage(stGlowImg('255,60,40', 0.3), R * 0.28, R * 0.35, R * 0.44, R * 0.3); return c;
+  g.drawImage(a, 0, 0); g.globalCompositeOperation = 'color'; g.fillStyle = '#64262f'; g.fillRect(0, 0, R, R); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#5c464c'; g.fillRect(0, 0, R, R);
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.1; g.drawImage(stGlowImg('255,60,40', 0.3), R * 0.28, R * 0.35, R * 0.44, R * 0.3); return c;
 }
 function lordWarmSuit(L) {                          // während des falschen Todes: das Exoskelett, beim zweiten Mal alles für den Dunklen
   const N = ['organ', 'upper', 'claw', 'cheek', 'brow', 'guard', 'trident', 'harp0', 'harp1', 'pet'], i = L.warm2 || 0, more = L.st === 'dark' || (L.st === 'fake' && L.n >= 1);
-  if (more) { N.push('floor', 'mask', 'rip0', 'rip1', 'rip2', 'hull', 'bomb'); for (const k in LORD_RED) N.push(k + 'D'); for (let j = 0; j < 5; j++) N.push('fruit' + j, 'half' + j); }
+  if (more) { N.push('floor', 'mask', 'teeth0', 'teeth1', 'rip0', 'rip1', 'rip2', 'hull', 'bomb'); for (const k in LORD_RED) N.push(k + 'D'); for (let j = 0; j < 5; j++) N.push('fruit' + j, 'half' + j); }
   if (i < N.length) { if (N[i] === 'floor') lordFloorRed(L); else lordPic(N[i]); L.warm2 = i + 1; }
 }
 function lordWarm(L) {                              // beim Erstarren am Anfang wird jedes Bild (Frame) ein Teil gemalt, damit später nichts ruckelt
@@ -26377,9 +26418,9 @@ function drawLordText() {                                           // Bildschir
   if (L.sayName && L.at - L.sayName < 3.1) {
     const k = L.at - L.sayName, a = Math.min(1, k * 2.4) * Math.min(1, (3.1 - k) * 2), y = SH * 0.79; let px = Math.min(76, SW * 0.108); const nm = tr(L.sayWho || 'Lord Blobfisch').toUpperCase();
     ctx.globalAlpha = a; ctx.font = '800 ' + px + 'px "Baloo 2", sans-serif'; const sp = 1 + 0.05 * k, w = ctx.measureText(nm).width; if (w * 1.16 > SW * 0.92) { px *= SW * 0.92 / (w * 1.16); ctx.font = '800 ' + px + 'px "Baloo 2", sans-serif'; }
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.4; ctx.drawImage(stGlowImg('255,120,170', 0.2), SW / 2 - SW * 0.45, y - px * 1.7, SW * 0.9, px * 3.4); ctx.restore();
-    ctx.save(); ctx.translate(SW / 2, y); ctx.scale(sp, sp); ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,4,24,0.95)'; ctx.lineWidth = px * 0.17; ctx.strokeText(nm, 0, 0); const g = ctx.createLinearGradient(0, -px * 0.45, 0, px * 0.4); g.addColorStop(0, '#fff6d2'); g.addColorStop(0.5, '#f2bd58'); g.addColorStop(0.52, '#c07a30'); g.addColorStop(1, '#ffd994'); ctx.fillStyle = g; ctx.fillText(nm, 0, 0); ctx.restore();
-    const lw = Math.min(SW * 0.36, px * 5) * Math.min(1, k * 1.6); ctx.strokeStyle = 'rgba(242,196,110,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(SW / 2 - lw, y + px * 0.72); ctx.lineTo(SW / 2 + lw, y + px * 0.72); ctx.stroke();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.4; const red = L.sayWho === 'Dark Blobfisch'; ctx.drawImage(stGlowImg(red ? '190,0,10' : '255,120,170', 0.2), SW / 2 - SW * 0.45, y - px * 1.7, SW * 0.9, px * 3.4); ctx.restore();
+    ctx.save(); ctx.translate(SW / 2, y); ctx.scale(sp, sp); ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(20,4,24,0.95)'; ctx.lineWidth = px * 0.17; ctx.strokeText(nm, 0, 0); const g = ctx.createLinearGradient(0, -px * 0.45, 0, px * 0.4); (L.sayWho === 'Dark Blobfisch' ? ['#ffd9cc', '#e8202c', '#8c0814', '#3c020a'] : ['#fff6d2', '#f2bd58', '#c07a30', '#ffd994']).forEach(function(c, i){ g.addColorStop([0, 0.5, 0.52, 1][i], c); }); ctx.fillStyle = g; ctx.fillText(nm, 0, 0); ctx.restore();
+    const lw = Math.min(SW * 0.36, px * 5) * Math.min(1, k * 1.6); ctx.strokeStyle = L.sayWho === 'Dark Blobfisch' ? 'rgba(200,20,30,0.9)' : 'rgba(242,196,110,0.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(SW / 2 - lw, y + px * 0.72); ctx.lineTo(SW / 2 + lw, y + px * 0.72); ctx.stroke();
     ctx.font = '700 ' + Math.max(13, px * 0.27) + 'px Nunito, sans-serif'; ctx.fillStyle = '#d8f3ff'; ctx.strokeStyle = 'rgba(2,8,18,0.9)'; ctx.lineWidth = 4; const s2 = tr(L.sayLine || 'Hier zählt nur, wie du schwimmst.'); ctx.strokeText(s2, SW / 2, y + px * 1.06); ctx.fillText(s2, SW / 2, y + px * 1.06);
   }
   if (L.say) {
