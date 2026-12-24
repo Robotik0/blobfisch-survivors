@@ -7588,6 +7588,7 @@ function legendZoneHit(z, p) {
     if (distXY(o.x, o.y, p.x, p.y) > z.r && runTime - (z.cool || -9) > 2) { z.cool = runTime; pctHit(z.dmg); p.rootT = 1; showToast('🌿 Zu weit auseinander!'); }
   } else if (z.kind === 'mark') {                     // markierter Spieler: Sporen (0), Meteor (1: weg von den anderen), grosser Meteor (2: alle drauf)
     if (z.hit) return; z.hit = true;
+    if (z.mvName === 'meteors') { const q = playerById(z.x2); if (q) { const b = z.sk === 2 ? 1.4 : 1; legFxDecal(q.x, q.y, bhash(q.x * 0.01) * 6.2832, 130 * b); legFxRing(q.x, q.y, 200 * b); legFxFlash(q.x, q.y, 130 * b); legFxRub(q.x, q.y, q.x, q.y, 0, 0.45 * b, 3); } }   // A5: Einschlag: Krater, Ring, Blitz, der Brocken bleibt liegen
     const m = playerById(z.x2); if (!m || safe) return;
     const dd = distXY(m.x, m.y, p.x, p.y);
     spawnBurst(m.x, m.y, z.sk === 0 ? '#9be36a' : '#ff6a2a', 26);
@@ -8012,10 +8013,12 @@ function legV2Step(en, dt) {   // statt LEGEND_SIG[typ].step: Aufmerksamkeit →
   en.spd = 0; return { mx: 0, my: 0 };
 }
 // ---------- L2: Atollon als ganze Legende: Felsen, Tod, Phasen, Wirkungen, Teile-Bilder, Zeichnung ----------
-const legFx = { decals: [], rings: [], sh: [], rub: [], zk: 1, onT: -1e9, rt: 0, dt: 1 / 60 };
-function legFxReset() { legFx.rub.length = 0; legFx.decals.length = 0; legFx.rings.length = 0; legFx.sh.length = 0; }
+const legFx = { decals: [], rings: [], sh: [], rub: [], tr: [], zk: 1, onT: -1e9, rt: 0, dt: 1 / 60 };
+function legFxReset() { legFx.tr.length = 0; legFx.rub.length = 0; legFx.decals.length = 0; legFx.rings.length = 0; legFx.sh.length = 0; }
 function legFxDecal(x, y, ang, len) { if (legFx.decals.length >= 14) legFx.decals.shift(); legFx.decals.push({ x: x, y: y, a: ang, len: len, t0: runTime, k: legFx.decals.length * 1.7 + (Math.abs(x) % 97) * 0.05 }); }
 function legFxRing(x, y, r) { if (legFx.rings.length >= 8) legFx.rings.shift(); legFx.rings.push({ x: x, y: y, r: r, t0: runTime }); }
+function legFxFlash(x, y, r) { if (legFx.rings.length >= 8) legFx.rings.shift(); legFx.rings.push({ x: x, y: y, r: r, t0: runTime, fl: 1 }); }   // A5: Lichtblitz (Magmaros)
+function legFxRub(x0, y0, x, y, fly, s, v) { if (legFx.rub.length > 16) legFx.rub.shift(); legFx.rub.push({ x0: x0, y0: y0, x: x, y: y, t0: runTime, fly: fly, s: s, v: v }); }   // ein Trümmerstück (fly s im Bogen von x0, y0 nach x, y)
 function legShake(x, y, amp) { if (stageOf().id === 'graben') return; legFx.sh.push({ x: x, y: y, amp: amp, t0: runTime }); if (legFx.sh.length > 6) legFx.sh.shift(); }   // Graben: nie Wackeln (7.35)
 function legShakeApply() {
   let ax = 0, ay = 0;
@@ -8487,10 +8490,11 @@ function drawLegFloor(sx, sy, R, er, lb) {   // Riffplatte statt des dünnen Rin
   const kx = e.c.width / dw, ky = e.c.height / dh; ctx.save(); ctx.globalAlpha = k; ctx.drawImage(e.c, (x0 - dx) * kx, (y0 - dy) * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0); ctx.restore();
 }
 function drawLegFx(ox, oy) {   // Rissbilder (6 s), Silt-Ringe, Trümmer (A1)
-  const tm = runTime, ato = legFx.kind === 'atollon';
+  const tm = runTime, ato = legFx.kind === 'atollon', mag = legFx.kind === 'magmaros';
+  if (mag) for (let i = legFx.tr.length - 1; i >= 0; i--) { const q = legFx.tr[i], age = tm - q.t0; if (age > 5 || age < 0) { legFx.tr.splice(i, 1); continue; } ctx.save(); ctx.globalAlpha = Math.min(1, (5 - age) / 1.5); magGouge(q.x - ox, q.y - oy, q.rho, q.a0, q.a1, Math.max(0, 1 - age / 3)); ctx.restore(); }   // A5: Schleifspuren der Handfeger, kühlen in 3 s ab
   for (let i = legFx.rub.length - 1; i >= 0; i--) {
     const r = legFx.rub[i], age = tm - r.t0, f = r.fly ? Math.min(1, age / r.fly) : 1; if (age > 9 || age < 0) { legFx.rub.splice(i, 1); continue; }
-    const x = r.x0 + (r.x - r.x0) * f - ox, y = r.y0 + (r.y - r.y0) * f - oy - Math.sin(f * Math.PI) * 160, e = atoRubblePic(r.v), s = r.s * (f < 1 ? 0.8 : 1);
+    const x = r.x0 + (r.x - r.x0) * f - ox, y = r.y0 + (r.y - r.y0) * f - oy - Math.sin(f * Math.PI) * 160, e = (legFx.kind === 'magmaros' ? magRubblePic : atoRubblePic)(r.v), s = r.s * (f < 1 ? 0.8 : 1);
     ctx.save(); ctx.globalAlpha = Math.min(1, (9 - age) / 2); if (f < 1) { ctx.fillStyle = 'rgba(0,12,20,0.25)'; ctx.beginPath(); ctx.ellipse(r.x0 + (r.x - r.x0) * f - ox, r.y0 + (r.y - r.y0) * f - oy, 40 * s, 14 * s, 0, 0, 6.2832); ctx.fill(); }
     ctx.drawImage(e.c, x - e.ox * s, y - e.oy * s, e.w * s, e.h * s); ctx.restore();
   }
@@ -8498,16 +8502,19 @@ function drawLegFx(ox, oy) {   // Rissbilder (6 s), Silt-Ringe, Trümmer (A1)
     const d = legFx.decals[i], age = tm - d.t0, kel = legFx.kind === 'tangmutter'; if (age > LEG_FEEL.decal || age < 0) { legFx.decals.splice(i, 1); continue; }
     ctx.save(); ctx.translate(d.x - ox, d.y - oy); ctx.rotate(d.a); ctx.globalAlpha = Math.min(1, (LEG_FEEL.decal - age) / 2) * 0.8;
     if (ato) { ctx.fillStyle = 'rgba(40,26,16,0.35)'; ctx.beginPath(); ctx.ellipse(0, 0, d.len * 0.28, d.len * 0.2, 0, 0, 6.2832); ctx.fill(); ctx.fillStyle = 'rgba(236,216,176,0.8)'; ctx.beginPath(); for (let b = 0; b < 9; b++) { const a = bhash(d.k + b) * 6.2832, r = d.len * (0.3 + 0.5 * bhash(d.k * 2 + b)), q = 3 + 4 * bhash(b + d.k); ctx.moveTo(Math.cos(a) * r + q, Math.sin(a) * r); ctx.arc(Math.cos(a) * r, Math.sin(a) * r, q, 0, 6.2832); } ctx.fill(); }   // A1: Krater und Sandspritzer
+    const heat = Math.max(0, 1 - age / (LEG_FEEL.decal * 0.6));
+    if (mag) { ctx.fillStyle = 'rgba(16,8,6,0.5)'; ctx.beginPath(); ctx.ellipse(0, 0, d.len * 0.42, d.len * 0.3, 0, 0, 6.2832); ctx.fill(); if (heat > 0.4) { ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, 0, 0, d.len * 0.7, '255,110,30', 0.7 * (heat - 0.4)); ctx.globalCompositeOperation = 'source-over'; } }   // A5: verbrannter Fleck, frisch noch heiss
     ctx.strokeStyle = '#1a1210'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     for (let b = 0; b < 3; b++) {   // drei gezackte Risse: dunkle Fuge mit hellerem Rand
       const a = -0.7 + b * 0.7 + Math.sin(d.k + b) * 0.25, L = d.len * (0.55 + 0.45 * bhash(b + (d.k | 0))); let x = 0, y = 0;
-      for (let pass = 0; pass < 2; pass++) { ctx.strokeStyle = pass ? (kel ? '#1c2a10' : '#14100e') : (kel ? 'rgba(150,200,90,0.4)' : (legFx.kind === 'abyssos' ? 'rgba(130,120,230,0.4)' : 'rgba(200,185,160,0.35)')); ctx.lineWidth = pass ? 3.5 : 7; ctx.beginPath(); ctx.moveTo(0, 0); x = 0; y = 0;
+      for (let pass = 0; pass < 2; pass++) { ctx.strokeStyle = mag ? (pass ? 'rgba(255,' + (80 + 130 * heat | 0) + ',40,' + (0.3 + 0.65 * heat) + ')' : '#120a08') : pass ? (kel ? '#1c2a10' : '#14100e') : (kel ? 'rgba(150,200,90,0.4)' : (legFx.kind === 'abyssos' ? 'rgba(130,120,230,0.4)' : 'rgba(200,185,160,0.35)')); ctx.lineWidth = pass ? (mag ? 3 : 3.5) : (mag ? 9 : 7); ctx.beginPath(); ctx.moveTo(0, 0); x = 0; y = 0;
         for (let k = 1; k <= 4; k++) { x = Math.cos(a) * L * k / 4 + Math.sin(d.k * 3 + b * 5 + k * 2) * 9; y = Math.sin(a) * L * k / 4 + Math.cos(d.k * 2 + b * 3 + k * 4) * 9; ctx.lineTo(x, y); } ctx.stroke(); } }
     ctx.restore();
   }
   for (let i = legFx.rings.length - 1; i >= 0; i--) {
-    const q = legFx.rings[i], age = tm - q.t0; if (age > 0.9 || age < 0) { legFx.rings.splice(i, 1); continue; }
-    ctx.strokeStyle = (legFx.kind === 'tangmutter' ? 'rgba(200,230,110,' : (legFx.kind === 'abyssos' ? 'rgba(150,200,255,' : (ato ? 'rgba(240,225,190,' : 'rgba(200,215,205,'))) + (0.55 * (1 - age / 0.9)) + ')'; ctx.lineWidth = 6 * (1 - age / 0.9) + 1; ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, q.r * (0.3 + 0.7 * Math.min(1, age / 0.5)), 0, 6.2832); ctx.stroke();
+    const q = legFx.rings[i], age = tm - q.t0; if (age > 0.9 || age < 0 || (q.fl && age > 0.4)) { legFx.rings.splice(i, 1); continue; }
+    if (q.fl) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, q.x - ox, q.y - oy, q.r * (0.5 + age), '255,215,140', 0.9 * (1 - age / 0.4)); ctx.restore(); continue; }   // A5: Lichtblitz beim Aufprall
+    ctx.strokeStyle = (legFx.kind === 'tangmutter' ? 'rgba(200,230,110,' : (legFx.kind === 'abyssos' ? 'rgba(150,200,255,' : (ato ? 'rgba(240,225,190,' : (mag ? 'rgba(255,150,60,' : 'rgba(200,215,205,')))) + (0.55 * (1 - age / 0.9)) + ')'; ctx.lineWidth = 6 * (1 - age / 0.9) + 1; ctx.beginPath(); ctx.arc(q.x - ox, q.y - oy, q.r * (0.3 + 0.7 * Math.min(1, age / 0.5)), 0, 6.2832); ctx.stroke();
   }
 }
 function drawLegWeak(en, sx, sy) {   // Schwachpunkt: pulsierender Ring statt eines Mini-Bosses
@@ -9690,6 +9697,7 @@ function magPlates(en, warn) {   // Basaltplatten: Stücke seiner Kruste (n >= 3
 function magSlamFx(en, x, y, big) {   // Aufprall einer Faust: Ring, Riss, Wackeln, Lavaspritzer, dumpfer Schlag
   legFxRing(x, y, 180 * big); legFxDecal(x, y, Math.atan2(y - en.y, x - en.x), 150 * big); legShake(x, y, LEG_FEEL.shake * (big > 1 ? 1.2 : 1)); LEG_SFX.thud(); LEG_SFX.steam();
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832; spawnBurst(x + Math.cos(a) * 60, y + Math.sin(a) * 60, '#ff8a2a', 3); }
+  legFxFlash(x, y, 120 * big); for (let i = 0; i < 2; i++) { const a = bhash(x * 0.01 + i) * 6.2832, d = 70 + 50 * bhash(y * 0.01 + i); legFxRub(x, y, x + Math.cos(a) * d, y + Math.sin(a) * d, 0.45, 0.3 + 0.1 * big, i + (Math.round(x) & 1) * 2); }   // A5: Blitz, zwei Krustenbrocken springen weg
   legPush(x, y, 160 * big, 60);
 }
 function magStep(en, dt, ps) {   // vor dem Skelettschritt: Hände (Ziele, Besitzer, Heben), Platten, Risse, Herzschlag, Deckung
@@ -9698,6 +9706,8 @@ function magStep(en, dt, ps) {   // vor dem Skelettschritt: Hände (Ziele, Besit
   en.tilt += ((nm === 'meteors' && mv.ph === 'wind' ? 1 : 0) - en.tilt) * Math.min(1, dt * 3); en.pulse = Math.max(0, en.pulse - dt * 3);
   en.hopen += ((en.heart && !die ? 1 : (nm === 'heartbeat' ? Math.min(1, mv.t / mv.w) : 0)) - en.hopen) * Math.min(1, dt * (nm === 'heartbeat' ? 6 : 1.5));
   if (ent && er > 0.45 && !en.slapped) { en.slapped = 1; en.hands.forEach(function(h) { const L = en.rig.limbs[h.k]; magSlamFx(en, L.s.x, L.s.y, 1); }); }   // die Hände packen den Rand des Risses
+  if (die && !en.crumbled && 1 - en.dying / LEG_FEEL.death > 0.4) { en.crumbled = 1; en.hands.forEach(function(h) { const L = en.rig.limbs[h.k]; for (let i = 0; i < 3; i++) legFxRub(L.s.x, L.s.y, L.s.x + (bhash(i + 1) - 0.5) * 160, L.s.y + (bhash(i + 4) - 0.5) * 100, 0.5, 0.45, i); spawnBurst(L.s.x, L.s.y, '#5a4a4e', 14); }); }   // A5: erkaltete Hände zerfallen
+  if (die && Math.floor(en.dyingT * 2.5) !== Math.floor((en.dyingT - dt) * 2.5)) { const k = Math.floor(en.dyingT * 2.5), a = bhash(k + 3) * 6.2832; legFxRub(en.x + Math.cos(a) * R * 0.6, en.y - R * 0.3, en.x + Math.cos(a) * R * (1.2 + bhash(k)), en.y + R * (0.6 + 0.8 * bhash(k + 1)), 0.6, 0.4 + 0.2 * bhash(k + 2), k % 4); }   // A5: beim Erkalten brechen Brocken ab
   en.hands.forEach(function(h, i) {
     const L = en.rig.limbs[h.k], dec = Math.exp(-dt / 8); let bo = null, bd = 0;
     Object.keys(h.att).forEach(function(k) { h.att[k] *= dec; });
@@ -9708,8 +9718,8 @@ function magStep(en, dt, ps) {   // vor dem Skelettschritt: Hände (Ziele, Besit
     h.lift += (h.lt - h.lift) * Math.min(1, dt * (h.lt > h.lift ? 3 : 16));
     if (!L.go || L.go.own) {   // keine Bewegung steuert sie: die Hand kriecht zu ihrem Spieler
       const q = ps.find(function(o) { return o.id === h.own; });
-      if (die) L.go = null;
-      else if (ent) { if (er < 0.3) L.go = { x: en.x, y: en.y, w: 6, vmax: 6, own: 1 }; else L.go = null; }
+      if (die) L.go = { x: en.x + (h.k === 'hl' ? -1 : 1) * R * 1.3, y: en.y + R * 1.6, w: 2, vmax: 2.5, own: 1 };   // A5: Tod: die Hände krallen sich an den Riss, in den er sinkt
+      else if (ent) { const Rv = R * bossVisOf(en.type); if (er < 0.62) L.go = { x: en.x + (h.k === 'hl' ? -1 : 1) * Rv * 1.3, y: en.y + Rv * 1.4, w: 6, vmax: 6, own: 1 }; else L.go = null; }   // A5: die Hände krallen sich an die Enden des Risses, bis der Körper oben ist
       else if (h.down > 0) L.go = { x: h.dx, y: h.dy, w: 3, vmax: 0.2, own: 1 };
       else if (en.collapse > 0) L.go = { x: L.s.x, y: L.s.y, w: 3, vmax: 0.2, own: 1 };
       else if (h.cover && en.cova != null) L.go = { x: en.x + Math.cos(en.cova) * R * 0.35, y: en.y + R * 0.24 + Math.sin(en.cova) * R * 0.3, w: 6, vmax: 3, own: 1 };
@@ -9778,7 +9788,7 @@ LEG_MOVES.magmaros = {
       if (t < mv.w - mv.md.s) { const p = magPt(en, a0, rho); legGo(L, p.x, p.y, 4, 3.5); }                                            // schleift zurück
       else if (t < mv.w + mv.md.r) { const u = Math.min(1, (t - (mv.w - mv.md.s)) / mv.md.s), p = magPt(en, a0 + mv.sgn * 2.0 * u, rho); legGo(L, p.x, p.y, 40, 40); }   // fegt, bleibt am Ende
       else L.go = null; },
-    impact: function(en, mv, cx, cy) { const L = en.rig.limbs[mv.limb]; magSlamFx(en, L.s.x, L.s.y, 0.8); LEG_SFX.steam(); magH(en, mv).weak = true; },
+    impact: function(en, mv, cx, cy) { const L = en.rig.limbs[mv.limb]; magSlamFx(en, L.s.x, L.s.y, 0.8); if (legFx.tr.length > 3) legFx.tr.shift(); legFx.tr.push({ x: en.x, y: en.y, rho: magRho(en, mv), a0: mv.ang - mv.sgn, a1: mv.ang + mv.sgn, t0: runTime }); LEG_SFX.steam(); magH(en, mv).weak = true; },
     end: magEnd },
   // Klatschen: beide Hände öffnen sich 400 px weit (1,1 s+), klatschen auf den Spieler zwischen ihnen (Kreis r 110, friert 1,2 s vorher ein: 146 px); Ringwelle mit drei breiten Lücken (gezeigt, höchstens 500 px)
   clap: { who: 'mid', range: 800, w: 2.0, c: 1.2, s: 0.2, r: 1.6, mul: 1.2, wt: 3, cd: 8, gap: [0.5, 1.1],
@@ -9996,6 +10006,12 @@ function magPaint(g, name, Rv, st) {
   else magLumpPaint(g, Rv, name === 'elbow' ? 3 : +name[4], st);
 }
 // --- Zeichnung ---
+function magLumpS(e, s) {   // A5 perf: vorskalierte Kopie eines Krustenbrockens (Stufen von 1/16): der Arm blittet ~60 davon je Bild ohne Drehen und Skalieren (ohne GPU 6x billiger zu rastern)
+  const k = Math.max(1, Math.round(s * 16)), c = e.sc || (e.sc = {}); if (c[k]) return c[k];
+  const f = k / 16, cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(e.c.width * f)); cv.height = Math.max(1, Math.ceil(e.c.height * f));
+  const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(e.c, 0, 0, cv.width, cv.height);
+  return (c[k] = { c: cv, w: e.w * f, h: e.h * f, ox: e.ox * f, oy: e.oy * f });
+}
 function magArm(en, h, ox, oy, Rv, tm, a, st) {   // A5: Arm = glühender Kern (die Fugen) unter überlappenden Krustenbrocken (gebackene Bilder, kaum gedreht: das Licht bleibt oben links); ein Krustenwulst deckt den Ellbogen
   const P = en.rig.limbs[h.k].pts, lift = h.lift * Rv * 0.55, off = [0, 0.45 * lift, lift], hot = h.down > 0 ? 0.25 : 1, pul = 0.5 + 0.5 * Math.sin(tm * 2.2 + h.i * 2), Q = [], G = [], W = [];
   for (let b = 0; b < 2; b++) for (let s = 0; s < (b ? 6 : 5); s++) { const t = s / 5, p0 = P[b], p1 = P[b + 1], x = p0.x + (p1.x - p0.x) * t - ox, y = p0.y + (p1.y - p0.y) * t - oy; Q.push([x, y - (off[b] + (off[b + 1] - off[b]) * t)]); G.push([x + 8, y + 14]); W.push(Rv * (0.36 - 0.075 * (b + t))); }
@@ -10009,8 +10025,8 @@ function magArm(en, h, ox, oy, Rv, tm, a, st) {   // A5: Arm = glühender Kern (
   while (u < tot - Rv * 0.1) {
     let i = 1; while (i < D.length - 1 && D[i] < u) i++;
     const sl = (D[i] - D[i - 1]) || 1, f = (u - D[i - 1]) / sl, w = W[i - 1] + (W[i] - W[i - 1]) * f, nx = -(Q[i][1] - Q[i - 1][1]) / sl, ny = (Q[i][0] - Q[i - 1][0]) / sl, hs = bhash(h.i * 50 + j * 3.1), sd = (j % 2 ? 1 : -1) * w * 0.22 * hs;
-    legDrawPicS(PIC[(j + h.i) % 3], Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * f + nx * sd, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * f + ny * sd, (hs - 0.5) * 0.6, w * 2.2 / (Rv * 0.62) * (0.75 + 0.5 * bhash(j * 7.7 + h.i)));
-    u += w * (0.62 + 0.25 * hs); j++;
+    const lq = magLumpS(PIC[(j + h.i) % 3], w * 2.2 / (Rv * 0.62) * (0.75 + 0.5 * bhash(j * 7.7 + h.i))); ctx.drawImage(lq.c, Q[i - 1][0] + (Q[i][0] - Q[i - 1][0]) * f + nx * sd - lq.ox, Q[i - 1][1] + (Q[i][1] - Q[i - 1][1]) * f + ny * sd - lq.oy, lq.w, lq.h);   // A5 perf: vorskaliert, ungedreht (das Licht bleibt oben links)
+    u += w * (0.8 + 0.3 * hs); j++;   // A5 perf: etwas weniger Überdeckung (war 0.62 + 0.25)
   }
   legDrawPicS(legPartPic(en, 'elbow', st), Q[5][0], Q[5][1], h.i ? 0.4 : -0.3, W[5] * 1.35 / (Rv * 0.36));
   ctx.restore(); return j + 4;
@@ -10051,38 +10067,123 @@ function magWedges(g0, cx, cy, ox, oy, gw, rmax, a) {   // sichere Lücken einer
   for (let k = 0; k < 3; k++) { const c = g0 + k * 2.0944; ctx.fillStyle = 'rgba(150,255,200,' + (0.13 * a) + ')'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, rmax, c - gw, c + gw); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(150,255,200,' + (0.5 * a) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Math.cos(c - gw) * 40, Math.sin(c - gw) * 40); ctx.lineTo(Math.cos(c - gw) * rmax, Math.sin(c - gw) * rmax); ctx.moveTo(Math.cos(c + gw) * 40, Math.sin(c + gw) * 40); ctx.lineTo(Math.cos(c + gw) * rmax, Math.sin(c + gw) * rmax); ctx.stroke(); }
   ctx.restore();
 }
-function drawLegMag(en, sx, sy) {   // A5: Rumpf aus einem Bild, Arme aus Krustenbrocken über glühendem Kern, zwei verschiedene Hände, lebendige Lichter, Phase 4 das schlagende Herz; Auftritt: er klettert aus einem glühenden Riss
+function magRiftOpen(en) {   // A5: Riss beim Auftritt (er klettert heraus) und beim Tod (er erkaltet und sinkt zurück): o = wie weit offen, sink = wie tief der Körper steckt (0 oben, 1 ganz unten), cool = erkaltet
+  const cl = function(v) { return Math.max(0, Math.min(1, v)); }, ss = function(v) { return v * v * (3 - 2 * v); };
+  if (en.enterT > 0) { const er = 1 - en.enterT / LEG_FEEL.enter; return { o: cl((er - 0.04) / 0.2) * (1 - cl((er - 0.82) / 0.16)), sink: 1 - ss(cl((er - 0.28) / 0.5)), cool: 0, wet: cl((er - 0.3) / 0.1) * (1 - cl((er - 0.72) / 0.22)) }; }
+  if (en.dying > 0) { const u = 1 - en.dying / LEG_FEEL.death; return { o: cl((u - 0.15) / 0.2), sink: ss(cl((u - 0.3) / 0.66)), cool: cl((u - 0.08) / 0.4), wet: 0 }; }
+  return null;
+}
+function magRiftPts(cx, cy, Rv, o) {   // Lippen des Risses: vorne (F) und hinten (B), eine Linse mit gezackten Kanten (gleiche Form im Boden und als Schnittkante am Körper)
+  const N = 16, hw = Rv * (1.15 + 0.6 * o), hh = Rv * 0.5 * o, F = [], B = [];
+  for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, t = 1 - u * u; F.push([cx + u * hw, cy + hh * t + (bhash(i + 77) - 0.5) * Rv * 0.08 * t]); B.push([cx + u * hw + (bhash(i + 31) - 0.5) * Rv * 0.04, cy - hh * 0.8 * t + (bhash(i + 53) - 0.5) * Rv * 0.07 * t]); }
+  return { F: F, B: B, hw: hw, hh: hh };
+}
+function magRiftFloor(cx, cy, Rv, o, tm) {   // A5: der offene Riss im Boden: Glut fällt nach aussen, dunkle Innenwand hinten, Magma mit Blasen und Schollen, Lippen aus Krustenbrocken, Funken und Rauch
+  const P = magRiftPts(cx, cy, Rv, o), TAU = 6.2832;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, cx, cy, P.hw * 1.7, '255,90,20', 0.6 * o); ctx.globalCompositeOperation = 'source-over';
+  ctx.beginPath(); P.B.forEach(function(p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); for (let i = P.F.length - 1; i >= 0; i--) ctx.lineTo(P.F[i][0], P.F[i][1]); ctx.closePath();
+  const g = ctx.createLinearGradient(0, cy - P.hh * 0.8, 0, cy + P.hh); g.addColorStop(0, '#140806'); g.addColorStop(0.3, '#4a1306'); g.addColorStop(0.55, '#c23c0c'); g.addColorStop(0.8, '#ff9a2c'); g.addColorStop(1, '#ffd27a');
+  ctx.fillStyle = g; ctx.fill(); ctx.save(); ctx.clip();
+  ctx.strokeStyle = 'rgba(10,4,4,0.5)'; ctx.lineWidth = 3; for (let k = 0; k < 3; k++) { const y = cy - P.hh * (0.55 - k * 0.18); ctx.beginPath(); ctx.moveTo(cx - P.hw, y + 4 * Math.sin(k)); for (let x = -P.hw; x <= P.hw; x += P.hw / 5) ctx.lineTo(cx + x, y + (bhash(x * 0.01 + k) - 0.5) * 6); ctx.stroke(); }   // Schichten der Innenwand
+  for (let i = 0; i < 7; i++) { const f = (tm * 0.07 + bhash(i + 3)) % 1, x = cx + (f * 2 - 1) * P.hw * 0.85, y = cy + P.hh * (0.35 + 0.4 * bhash(i + 9)); ctx.fillStyle = 'rgba(40,14,8,0.75)'; ctx.beginPath(); ctx.ellipse(x, y, Rv * (0.07 + 0.06 * bhash(i)), Rv * 0.03, 0, 0, TAU); ctx.fill(); }   // treibende Schollen
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 9; i++) { const f = (tm * (0.8 + 0.5 * bhash(i)) + bhash(i + 21)) % 1, x = cx + (bhash(i + 40) * 2 - 1) * P.hw * 0.75, y = cy + P.hh * (0.25 + 0.55 * bhash(i + 60)); ctx.fillStyle = 'rgba(255,230,150,' + (0.7 * Math.sin(f * Math.PI)) + ')'; ctx.beginPath(); ctx.arc(x, y, Rv * 0.035 * (0.4 + f), 0, TAU); ctx.fill(); }   // Blasen platzen
+  ctx.restore();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(12,6,6,0.85)'; ctx.lineWidth = Rv * 0.05; ctx.beginPath(); P.B.forEach(function(p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.stroke();   // hintere Kante: dunkler Bruch
+  ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,190,100,' + (0.75 * o) + ')'; ctx.lineWidth = Rv * 0.025; ctx.beginPath(); P.F.forEach(function(p, i) { if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';   // vordere Kante glüht von unten
+  for (let i = 0; i < 10; i++) { const sd = i % 2, L = sd ? P.F : P.B, j = 2 + (i >> 1) * 3, p = L[j], u = j / (L.length - 1) * 2 - 1, dx = u * 0.7, dy = sd ? 1 : -1, n = Math.hypot(dx, dy), l = Rv * (0.3 + 0.45 * bhash(i + 33)) * o; magCrack(ctx, magZig(p[0], p[1], p[0] + dx / n * l, p[1] + dy / n * l * 0.7, 4, Rv * 0.04, 500 + i), Rv * 0.03, 0.75 * o); }   // der Boden reisst vom Spalt aus weiter
+  [[1, -1], [4, -1], [12, -1], [15, -1], [3, 1], [13, 1]].forEach(function(c, i) { const p = (c[1] > 0 ? P.F : P.B)[c[0]], r = Rv * (0.1 + 0.05 * bhash(i + 8)) * (0.6 + 0.4 * o); magChunk(ctx, p[0], p[1] + c[1] * r * 0.4, r, 970 + i, '#2c2226', 0.32, 0.3 * o); });   // ein paar aufgeworfene Schollen an der Kante
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 14; i++) { const f = (tm * (0.35 + 0.3 * bhash(i + 7)) + bhash(i)) % 1, x = cx + (bhash(i + 11) * 2 - 1) * P.hw * 0.8 + Math.sin(tm * 2 + i) * 8, y = cy - f * Rv * 2.4; ctx.fillStyle = 'rgba(255,' + (150 + 80 * bhash(i) | 0) + ',60,' + (o * (1 - f)) + ')'; ctx.beginPath(); ctx.arc(x, y, 2 + 2.5 * bhash(i + 3), 0, TAU); ctx.fill(); }   // Funken steigen auf
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 6; i++) { const f = (tm * 0.22 + bhash(i + 90)) % 1; bkHalo(ctx, cx + (bhash(i + 70) * 2 - 1) * P.hw * 0.6 + f * 40, cy - Rv * 0.3 - f * Rv * 2.2, Rv * (0.25 + 0.45 * f), '34,22,22', 0.45 * o * Math.sin(f * Math.PI)); }   // Rauch
+  ctx.restore();
+}
+function magGouge(cx, cy, rho, a0, a1, heat) {   // A5: Schleifspur der Hand (Handfeger): dunkle Furche, glühender Grund (kühlt ab), aufgeworfene Brocken am Aussenrand
+  const lo = Math.min(a0, a1), hi = Math.max(a0, a1); if (hi - lo < 0.01) return;
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(14,6,6,' + (0.3 + 0.3 * Math.min(1, heat * 3)) + ')'; ctx.lineWidth = 64; ctx.beginPath(); ctx.arc(cx, cy, rho, lo, hi); ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,' + (70 + 90 * heat | 0) + ',30,' + (0.5 * heat) + ')'; ctx.lineWidth = 22; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,220,140,' + (0.55 * heat * heat) + ')'; ctx.lineWidth = 6; ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+  for (let a = lo + 0.02; a < hi; a += 46 / rho) { const k = bhash(a * 13.7), r = rho + 36 + k * 12, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, s = 6 + 7 * bhash(a * 5.1);
+    ctx.fillStyle = '#1e161a'; ctx.beginPath(); ctx.ellipse(x, y, s, s * 0.75, a, 0, 6.2832); ctx.fill(); ctx.fillStyle = 'rgba(140,124,132,0.35)'; ctx.beginPath(); ctx.ellipse(x - s * 0.2, y - s * 0.25, s * 0.5, s * 0.35, a, 0, 6.2832); ctx.fill(); }
+  ctx.restore();
+}
+function magMeteorPic() { return atoPic('mmet', 96, 96, 48, 48, function(g) {   // A5: der Meteor: glühender Basaltbrocken, Risse, heisse Unterseite
+  magChunk(g, 0, 0, 34, 4242, '#3a2a2a', 0.35, 0.9); magCrack(g, magZig(-20, -8, 14, 10, 4, 5, 3), 4, 0.9); magCrack(g, magZig(-4, -22, 4, 18, 3, 4, 9), 3, 0.8);
+}); }
+function magRubblePic(v) { return atoPic('mrub|' + v, 150, 110, 75, 60, function(g) {   // A5: Trümmer aus Kruste (statt Atollons Korallen-Trümmern)
+  g.fillStyle = 'rgba(10,4,4,0.35)'; g.beginPath(); g.ellipse(4, 14, 60, 20, 0, 0, 6.2832); g.fill();
+  for (let i = 0; i < 5; i++) magChunk(g, (bhash(i + v * 7) - 0.5) * 84, (bhash(i * 3 + v) - 0.5) * 30, 11 + 12 * bhash(i + 2 + v), 980 + i + v * 9, '#2e2428', 0.32, 0.25 + 0.3 * bhash(i + v));
+}); }
+function magMeteor(mx, my, f, tm, big) {   // A5: Meteor in der letzten Sekunde: Schatten wächst auf der Marke, Brocken mit Feuerschweif und Rauch
+  const TAU = 6.2832, dx = 240, dy = -700, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, x = mx + (1 - f) * dx, y = my + (1 - f) * dy, s = big ? 1.35 : 1, e = magMeteorPic();
+  ctx.fillStyle = 'rgba(10,4,4,' + (0.2 + 0.4 * f) + ')'; ctx.beginPath(); ctx.ellipse(mx, my, (20 + 50 * f) * s, (12 + 30 * f) * s, 0, 0, TAU); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, mx, my, 90 * s * f, '255,120,40', 0.5 * f * f);
+  for (let i = 4; i >= 0; i--) bkHalo(ctx, x + ux * (60 + i * 55) * s, y + uy * (60 + i * 55) * s, (30 + i * 12) * s, '255,' + (150 - i * 20) + ',50', 0.5 - i * 0.08);   // Feuerschweif
+  const px = -uy * 24 * s, py = ux * 24 * s, tg = ctx.createLinearGradient(x, y, x + ux * 300 * s, y + uy * 300 * s); tg.addColorStop(0, 'rgba(255,235,170,0.9)'); tg.addColorStop(0.35, 'rgba(255,130,40,0.55)'); tg.addColorStop(1, 'rgba(255,70,20,0)');
+  ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(x + px, y + py); ctx.lineTo(x + ux * 300 * s, y + uy * 300 * s); ctx.lineTo(x - px, y - py); ctx.closePath(); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 5; i++) { const k = (tm * 2 + i * 0.2) % 1; bkHalo(ctx, x + ux * (120 + 200 * k) * s + Math.sin(i * 3) * 14, y + uy * (120 + 200 * k) * s, (18 + 30 * k) * s, '40,28,26', 0.5 * (1 - k)); }   // Rauch hinter dem Schweif
+  ctx.save(); ctx.translate(x, y); ctx.rotate(tm * 4); ctx.drawImage(e.c, -e.ox * s * 0.8, -e.oy * s * 0.8, e.w * s * 0.8, e.h * s * 0.8); ctx.restore();
+  ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, x - ux * 10, y - uy * 10, 46 * s, '255,170,70', 0.6); ctx.globalCompositeOperation = 'source-over';   // heisse Stirnseite
+}
+function drawLegMag(en, sx, sy) {   // A5: Rumpf aus einem Bild, Arme aus Krustenbrocken über glühendem Kern, zwei verschiedene Hände, lebendige Lichter, Phase 4 das schlagende Herz; Auftritt: er klettert aus einem glühenden Riss, Tod: er erkaltet und sinkt zurück (beides in einem Puffer mit Schnittkante)
   if (!en.rig) return;
   const ox = camera.x - W / 2, oy = camera.y - H / 2, R = en.r, Rv = R * bossVisOf(en.type), st = legDmgState(en), TAU = 6.2832, tm = runTime, cl = function(v) { return Math.max(0, Math.min(1, v)); };
-  const er = en.enterT > 0 ? 1 - en.enterT / LEG_FEEL.enter : 1, dk = en.dying > 0 ? en.dying / LEG_FEEL.death : 1, rise = cl((er - 0.28) / 0.5), ease = rise * rise * (3 - 2 * rise);
-  const glow = cl(ease * 1.5) * (0.25 + 0.75 * dk), bodyA = cl(ease * 4) * (0.45 + 0.55 * cl(dk * 1.6)), handA = er < 0.3 ? 0 : cl((er - 0.3) / 0.1);
-  const bx = en.x + en.shx - ox, by = en.y + en.shy - oy + (1 - ease) * Rv * 1.2 + (1 - dk) * Rv * 0.3, pul = 0.5 + 0.5 * Math.sin(tm * (en.heart ? 6 : 2)) + en.pulse * 0.5;
+  const er = en.enterT > 0 ? 1 - en.enterT / LEG_FEEL.enter : 1, dk = en.dying > 0 ? en.dying / LEG_FEEL.death : 1, rf = magRiftOpen(en), sink = rf ? rf.sink : 0;
+  const glow = rf ? 1 - rf.cool * 0.85 : 1, handA = (er < 0.3 ? 0 : cl((er - 0.3) / 0.1)) * cl((dk - 0.45) / 0.25), up = 1 - sink;
+  const bx = en.x + en.shx - ox, by = en.y + en.shy - oy + sink * Rv * 3.1, pul = 0.5 + 0.5 * Math.sin(tm * (en.heart ? 6 : 2)) + en.pulse * 0.5;
+  const rcx = en.x - ox, rcy = en.y - oy + Rv * 1.4;   // Mitte des Risses (gleich in drawMagFloor)
   if (st < 2) legPartPic(en, ['torso', 'lump0', 'lump1', 'lump2', 'elbow'][renderFrame % 5], st + 1);   // die nächste Schadensstufe vorbacken, ein Teil je Bild
+  let real = null, bkF = 1;
+  if (rf) {   // Auftritt und Tod: alles in einen Puffer (Schnittkante an der vorderen Lippe, Erkalten über alles), dann mit einer Deckkraft
+    bkF = Math.max(0.5, Math.min(1.5, bossBake())); const bw = Math.ceil(W * bkF), bh = Math.ceil(H * bkF);
+    if (!legFx.mfade || legFx.mfade.c.width !== bw || legFx.mfade.c.height !== bh) { const c = document.createElement('canvas'); c.width = bw; c.height = bh; legFx.mfade = { c: c, g: c.getContext('2d') }; }
+    real = ctx; ctx = legFx.mfade.g; ctx.setTransform(bkF, 0, 0, bkF, 0, 0); ctx.clearRect(0, 0, W, H);
+  }
+  try {
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; let nd = 0;
-  ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(bx, by + Rv * 0.78, Rv * 1.15, Rv * 0.3, 0, 0, TAU); ctx.fill();
-  ctx.globalAlpha = bodyA; bkHalo(ctx, bx, by + Rv * 0.92, Rv * 1.3, '255,70,16', 0.3 * glow); ctx.globalAlpha = 1;   // Lavalache am Fuss (live: im Rumpfbild hätte sie eine harte Kante)
-  en.hands.forEach(function(h) { nd += magArm(en, h, ox, oy, Rv, tm, handA, st); });
-  ctx.globalAlpha = bodyA; legDrawPic(legPartPic(en, 'torso', st), bx, by, 0); nd++;
-  if (st >= 2 || en.hopen > 0.05) magHeart(bx, by + Rv * 0.24, Rv, pul, en.hopen || 0, tm);
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';   // lebendige Lichter: Krater (heller beim Zurücklehnen), Schlitze, die offene Brust
+  const sh = rf ? Math.max(0, 1 - sink * 3) : 1; ctx.fillStyle = 'rgba(0,0,0,' + (0.32 * sh) + ')'; ctx.beginPath(); ctx.ellipse(bx, by + Rv * 0.78, Rv * 1.15, Rv * 0.3, 0, 0, TAU); ctx.fill();
+  bkHalo(ctx, bx, by + Rv * 0.92, Rv * 1.3, '255,70,16', 0.3 * glow * sh);   // Lavalache am Fuss (live: im Rumpfbild hätte sie eine harte Kante)
+  const mv = en.mv;
+  if (mv && mv.name === 'sweep' && mv.t >= mv.w - mv.md.s && mv.t < mv.w) { const a0 = mv.ang - mv.sgn, u = cl((mv.t - (mv.w - mv.md.s)) / mv.md.s); magGouge(en.x - ox, en.y - oy, magRho(en, mv), a0, a0 + mv.sgn * 2 * u, 1); }   // die Furche wächst hinter der Hand her (danach legFx.tr)
+  ctx.save();
+  if (rf && sink > 0.001) {   // alles unter der vorderen Lippe steckt noch im Riss
+    const P = magRiftPts(rcx, rcy, Rv, rf.o), F = P.F, n = F.length - 1;
+    ctx.beginPath(); ctx.moveTo(-50, -50); ctx.lineTo(W + 50, -50); ctx.lineTo(W + 50, H + 50); ctx.lineTo(F[n][0], H + 50); for (let i = n; i >= 0; i--) ctx.lineTo(F[i][0], F[i][1]); ctx.lineTo(F[0][0], H + 50); ctx.lineTo(-50, H + 50); ctx.closePath(); ctx.clip();
+  }
+  en.hands.forEach(function(h) { nd += magArm(en, h, ox, oy, Rv, tm, handA * (rf && en.enterT > 0 ? cl(up * 2.5 - 0.8) : 1), st); });   // Auftritt: die Arme kommen mit dem Körper aus dem Riss
+  legDrawPic(legPartPic(en, 'torso', st), bx, by, 0); nd++;
+  if ((st >= 2 || en.hopen > 0.05) && !(rf && rf.cool > 0.5)) magHeart(bx, by + Rv * 0.24, Rv, pul, en.hopen || 0, tm);
+  ctx.globalCompositeOperation = 'lighter';   // lebendige Lichter: Krater (heller beim Zurücklehnen), Schlitze, die offene Brust
   bkHalo(ctx, bx + Rv * 0.03, by - Rv * 0.93, Rv * (0.8 + 0.4 * en.tilt), '255,140,50', (0.45 + 0.35 * en.tilt) * glow * (0.85 + 0.15 * pul));
   for (const s of [-1, 1]) bkHalo(ctx, bx + s * Rv * 0.17 + Rv * 0.02, by - Rv * 0.62, Rv * 0.15, '255,190,80', (0.35 + 0.5 * en.flare) * glow);
   if (st === 1) bkHalo(ctx, bx, by + Rv * 0.24, Rv * (0.55 + 0.12 * pul), '255,150,50', (en.heart ? 0.5 : 0.35) * glow);
+  if (rf && rf.wet > 0) {   // Auftritt: unten leuchtet der Körper vom Magma, ein paar Lavafäden rinnen zurück in den Riss
+    ctx.globalCompositeOperation = 'source-atop'; const ug = ctx.createLinearGradient(0, rcy + Rv * 0.2, 0, rcy - Rv * 1.5); ug.addColorStop(0, 'rgba(255,150,50,' + (0.75 * rf.wet) + ')'); ug.addColorStop(0.45, 'rgba(255,90,20,' + (0.3 * rf.wet) + ')'); ug.addColorStop(1, 'rgba(255,90,20,0)'); ctx.fillStyle = ug; ctx.fillRect(rcx - Rv * 2.5, rcy - Rv * 1.5, Rv * 5, Rv * 1.7); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) { const x = bx + (bhash(i * 7 + 1) * 2 - 1) * Rv * 0.75, y1 = rcy + Rv * 0.05, y0 = Math.max(y1 - Rv * (0.25 + 0.55 * bhash(i + 4)) * rf.wet, by - Rv * (0.9 - 0.5 * Math.abs(x - bx) / Rv)); if (y0 > y1 - Rv * 0.08) continue; const gr = ctx.createLinearGradient(0, y0, 0, y1), wb = Rv * 0.05 * Math.sin(i * 1.7 + 0.5);
+      gr.addColorStop(0, 'rgba(255,140,40,0)'); gr.addColorStop(0.6, 'rgba(255,150,50,0.5)'); gr.addColorStop(1, 'rgba(255,220,130,0.85)'); ctx.strokeStyle = gr; ctx.lineWidth = Rv * (0.015 + 0.025 * bhash(i + 9)); ctx.beginPath(); ctx.moveTo(x, y0); ctx.bezierCurveTo(x + wb, y0 + (y1 - y0) * 0.3, x - wb, y0 + (y1 - y0) * 0.6, x + wb * 0.5, y1); ctx.stroke(); ctx.fillStyle = 'rgba(255,200,110,0.8)'; ctx.beginPath(); ctx.arc(x + wb * 0.5, y0 + (y1 - y0) * ((runTime * 0.8 + bhash(i)) % 1), Rv * 0.018, 0, TAU); ctx.fill(); }
+  }
   ctx.globalCompositeOperation = 'source-over';
   if (en.tilt > 0.3) { ctx.fillStyle = 'rgba(255,170,60,0.8)'; for (let i = 0; i < 9; i++) { const f = (tm * 0.9 + i * 0.13) % 1; ctx.beginPath(); ctx.arc(bx + Math.sin(i * 2.7) * Rv * 0.3 * f, by - Rv * 0.95 - f * Rv * 1.1, 3 * en.tilt, 0, TAU); ctx.fill(); } }   // Funken aus dem Krater
+  ctx.restore();
   en.hands.forEach(function(h) { magHandDraw(en, h, ox, oy, Rv, st, tm, handA); nd++; });
-  const mv = en.mv;
+  if (rf && rf.cool > 0) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(40,36,42,' + (0.3 * rf.cool) + ')'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }   // erkaltet: Glut und Kruste werden grauer Basalt
   if (mv && mv.name === 'clap' && mv.t > 0.3 && mv.ph === 'wind') magWedges(mv.g0, mv.ax, mv.ay, ox, oy, 0.65, 500, Math.min(1, (mv.t - 0.3) / 0.4));
   if (en.heart && en.beatT < 1.5 && !(en.dying > 0)) magWedges(en.gap + 0.4, en.x, en.y + R * 0.24, ox, oy, 0.5, 900, Math.min(1, (1.5 - en.beatT) / 0.5) * 0.8);   // die Lücken der nächsten Welle
   zones.forEach(function(z) {   // Meteore: ein glühender Brocken fällt in der letzten Sekunde auf die Marke
     if (z.kind !== 'mark' || z.mvName !== 'meteors') return; const m = playerById(z.x2); if (!m || z.t > z.warn || z.t < z.warn - 0.9) return;
-    const f = (z.t - (z.warn - 0.9)) / 0.9, x = m.x - ox + (1 - f) * 240, y = m.y - oy - (1 - f) * 700; ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, x, y, 60, '255,150,50', 0.8); ctx.fillStyle = '#ffd890'; ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(255,140,40,0.5)'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 70, y - 190); ctx.stroke(); ctx.globalCompositeOperation = 'source-over';
+    magMeteor(m.x - ox, m.y - oy, (z.t - (z.warn - 0.9)) / 0.9, tm, z.sk === 2);
   });
   ctx.restore(); en.v2draws = nd;
+  } finally { if (real) { const fb = legFx.mfade; ctx = real; ctx.save(); ctx.globalAlpha = en.dying > 0 ? cl(dk / 0.12) : 1; const rc = magRiftOpen(en); if (rc && rc.cool > 0) ctx.filter = 'saturate(' + (1 - 0.85 * rc.cool).toFixed(2) + ') brightness(' + (1 - 0.3 * rc.cool).toFixed(2) + ')'; ctx.drawImage(fb.c, 0, 0, fb.c.width, fb.c.height, 0, 0, fb.c.width / bkF, fb.c.height / bkF); ctx.restore(); } }
+  if (en.dying > 0 && dk > 0.6) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const u = (1 - dk) / 0.4; bkHalo(ctx, bx, by + Rv * 0.24, Rv * (0.6 + 1.4 * u), '255,220,140', 0.9 * (1 - u)); ctx.restore(); }   // Tod: das Herz flammt ein letztes Mal auf
   if (!(en.enterT > 0 || en.dying > 0)) legTail(en, sx, sy, en.x, en.y - R * 0.6);
 }
 function drawMagFloor(sx, sy, R, er, lb) {   // Caldera: dunkler Basalt, Magmarisse zur Mitte, Rand aus Brocken; beim Auftritt öffnet sich in der Mitte ein glühender Riss
-  const k = Math.min(1, er / 0.4), RR = R * k, TAU = Math.PI * 2, ph = lb.phase || 1, tm = runTime, open = er < 1 ? 1 - Math.max(0, Math.min(1, (er - 0.15) / 0.5)) : 0;
+  const k = Math.min(1, er / 0.4), RR = R * k, TAU = Math.PI * 2, ph = lb.phase || 1, tm = runTime;
   const gr = ctx.createRadialGradient(sx, sy, RR * 0.05, sx, sy, RR); gr.addColorStop(0, 'rgba(34,12,8,0.6)'); gr.addColorStop(0.7, 'rgba(22,10,10,0.42)'); gr.addColorStop(1, 'rgba(110,34,12,' + (0.3 + 0.08 * ph) + ')');
   ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, RR, 0, TAU); ctx.fill(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (let pass = 0; pass < 2; pass++) { ctx.strokeStyle = pass ? 'rgba(255,' + (100 + 40 * Math.sin(tm * 2)) + ',30,' + (0.18 + 0.05 * ph + 0.06 * Math.sin(tm * 3)) + ')' : 'rgba(4,2,4,0.55)'; ctx.lineWidth = pass ? 2.5 : 9;
@@ -10093,7 +10194,7 @@ function drawMagFloor(sx, sy, R, er, lb) {   // Caldera: dunkler Basalt, Magmari
     ctx.fillStyle = 'rgba(255,' + (90 + 50 * h | 0) + ',30,' + (0.3 + 0.12 * ph) + ')'; pth(P, -Math.cos(a) * 3, -Math.sin(a) * 3 + 3, 1.08, x, y);
     ctx.fillStyle = '#1c1519'; pth(P, 0, 0, 1, x, y); ctx.fillStyle = 'rgba(130,116,126,0.32)'; pth(P, -r * 0.15, -r * 0.2, 0.55, x, y);
   }
-  if (open > 0.02) { ctx.globalCompositeOperation = 'lighter'; const w = RR * 0.5 * open; bkHalo(ctx, sx, sy + 40, w * 1.4, '255,120,40', 0.7 * open); ctx.strokeStyle = 'rgba(255,200,110,' + (0.8 * open) + ')'; ctx.lineWidth = 16 * open; ctx.beginPath(); ctx.moveTo(sx - w, sy + 20); ctx.lineTo(sx - w * 0.3, sy + 50); ctx.lineTo(sx + w * 0.2, sy + 30); ctx.lineTo(sx + w, sy + 55); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
+  const rf = magRiftOpen(lb); if (rf && rf.o > 0.01) { const Rv = lb.r * bossVisOf(lb.type); magRiftFloor(lb.x - camera.x + W / 2, lb.y - camera.y + H / 2 + Rv * 1.4, Rv, rf.o, tm); }   // A5: Riss beim Auftritt und beim Tod (gleiche Mitte wie drawLegMag)
 }
 // --- Töne: Grollen, Hammerschläge, Dampf ---
 const LEG_SFX_M = {
@@ -14720,7 +14821,7 @@ function drawLegendArena() {
       ctx.strokeStyle = 'rgba(160,230,255,' + (0.35 + 0.15 * Math.sin(runTime * 3)) + ')'; ctx.lineWidth = 10; ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU + runTime * 0.4; ctx.beginPath(); ctx.arc(sx, sy, R + 14, a, a + 0.12); ctx.stroke(); }
     }
-    if (legFx.decals.length || legFx.rings.length || legFx.rub.length) drawLegFx(camera.x - W / 2, camera.y - H / 2);
+    if (legFx.decals.length || legFx.rings.length || legFx.rub.length || legFx.tr.length) drawLegFx(camera.x - W / 2, camera.y - H / 2);
   }
 }
 
