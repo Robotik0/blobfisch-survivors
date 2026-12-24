@@ -2214,13 +2214,11 @@ function checkCharacterUnlocks(runLv) {
 function persistSave() { Storage.set('blobfischSurvivorsSave', save); if (typeof accQueueSave === 'function') accQueueSave(); }   // angemeldet: auch auf den Server (7.2)
 const I18N_DATA = [["Lord Blobfisch","Lord Blobfish","Лорд Блобфіш"],
 ["Hier zählt nur, wie du schwimmst.","Down here, only your swimming counts.","Тут важить лише те, як ти пливеш."],
-["Weg aus dem Schatten – und in eine Lücke der Welle!","Out of the shadow – and into a gap in the wave!","Геть із тіні – і в просвіт хвилі!"],
-["Zwischen die Schleimbahnen!","Get between the slime lanes!","Між смуги слизу!"],
-["Schwimm weg von seinem Maul!","Swim away from his mouth!","Пливи геть від його пащі!"],
+["In die Lücke!","Into the gap!","У просвіт!"],
+["Dazwischen!","In between!","Поміж них!"],
+["Weg hier!","Get away!","Геть звідси!"],
 ["🏆 Lord Blobfisch besiegt!","🏆 Lord Blobfish defeated!","🏆 Лорда Блобфіша переможено!"],
 ["Danke für deine Waffen.","Thank you for your weapons.","Дякую за твою зброю."],
-["Deine eigenen Waffen! Raus aus dem Roten!","Your own weapons! Get out of the red!","Твоя власна зброя! Геть із червоного!"],
-["Die Königsgarde! Runter von der Linie, dann schlag zurück!","The royal guard! Get off the line, then strike back!","Королівська гвардія! Геть із лінії, тоді бий у відповідь!"],
 ["Dachtest du das wirklich?","Did you really think so?","Ти справді так думав?"],
 ["Hier hört dich niemand.","Nobody can hear you here.","Тут тебе ніхто не чує."],
 ["Er ist schon da.","He is already here.","Він уже тут."],
@@ -24871,7 +24869,7 @@ const LB = { R: 175, hit: 150, arena: 1000, bar: 78,                    // bar: 
   tide: { warn: 1.25, n: 5, step: 0.47, w: 74, len: 1250, front: 1050, life: 4.2, dry: 0.8, dmg: 14, tick: 5, slow: 0.42, rest: 0.7 },
   gulp: { warn: 1, pull: 3.1, close: 0.45, near: 172, far: 62, range: 1000, mouth: 128, dmg: 36, spit: 760, rest: 0.6 } };
 const LORD_ORDER = ['flop', 'tide', 'gulp', 'tide', 'flop', 'gulp'];
-const LORD_TIP = { flop: 'Weg aus dem Schatten – und in eine Lücke der Welle!', tide: 'Zwischen die Schleimbahnen!', gulp: 'Schwimm weg von seinem Maul!', arms: 'Deine eigenen Waffen! Raus aus dem Roten!', guard: 'Die Königsgarde! Runter von der Linie, dann schlag zurück!' };
+const LORD_TIP = { flop: 'In die Lücke!', tide: 'Dazwischen!', gulp: 'Weg hier!' };      // nur Phase 1, nur beim ersten Mal; ab Phase 2 sprechen die Markierungen für sich
 
 // Befehle, die es nur zum Schein gibt: sie schenken nichts, sie rufen ihn
 function godmode() { return lordCall('godmode'); }
@@ -25008,7 +25006,7 @@ function lordFight(dt, slime) {
     if ((L.gap -= dt * h) <= 0) {
       const O = L.n >= 1 ? LORD_ORDER2 : LORD_ORDER; let k = LBX && LBX.move ? LBX.move : O[L.mi++ % O.length]; if (k === 'guard' && L.guards.length > 1) k = 'arms';
       L.mv = { k: k, t: 0 };
-      if (!L.tips[k]) { L.tips[k] = 1; lordSay(LORD_TIP[k], 2.6, 0); }
+      if (LORD_TIP[k] && !L.tips[k]) { L.tips[k] = 1; lordSay(LORD_TIP[k], 1.6, 0); }
     }
   } else if (L.mv.k === 'flop') lordFlop(dt, h); else if (L.mv.k === 'tide') lordTide(dt, h); else if (L.mv.k === 'arms') lordArms(dt, h); else if (L.mv.k === 'guard') lordCallGuard(dt); else lordGulp(dt, h);
   if (L.st !== 'fight') return;
