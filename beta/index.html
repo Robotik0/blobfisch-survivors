@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta charset="UTF-8">
 <!-- 7.2: keine fremden Skripte, Verbindungen nur zum Spiel-Server (schützt die Anmeldung, falls je ein Fehler HTML durchlässt) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src https://blobfisch-online.blobfish-survivors.workers.dev wss://blobfisch-online.blobfish-survivors.workers.dev https://api.github.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src 'self' https://blobfisch-online.blobfish-survivors.workers.dev wss://blobfisch-online.blobfish-survivors.workers.dev https://api.github.com http://localhost:* ws://localhost:* http://127.0.0.1:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1538,7 +1538,8 @@ const SBX = (function(){
   } catch (e) { return null; }
 })();
 function sbxNoNet() {
-  try { window.fetch = function(){ return Promise.reject(new Error('Testmodus: kein Netz')); }; } catch (e) {}
+  // einzige Ausnahme: die drei Musikdateien neben der Seite, ohne Optionen und ohne Cookies
+  try { const get = window.fetch.bind(window); window.fetch = function(u, o){ return typeof u === 'string' && !o && /^lord\/[123]\.mp3\?[0-9a-f]{8}$/.test(u) ? get(u, { credentials: 'omit' }) : Promise.reject(new Error('Testmodus: kein Netz')); }; } catch (e) {}
   try { window.WebSocket = function(){ throw new Error('Testmodus: kein Netz'); }; } catch (e) {}
   try { navigator.sendBeacon = function(){ return false; }; } catch (e) {}
 }
@@ -25710,10 +25711,12 @@ let lordAud = null;
 const LORD_SET = ['hush thud eyes slam rise organ inhale chomp grunt leap gurgle tide breath burp sag ha', 'clang power servo harp zap toot splat stab horn drop', 'die heart roar lights rip toss slice boom fall crash fire glitch tile ping grind crack glass'].map(function(s){ return s.split(' '); });
 const LORD_VOL = { hush: 0.7, thud: 0.75, organ: 0.6, roar: 0.95, slam: 0.95, crash: 0.95, boom: 0.85, clang: 0.7, heart: 0.8, glass: 0.75, inhale: 0.6, rise: 0.6, fall: 0.55, grind: 0.55, fire: 0.45, toss: 0.3, servo: 0.3, ping: 0.32, glitch: 0.3, drop: 0.4, toot: 0.4, breath: 0.45, horn: 0.5 };
 const LORD_RATE = { clang: [1, 1.12, 1.19, 1.06, 1.06, 0.84], toot: [1, 1.122, 1.189, 1.335], ha: [1, 0.94, 1, 0.88, 0.8, 0.7], toss: [1, 1.1, 1.2, 0.92], crack: [1.12, 1, 0.86] }, LORD_DUCK = { roar: 1.5, organ: 1, slam: 0.5, crash: 1, glass: 0.9, boom: 0.4 };
+// Die Musik: aufgenommenes Orchester, fertig abgemischt neben der Seite (lord/1-3.mp3, gebaut mit lite/tools/lord_score). Kommt sie nicht (Datei von der Platte, kein Netz), rechnet der Worker die einfache Fassung
+const LORD_FILE = [{ v: '451c05db', at: 9, loop: [11.85714, 114.71429] }, { v: '3df06a2c', at: 6.2, loop: [9.53333, 109.53333] }, { v: '99606efc', at: 7.6, loop: [10.3907, 127.60023] }];
 function lordAudio() {
   if (lordAud) return lordAud; if (!Lord || save.muted || !audioCtx || audioCtx.state !== 'running') return null;
-  const c = audioCtx, A = lordAud = { b: {}, ask: {}, late: {}, w: [], now: null, duck: 0, at: 0 }, small = 'ontouchstart' in window && Math.min(screen.width, screen.height) < 820, sr = small ? 32000 : Math.min(48000, c.sampleRate);      // Handys: weniger Speicher und Rechenzeit
-  A.out = c.createDynamicsCompressor(); A.out.threshold.value = -5; A.out.knee.value = 4; A.out.ratio.value = 14; A.out.attack.value = 0.002; A.out.release.value = 0.16; A.out.connect(c.destination);
+  const c = audioCtx, A = lordAud = { b: {}, ask: {}, late: {}, w: [], now: null, duck: 0, at: 0, sr: 0 }, small = 'ontouchstart' in window && Math.min(screen.width, screen.height) < 820, sr = small ? 32000 : Math.min(48000, c.sampleRate);      // Handys: weniger Speicher und Rechenzeit
+  A.sr = sr; A.out = c.createDynamicsCompressor(); A.out.threshold.value = -5; A.out.knee.value = 4; A.out.ratio.value = 14; A.out.attack.value = 0.002; A.out.release.value = 0.16; A.out.connect(c.destination);
   A.low = c.createBiquadFilter(); A.low.type = 'lowpass'; A.low.frequency.value = 18000; A.mus = c.createGain(); A.mus.gain.value = 0; A.low.connect(A.mus); A.mus.connect(A.out);
   const got = function(n, o){ if (lordAud !== A) return; const b = c.createBuffer(2, o.L.length, sr); b.copyToChannel(o.L, 0); b.copyToChannel(o.R, 1); A.b[n] = { b: b, at: o.at, loop: o.loop }; const q = A.late[n]; if (q && performance.now() - q[0] < 400) lordSfx(n, q[1], q[2], true); };
   try {
@@ -25722,7 +25725,12 @@ function lordAudio() {
   } catch (e) { console.warn('Lord-Klang:', e); }
   lordWant(A, Math.min(2, Lord.n)); return A;
 }
-function lordWant(A, k) { (k || Lord.st !== 'enter' ? [k] : ['v', k]).concat(LORD_SET[k]).forEach(function(n){ if (A.ask[n] || !A.w.length) return; A.ask[n] = 1; A.w[n === k || n === 'v' ? 0 : 1].postMessage(n); }); }      // v: das Vorspiel des ersten Satzes allein, der ganze braucht länger
+function lordWant(A, k) {
+  LORD_SET[k].forEach(function(n){ if (A.ask[n] || !A.w.length) return; A.ask[n] = 1; A.w[1].postMessage(n); }); if (A.ask[k]) return; A.ask[k] = 1; const F = LORD_FILE[k];
+  const own = function(){ if (lordAud === A && A.w.length && A.ask[k]) (k || Lord.st !== 'enter' ? [k] : ['v', k]).forEach(function(n){ A.w[0].postMessage(n); }); };
+  if (location.protocol === 'file:') { own(); return; }
+  fetch('lord/' + (k + 1) + '.mp3?' + F.v).then(function(r){ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function(d){ return new OfflineAudioContext(2, 1, A.sr).decodeAudioData(d); }).then(function(b){ if (lordAud === A && A.ask[k]) A.b[k] = { b: b, at: F.at, loop: F.loop, file: true }; }).catch(function(e){ console.warn('Lord-Musik:', e.message || e); own(); });
+}      // v: das Vorspiel des ersten Satzes allein, der ganze braucht länger
 function lordSfx(k, i, x, late) {                    // i: Tonhöhe aus LORD_RATE, x: Ort in der Welt (Stereo)
   if (!sfxReady('lord-' + k, late ? 0 : k === 'ha' || k === 'toss' ? 60 : 200)) return; const A = lordAudio(); if (!A) return; const e = A.b[k]; if (!e) { A.late[k] = [performance.now(), i, x]; return; }
   const c = audioCtx, s = c.createBufferSource(), g = c.createGain(), r = LORD_RATE[k]; s.buffer = e.b; s.playbackRate.value = (r ? r[i || 0] || 1 : 1) * rnd(0.035); g.gain.value = LORD_VOL[k] || 0.5; s.connect(g);
@@ -25740,7 +25748,7 @@ function lordMusic() {                               // jeder Satz hat ein Vorsp
   const A = lordAudio(), L = Lord; if (!A) return; const k = Math.min(2, L.n), e = A.b[k], t = audioCtx.currentTime, scene = { enter: 0, suit: 1, dark: 2 }[L.st];
   if (L.st === 'fight' ? L.T > 3 : L.st === 'fake') lordWant(A, Math.min(2, k + 1)); lordWant(A, k); for (let i = 0; i < k; i++) if (A.b[i] && (!A.now || A.now.k !== i)) { delete A.b[i]; delete A.ask[i]; }      // ein Satz sind 20 bis 30 MB
   if (L.st === 'fake' || L.st === 'lie' || L.st === 'eat') lordTrackStop(A, L.st === 'eat' ? 2 : 1.1, true);
-  else if (scene === 0) { if (A.b.v && !A.now && L.t < A.b.v.at - 0.3) lordTrack(A, 0, L.t, true); }
+  else if (scene === 0 && !(e && e.file)) { if (A.b.v && !A.now && L.t < A.b.v.at - 0.3) lordTrack(A, 0, L.t, true); }
   else if (e && scene === k && L.t < e.at - 0.3) { if (!A.now || A.now.k !== k) lordTrack(A, k, L.t); }
   else if (e && L.st === 'fight' && (!A.now || A.now.k !== k || A.now.pre || (!A.now.body && Math.abs((t - A.now.t0) * A.now.r - e.at) > 0.12))) lordTrack(A, k, e.at);      // zu früh oder zu spät: der Kampfteil beginnt mit dem Kampf
   if (A.now && !A.now.pre && L.st === 'fight') A.now.body = true;
