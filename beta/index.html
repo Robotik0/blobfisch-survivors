@@ -10038,6 +10038,14 @@ function magHeart(x, y, Rv, pul, k, tm) {   // Phase 4: das Herz in der aufgeris
   ctx.strokeStyle = 'rgba(70,16,6,0.55)'; ctx.lineWidth = Math.max(1.5, r * 0.09); ctx.lineCap = 'round';
   for (let i = 0; i < 4; i++) { const c = i * 1.7 + 0.5; ctx.beginPath(); ctx.moveTo(x + Math.cos(c) * r * 0.2, y + Math.sin(c) * r * 0.2); ctx.quadraticCurveTo(x + Math.cos(c + 0.5) * r * 0.6, y + Math.sin(c + 0.5) * r * 0.6, x + Math.cos(c + 0.2) * r * 0.95, y + Math.sin(c + 0.2) * r * 0.95); ctx.stroke(); }
 }
+function magBasalt(g, R, vv, t, sd) {   // A5: Basaltplatte (vv 30 oben, 31 versunken): dicke Krustenscholle auf der Lava, Unterkante glüht, zwei pulsierende Risse; versunken = flach und vom Magma überspült
+  const P = magRing(0, 0, R * 0.98, R * 0.86, 3000 + (sd % 7) * 17), dn = vv === 31, th = dn ? R * 0.03 : R * 0.13, pu = 0.5 + 0.5 * Math.sin(t * 3 + sd);
+  bkHalo(g, 0, th, R * 1.35, '255,110,30', dn ? 0.55 : 0.35);
+  g.beginPath(); P.forEach(function(p, i) { if (i) g.lineTo(p[0], p[1] + th); else g.moveTo(p[0], p[1] + th); }); g.closePath(); g.fillStyle = '#140c0e'; g.fill(); g.strokeStyle = 'rgba(255,110,30,0.55)'; g.lineWidth = R * 0.04; g.stroke();   // Flanke: die Dicke der Scholle
+  magPlate(g, P, 3000 + sd % 7, dn ? '#2a1a18' : '#3a3036', dn ? 0.1 : 0.32, dn ? 0.5 : 0.22, R * 0.02);
+  [[-0.55, -0.3, 0.05, 0.05, 0.42, 0.4], [0.05, 0.05, 0.3, -0.45, 0.0, 0.0]].forEach(function(c, i) { magCrack(g, magZig(c[0] * R, c[1] * R, c[2] * R, c[3] * R, 4, R * 0.06, sd + i * 5), R * 0.035, (0.45 + 0.35 * pu) * (dn ? 1.3 : 1)); magCrack(g, magZig(c[2] * R, c[3] * R, c[4] * R, c[5] * R, 3, R * 0.05, sd + i * 5 + 2), R * 0.025, 0.4 + 0.3 * pu); });
+  if (dn) { g.globalCompositeOperation = 'lighter'; bkHalo(g, 0, 0, R * 0.9, '255,120,40', 0.35 + 0.2 * pu); g.globalCompositeOperation = 'source-over'; }
+}
 function magWedges(g0, cx, cy, ox, oy, gw, rmax, a) {   // sichere Lücken einer Ringwelle: drei Keile vom Mittelpunkt
   ctx.save(); ctx.translate(cx - ox, cy - oy);
   for (let k = 0; k < 3; k++) { const c = g0 + k * 2.0944; ctx.fillStyle = 'rgba(150,255,200,' + (0.13 * a) + ')'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, rmax, c - gw, c + gw); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(150,255,200,' + (0.5 * a) + ')'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(Math.cos(c - gw) * 40, Math.sin(c - gw) * 40); ctx.lineTo(Math.cos(c - gw) * rmax, Math.sin(c - gw) * rmax); ctx.moveTo(Math.cos(c + gw) * 40, Math.sin(c + gw) * 40); ctx.lineTo(Math.cos(c + gw) * rmax, Math.sin(c + gw) * rmax); ctx.stroke(); }
@@ -10079,7 +10087,12 @@ function drawMagFloor(sx, sy, R, er, lb) {   // Caldera: dunkler Basalt, Magmari
   ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sx, sy, RR, 0, TAU); ctx.fill(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (let pass = 0; pass < 2; pass++) { ctx.strokeStyle = pass ? 'rgba(255,' + (100 + 40 * Math.sin(tm * 2)) + ',30,' + (0.18 + 0.05 * ph + 0.06 * Math.sin(tm * 3)) + ')' : 'rgba(4,2,4,0.55)'; ctx.lineWidth = pass ? 2.5 : 9;
     for (let i = 0; i < 13; i++) { const a = i / 13 * TAU + 0.5 + 0.3 * bhash(i), l = RR * (0.3 + 0.5 * bhash(i + 4)); ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * RR * 0.96, sy + Math.sin(a) * RR * 0.96); for (let j = 1; j <= 3; j++) { const f = 1 - j / 3 * l / RR, aa = a + 0.16 * Math.sin(j * 2 + i); ctx.lineTo(sx + Math.cos(aa) * RR * f, sy + Math.sin(aa) * RR * f); } ctx.stroke(); } }
-  for (let i = 0; i < 28; i++) { const a = i / 28 * TAU + 0.1 * bhash(i), h = bhash(i + 9); ctx.save(); ctx.translate(sx + Math.cos(a) * RR, sy + Math.sin(a) * RR); ctx.rotate(a); ctx.fillStyle = 'rgba(30,22,28,0.85)'; ctx.fillRect(-8 - h * 8, -14 - h * 10, 24 + h * 14, 28 + h * 20); ctx.fillStyle = 'rgba(255,' + (90 + 50 * h) + ',30,' + (0.35 + 0.15 * ph) + ')'; ctx.fillRect(-9 - h * 8, -12 - h * 8, 3, 24 + h * 14); ctx.restore(); }
+  const pth = function(P, dx, dy, k, cx, cy) { ctx.beginPath(); P.forEach(function(p, i) { const x = cx + (p[0] - cx) * k + dx, y = cy + (p[1] - cy) * k + dy; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.closePath(); ctx.fill(); };
+  for (let i = 0; i < 28; i++) {   // A5: Rand aus Basaltbrocken (gleiche Sprache wie die Kruste): Glut auf der Innenseite, dunkler Brocken, helle Deckfläche oben links
+    const a = i / 28 * TAU + 0.1 * bhash(i), h = bhash(i + 9), x = sx + Math.cos(a) * RR * (1 + 0.03 * h), y = sy + Math.sin(a) * RR * (1 + 0.03 * h), r = (12 + h * 14) * k, P = magRing(x, y, r, r * 0.8, 950 + i);
+    ctx.fillStyle = 'rgba(255,' + (90 + 50 * h | 0) + ',30,' + (0.3 + 0.12 * ph) + ')'; pth(P, -Math.cos(a) * 3, -Math.sin(a) * 3 + 3, 1.08, x, y);
+    ctx.fillStyle = '#1c1519'; pth(P, 0, 0, 1, x, y); ctx.fillStyle = 'rgba(130,116,126,0.32)'; pth(P, -r * 0.15, -r * 0.2, 0.55, x, y);
+  }
   if (open > 0.02) { ctx.globalCompositeOperation = 'lighter'; const w = RR * 0.5 * open; bkHalo(ctx, sx, sy + 40, w * 1.4, '255,120,40', 0.7 * open); ctx.strokeStyle = 'rgba(255,200,110,' + (0.8 * open) + ')'; ctx.lineWidth = 16 * open; ctx.beginPath(); ctx.moveTo(sx - w, sy + 20); ctx.lineTo(sx - w * 0.3, sy + 50); ctx.lineTo(sx + w * 0.2, sy + 30); ctx.lineTo(sx + w, sy + 55); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
 }
 // --- Töne: Grollen, Hammerschläge, Dampf ---
@@ -16147,7 +16160,7 @@ function renderWorld() {
         const segPart = en.vv === 5 || en.vv === 6;
         if (en.champ && !segPart) drawChampionBossUnder(en, sx, sy);
         if (en.shell && !segPart) { ctx.save(); ctx.translate(sx, sy); drawChampShell(ctx, en.r * bossVisOf(en.type) * 1.2); ctx.restore(); }   // 7.35: Panzerplatten hinter dem Boss, ausserhalb seines Körpers (vorher über ihm: verdeckten Augen und Gesicht)
-        if (en.v2) { drawLegV2(en, sx, sy, 0); if (en.type !== 'abyssos') drawLegCard(en); } else if (en.proxyOf && en.proxyOf.v2 && en.type === 'magmaros' && (en.vv === 30 || en.vv === 31 || en.vv === 50)) { ctx.save(); ctx.translate(sx, sy); drawMagmaros(ctx, en.r * bossVisOf(en.type), { t: runTime + en.wobble, vv: en.vv, phase: en.phase }); ctx.restore(); }   // Platten und Risse direkt gemalt: als Boss-Bild kosteten sie je einen 700-Pixel-Puffer, alle 2 Bilder neu (Ruckeln)
+        if (en.v2) { drawLegV2(en, sx, sy, 0); if (en.type !== 'abyssos') drawLegCard(en); } else if (en.proxyOf && en.proxyOf.v2 && en.type === 'magmaros' && (en.vv === 30 || en.vv === 31 || en.vv === 50)) { ctx.save(); ctx.translate(sx, sy); if (en.vv === 50) drawMagmaros(ctx, en.r * bossVisOf(en.type), { t: runTime + en.wobble, vv: en.vv, phase: en.phase }); else magBasalt(ctx, en.r * bossVisOf(en.type), en.vv, runTime + en.wobble, en.id | 0); ctx.restore(); }   // Platten und Risse direkt gemalt: als Boss-Bild kosteten sie je einen 700-Pixel-Puffer, alle 2 Bilder neu (Ruckeln)
         else if (en.nodraw) { /* Kopf, Wurzel: gezeichnet von drawLegKelp */ } else if (en.part === 'weak') drawLegWeak(en, sx, sy); else if (en.part === 'tower' && en.proxyOf && en.proxyOf.v2) drawLegTower(en, sx, sy); else drawBossSprite(en, sx, sy, 0);
         if (en.champ && !segPart) drawChampionBossOver(en, sx, sy);
       } else {
