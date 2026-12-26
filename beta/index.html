@@ -4701,7 +4701,7 @@ function killEnemy(en) {
   if (mine && (en.isBoss || en.champ)) checkAchievements();
 }
 function killInfo(en) {
-  return { id: en.id, x: en.x, y: en.y, type: en.type, xp: en.xp, elite: !!en.elite, champ: !!en.champ, isBoss: !!en.isBoss, enc: en.encounterNumber || 1, grp: en.grp || 1 };
+  return { sfBy: en.sfBy || 0, id: en.id, x: en.x, y: en.y, type: en.type, xp: en.xp, elite: !!en.elite, champ: !!en.champ, isBoss: !!en.isBoss, enc: en.encounterNumber || 1, grp: en.grp || 1 };
 }
 // Statistik eines Siegs (für jeden Helfer in seinem eigenen Spiel)
 function creditKill(k) {
@@ -7658,7 +7658,7 @@ function magmaCracks(en) {
 }
 // Treffer an Teilen einer Legende
 function legendPartHit(pr, b, dmg, src) {
-  if (b.net && pr.pid && !pr.dead) { stLgParts[pr.pid] = (stLgParts[pr.pid] || 0) + dmg; const hk = legPartHk(pr); if (hk) dmg = Math.min(dmg, Math.max(0, pr[hk] - 1)); }   // N1: ob ein Teil faellt, sagt der Server ('pd')
+  if (b.net && pr.pid && !pr.dead) { const k = b.v2 && pr.h && pr.h.stuck > 0 ? 2 : 1, hk = legPartHk(pr); stLgParts[pr.pid] = (stLgParts[pr.pid] || 0) + dmg * k; if (hk) dmg = Math.min(dmg, Math.max(0, pr[hk] - 1) / k); }   // N1: ob ein Teil faellt, sagt der Server ('pd')
   if (pr.part === 'tower') { pr.thp -= dmg; if (pr.thp <= 0) { pr.dead = true; spawnBurst(pr.x, pr.y, '#ff9f8a', 24); } return true; }
   if (pr.part === 'head' && b.v2) return tangHeadHit(pr, b, dmg, src);
   if (pr.part === 'root') { if (b.enterT > 0 || pr.dead) return true; pr.rhp -= dmg; if (pr.rhp <= 0) { pr.dead = true; spawnBurst(pr.x, pr.y, '#8a6a3a', 16); if (player && distXY(player.x, player.y, pr.x, pr.y) < 140) player.rootT = 0; LEG_SFX.cut(); } return true; }
@@ -7759,7 +7759,7 @@ function legendGrab(p, dt) {
 const LEG_V2 = { atollon: false, tangmutter: false, abyssos: false, magmaros: false };
 // N1 (Protokoll 15): im Grossen Strudel spielen alle dieselbe Legende nach (Dirigent waehlt Zuege, Server zaehlt Stagger und Teile). Atollon zuerst; die anderen drei bleiben beim alten Weg, bis ihre Koepfe / Arme / Haende nachgespielt werden.
 const LEG_NET = { atollon: true, tangmutter: true, abyssos: true, magmaros: true };
-const LGN = { off: -1e15, ts: 0, mvq: [], uq: [], us: null, bdT: 0 };
+const LGN = { off: -1e15, ts: 0, mvq: [], uq: [], us: null, bdT: 0, sn: null, stepAt: 1e15 };   // sn: { t, n } solange ich als Folger auf die Momentaufnahme des Dirigenten warte
 const LEG_NET_ACT = { actSnap: 'snap', actSpit: 'spit', actPod: 'pod' };   // N2b: Kopf-Handlungen der Tangmutter laufen als Einheiten-Zuege (u = Kopf % 7 + 1, sd = Kopfnummer)
 function legNetUnit(i) { const u = LGN.us && LGN.us[i]; return u && performance.now() - u.at < 2500 ? u : null; }
 function lgNetOn() { return typeof strategyMode !== 'undefined' && strategyMode && SN.on && SN.lgNet === true; }
@@ -7905,12 +7905,12 @@ function legPick(en, rule, ps, range) {   // Zielregel eines Zuges → { id, x, 
 // --- Stagger und Treffer ---
 function legV2Hit(en, dmg, src) {   // aus applyDamageToEnemy: Aufmerksamkeit, Stagger-Balken, Einbruch
   if (en.enterT > 0 || en.dying > 0) return 0;   // Auftritt und Tod: unverwundbar
-  if (typeof src !== 'string') legAttnAdd(en, src == null ? lgSelf() : src, dmg);
+  if (typeof src !== 'string' && !en.srvDm) legAttnAdd(en, src == null ? lgSelf() : src, dmg);   // Protokoll 18: online nennt der Server den frischen Schaden aller (legNetSt)
   const k = en.v2w || en.open ? LEG_FEEL.weakMul : (en.mv && en.mv.ph === 'rec' ? LEG_FEEL.recMul : 1);   // offener Stamm (keine Köpfe) zählt wie ein Schwachpunkt
   if (en.net) { if (!(en.collapse > 0)) stLgSg += dmg * k; }   // N1: der Server zaehlt den Balken und ruft den Einbruch fuer alle aus
   else if (!(en.collapse > 0)) { en.stag += dmg * k; if (en.stag >= en.stagMax) legCollapse(en); }
   const cv = en.type === 'magmaros' ? magCover(en, dmg, src) : 1;   // Herzschlag: die Hand deckt die Seite mit dem meisten Schaden
-  if (cv < 1 && !en.net) en.stag = Math.max(0, en.stag - dmg * k * (1 - cv));
+  if (cv < 1) { if (!en.net) en.stag = Math.max(0, en.stag - dmg * k * (1 - cv)); else if (!(en.collapse > 0)) stLgSg = Math.max(0, stLgSg - dmg * k * (1 - cv)); }
   return (en.collapse > 0 ? dmg * LEG_FEEL.collapseTake : dmg) * cv;
 }
 function legCollapse(en) {
@@ -8061,9 +8061,50 @@ function legPre(en, dt, ps) { if (en.type === 'tangmutter') tangStep(en, dt, ps)
 // ---- N1: Nachspielen im Grossen Strudel (Server: HANDOFF 0.68) ----
 function legNetStep(en, dt, ps) {          // Folger: Fokus vom Dirigenten; Dirigent: neue Teile beim Server anmelden
   for (const pid in (en.pm || {})) { const pr = en.pm[pid], hk = legPartHk(pr); if (!pr.hp0 && hk && pr[hk] > 0) pr.hp0 = pr[hk]; }
+  if (LGN.sn) {   // Protokoll 18: beim Erscheinen den Stand der Koepfe / Haende / Tuerme erfragen (4 Versuche)
+    if (lgCd() || LGN.sn.n >= 4) LGN.sn = null;
+    else if (SN.lg && runTime >= LGN.sn.t) { LGN.sn.t = runTime + 1.2; LGN.sn.n++; snSend({ t: 'lg', op: 'snq', id: SN.lg.id }); }
+  }
+  const nw = performance.now();
+  if (nw - LGN.stepAt > 2000 && !lgCd() && !LGN.sn) { LGN.sn = { t: 0, n: 0 }; LGN.mvq = []; LGN.uq = []; }   // die eigene Seite stand still (Karte, Pause, Tab verdeckt): der Kampf lief ohne sie weiter
+  LGN.stepAt = nw;
   if (!lgCd()) { if (en.netFocus != null) en.focus = en.netFocus; return; }
   if (!SN.lg) return;
   for (const pid in (en.pm || {})) { const pr = en.pm[pid], hk = legPartHk(pr); if (pr.reg || pr.dead || !hk || !(pr[hk] > 0)) continue; pr.reg = 1; snSend({ t: 'lg', op: 'pn', id: SN.lg.id, pt: pid, hp: Math.round(pr[hk]) }); }
+}
+function legPid(en, pr, pid) { if (en.pm) delete en.pm[pr.pid]; pr.pid = pid; (en.pm || (en.pm = {}))[pid] = pr; pr.hp0 = 0; }   // ein Teil bekommt seine Server-Nummer
+function legNetKill(en, pr) { const hk = legPartHk(pr); en.net = false; if (hk) pr[hk] = 0.0001; legendPartHit(pr, en, 1, null); en.net = true; }   // der Server sagt: dieses Teil ist gefallen
+function legSnap(en, to) {   // Dirigent: Momentaufnahme fuer einen, der spaeter kommt (nur Zahlen; der Server prueft sie). shortcut: Wurzeln, Rankenband, Greifarme und Risse (<= 12 s) fehlen, nur ihre Nummern zaehlen mit (pc)
+  const o = snOrigin(), s = { pc: en.pc, fl: (en.heart ? 1 : 0) | (en.broken ? 2 : 0) | (en.wildAt != null ? 4 : 0), h: [] };
+  if (en.type === 'tangmutter') { s.sl = en.slots; s.rg = en.regrow; s.h = en.heads.map(function(h) { return [h.k, h.slot, h.a, h.grow, Math.max(0, h.stuck), +h.pr.pid.slice(1), h.own || 0]; }); s.s = en.stumps.map(function(q) { return [q.slot, q.a, q.t, q.n]; }); }
+  else if (en.type === 'magmaros') { s.b = [en.gap, en.beatT]; s.h = en.hands.map(function(h) { return [h.i, h.gen || 0, Math.max(0, h.down), h.dx + o.x, h.dy + o.y]; }); }
+  else if (en.type === 'atollon') s.h = (en.towers || []).filter(function(t) { return !t.dead; }).map(function(t) { return [+t.pid.slice(1), t.x + o.x, t.y + o.y]; });
+  snSend({ t: 'lg', op: 'snap', id: SN.lg.id, to: to, sn: s });
+}
+function legSnapIn(en, s) {   // Folger: den Stand des Dirigenten uebernehmen
+  if (!LGN.sn || !s || !Array.isArray(s.h)) return;
+  LGN.sn = null; const o = snOrigin(), fl = s.fl | 0, rows = s.h.filter(function(r) { return Array.isArray(r) && r.every(isFinite); });
+  if (en.mv) legMoveEnd(en, true);
+  en.force = null; en.pc = 1e6;   // neue Proxys bekommen erst eine freie Nummer, dann ihre echte
+  if (en.type === 'tangmutter') {
+    en.heads.forEach(function(h) { h.pr.dead = true; h.dead = true; en.rig.limbs['h' + h.k].off = true; delete en.pm[h.pr.pid]; }); en.heads = [];
+    en.bonds.forEach(function(b) { if (b.z) { b.z.life = 0; b.z.warn = 0; } }); en.bonds = []; en.roots.forEach(function(r) { r.pr.dead = true; delete en.pm[r.pr.pid]; });
+    en.slots = Math.max(3, Math.min(7, s.sl | 0)); en.regrow = s.rg | 0;
+    rows.forEach(function(r) {
+      const k = r[0] | 0; if (k < 0 || k >= TANG.pool || en.heads.some(function(h) { return h.k === k; })) return;
+      const h = tangHeadAdd(en, r[1], r[2] - r[1] * 6.2832 / en.slots - 0.35, k); h.grow = Math.max(0, Math.min(1, r[3])); h.stuck = Math.max(0, Math.min(2, r[4])); h.own = r[6] || null; legPid(en, h.pr, 'p' + (r[5] | 0)); h.pr.reg = 1;
+    });
+    en.stumps = (Array.isArray(s.s) ? s.s : []).filter(function(r) { return Array.isArray(r) && r.every(isFinite); }).map(function(r) { return { slot: r[0], a: r[1], t: Math.max(0.1, Math.min(TANG.regrow, r[2])), n: r[3] === 1 ? 1 : 2 }; });
+    if (fl & 4) en.wildAt = runTime;
+  } else if (en.type === 'magmaros') {
+    rows.forEach(function(r) { const h = en.hands[r[0]]; if (!h) return; h.gen = r[1] | 0; if (h.gen > 0) legPid(en, h.pr, 'h' + h.i + 'g' + h.gen); h.pr.reg = 1; h.down = Math.max(0, Math.min(15, r[2])); if (h.down > 0) { h.crust = 0; h.dx = r[3] - o.x; h.dy = r[4] - o.y; } });
+    if (fl & 1) { en.heart = true; if (Array.isArray(s.b)) { en.gap = +s.b[0] || 0; en.beatT = Math.max(0.1, Math.min(4, +s.b[1] || 1)); } }
+  } else if (en.type === 'atollon') {
+    (en.towers || []).forEach(function(t) { t.dead = true; delete en.pm[t.pid]; });
+    if (rows.length || en.towers) en.towers = rows.slice(0, 6).map(function(r) { const t = makeProxy(en, 'tower', r[1] - o.x, r[2] - o.y, 40, 20); t.thp = en.maxHp * 0.08; legPid(en, t, 'p' + (r[0] | 0)); t.reg = 1; return t; });
+    if (fl & 2) { en.broken = true; en.exposed = 1.4; if (!en.core) en.core = makeProxy(en, 'weak', en.x, en.y, 64, 0); }
+  }
+  en.pc = Math.max(0, s.pc | 0);
 }
 function legPartHk(pr) { return pr.thp != null ? 'thp' : pr.hhp != null ? 'hhp' : pr.rhp != null ? 'rhp' : pr.chp != null ? 'chp' : null; }
 function legNetMove(en, ps) {              // ein vom Dirigenten gewaehlter Zug beginnt bei allen zur selben Serverzeit
@@ -8071,16 +8112,17 @@ function legNetMove(en, ps) {              // ein vom Dirigenten gewaehlter Zug 
   const q = LGN.mvq.shift(), o = snOrigin(); en.rs = q.sd >>> 0 || 1; en.tgOv = { id: q.tid, x: q.ax - o.x, y: q.ay - o.y }; en.netGo = 1; en.mvPend = 0; if (q.u && en.hands) en.mvHand = en.hands[q.u - 1] || null;
   const ok = legMoveStart(en, q.n, ps); en.netGo = 0; en.tgOv = null;
   if (ok) { (en.tidLog || (en.tidLog = [])).push(q.tid); (en.mvLog || (en.mvLog = [])).push(q.n); if (en.mvLog.length > 40) en.mvLog.shift(); }
+  if (ok && en.force === q.n) en.force = null;   // der Phasenzug ist gelaufen: wer spaeter Dirigent wird, macht ihn nicht noch einmal
   if (ok && LEG_MOVES[en.type][q.n].big) en.bigT = (LEG_MOVES[en.type][q.n].lane || 40) / legTempo(en);
 }
 function legNetUnits(en, o) {   // N2b: Koepfe (Spitze, Nummer, steckt fest) oder Haende (Spitze, Nummer, ausser Gefecht) fuer den Server: [x, y, k, z]
-  const fx = function(L, k, z) { return [Math.round(L.s.x + o.x), Math.round(L.s.y + o.y), k, z ? 1 : 0]; };
-  if (en.type === 'tangmutter') return en.heads.filter(function(h) { return !h.dead && h.grow >= 0.5; }).slice(0, 8).map(function(h) { return fx(en.rig.limbs['h' + h.k], h.k, h.stuck > 0); });
-  if (en.type === 'magmaros') return en.hands.map(function(h) { return fx(en.rig.limbs[h.k], h.i, h.down > 0); });
+  const fx = function(L, k, z) { return [Math.round(L.s.x + o.x), Math.round(L.s.y + o.y), k, +z]; };
+  if (en.type === 'tangmutter') return en.heads.filter(function(h) { return !h.dead && h.grow >= 0.5; }).slice(0, TANG.pool).map(function(h) { return fx(en.rig.limbs['h' + h.k], h.k, h.stuck > 0).concat(h.tgt || 0); });   // Protokoll 18: alle 14 Koepfe, mit ihrem Spieler
+  if (en.type === 'magmaros') return en.hands.map(function(h) { return fx(en.rig.limbs[h.k], h.i, (h.down > 0 ? 1 : 0) | (h.cover ? 2 : 0)); });
   return undefined;
 }
 function legNetBody(en, dt) {              // Dirigent meldet den Koerper (alle 0,5 s); Folger ziehen weich nach
-  if (lgCd()) { LGN.bdT -= dt; if (LGN.bdT <= 0 && SN.lg) { LGN.bdT = 0.5; const o = snOrigin(); snSend({ t: 'lg', op: 'bd', id: SN.lg.id, x: Math.round(en.x + o.x), y: Math.round(en.y + o.y), hd: en.hd, fo: en.focus == null ? null : en.focus, us: legNetUnits(en, o) }); } return; }
+  if (lgCd()) { LGN.bdT -= dt; if (LGN.bdT <= 0 && SN.lg) { LGN.bdT = 0.5; const o = snOrigin(); snSend({ t: 'lg', op: 'bd', id: SN.lg.id, x: Math.round(en.x + o.x), y: Math.round(en.y + o.y), hd: en.hd, fo: en.focus == null ? null : en.focus, ca: en.cova == null ? undefined : en.cova, us: legNetUnits(en, o) }); } return; }
   const b = LGN.bd; if (!b) return;
   if (!b.used) { b.used = 1; en.x = b.x; en.y = b.y; en.hd = b.hd; }
   const k = Math.min(1, dt * 4); en.x += (b.x - en.x) * k; en.y += (b.y - en.y) * k; en.hd += normalizeAngle(b.hd - en.hd) * k;
@@ -8161,7 +8203,7 @@ function legImpactFx(en, mv, cx, cy) {   // Standard-Aufprall: Rissbild, Silt-Ri
 }
 function legBreakFx(en) { for (let i = 0, n = en.broken ? 9 : 4; i < n; i++) { const a = i / n * 6.2832 + 0.4, d = en.r * (2 + 1.2 * bhash(i + n)); if (legFx.rub.length > 16) legFx.rub.shift(); legFx.rub.push({ x0: en.x, y0: en.y, x: en.x + Math.cos(a) * d, y: en.y + Math.sin(a) * d, t0: runTime, fly: 0.7, s: 0.45 + 0.35 * bhash(i), v: i % 3 }); }   // A1: Riffstücke fliegen ab und bleiben liegen
   for (let i = 0; i < 5; i++) legFxDecal(en.x + Math.cos(i * 1.2566) * en.r * 0.8, en.y + Math.sin(i * 1.2566) * en.r * 0.8, i * 1.2566, 90); legFxRing(en.x, en.y, 340); for (let i = 0; i < 6; i++) spawnBurst(en.x + Math.cos(i * 1.05) * en.r, en.y + Math.sin(i * 1.05) * en.r, ['#ff8a6a', '#ffb36b', '#ff7ad9'][i % 3], 10); }
-function legRockBreak(z) { if (legFx.rub.length > 16) legFx.rub.shift(); legFx.rub.push({ x0: z.x, y0: z.y, x: z.x, y: z.y, t0: runTime, fly: 0, s: z.r / 70, v: (legFx.rub.length + Math.round(z.x)) % 3 }); z.dead = true; z.life = 0; z.warn = 0.01; spawnBurst(z.x, z.y, '#c8b8a0', 18); spawnBurst(z.x, z.y, '#ff8a6a', 8); legFxRing(z.x, z.y, 120); Sfx.crack(); }
+function legRockBreak(z) { if (legFx.rub.length > 16) legFx.rub.shift(); legFx.rub.push({ x0: z.x, y0: z.y, x: z.x, y: z.y, t0: runTime, fly: 0, s: z.r / 70, v: (legFx.rub.length + Math.abs(Math.round(z.x))) % 3 }); z.dead = true; z.life = 0; z.warn = 0.01; spawnBurst(z.x, z.y, '#c8b8a0', 18); spawnBurst(z.x, z.y, '#ff8a6a', 8); legFxRing(z.x, z.y, 120); Sfx.crack(); }
 function legRocksFill(en, n) {   // feste Korallenfelsen (Zonen "shelter" mit lee): der Flossenschlag zerbricht sie; vor Ebbe und Flut wachsen sie bis n nach
   en.rocks = (en.rocks || []).filter(function(z) { return !z.dead; });
   for (let k = 0; en.rocks.length < n && k < 40; k++) {
@@ -8748,8 +8790,8 @@ function tangInit(en) {
   const n = Math.max(3, Math.min(7, en.net && SN.lg && SN.lg.n ? SN.lg.n : arenaPlayers().length)); en.slots = n;   // N2b: online zaehlt der Server (alle Kopien haben gleich viele Koepfe)
   for (let i = 0; i < n; i++) tangHeadAdd(en, i, 0);
 }
-function tangHeadAdd(en, slot, off) {
-  let k = 0; while (en.heads.some(function(h) { return h.k === k; })) k++;
+function tangHeadAdd(en, slot, off, k) {
+  if (k == null) { k = 0; while (en.heads.some(function(h) { return h.k === k; })) k++; }
   if (k >= TANG.pool) return null;
   const a = slot * 6.2832 / en.slots + 0.35 + off, L = en.rig.limbs['h' + k];
   L.off = false; L.d.root = [Math.cos(a) * TANG.ctr, Math.sin(a) * TANG.ctr]; L.go = null; L.pw = null;
@@ -8777,6 +8819,7 @@ function tangOwners(en, ps, dt) {   // jedem Kopf einen Spieler; mehr Spieler al
   hs.forEach(function(h) { h.extra = []; });
   ids.forEach(function(id) { if (load[id] || !hs.length) return; const q = ps.find(function(p) { return p.id === id; }), a = Math.atan2(q.y - en.y, q.x - en.x); let b = hs[0], bd = 9; hs.forEach(function(h) { const d = Math.abs(normalizeAngle(h.a - a)); if (d < bd) { bd = d; b = h; } }); b.extra.push(id); });
   hs.forEach(function(h) { let b = null, t = 1e18; [h.own].concat(h.extra).forEach(function(id) { if (id == null) return; const a = en.attn[id], l = a ? a.last : -1e9; if (l < t) { t = l; b = id; } }); h.tgt = b; });
+  if (en.net && !lgCd()) hs.forEach(function(h) { const u = legNetUnit(h.k); if (u && u.own && load[u.own] != null) h.own = h.tgt = u.own; });   // Protokoll 18: der Dirigent verteilt die Koepfe
   const cnt = {}; hs.forEach(function(h) { if (h.tgt == null) return; h.si = cnt[h.tgt] || 0; cnt[h.tgt] = h.si + 1; }); hs.forEach(function(h) { h.sn = cnt[h.tgt] || 1; });
 }
 // --- Kopf-Handlungen laufen parallel zu den Zügen (rastlos: mehrere zugleich, je Spieler höchstens eine): Biss aus dem Boden, Dornenspucke, Schotenwurf ---
@@ -8890,12 +8933,12 @@ LEG_MOVES.tangmutter = {
       mv.hA = near(mv.ang - TANG_ARC, null); mv.hB = near(mv.ang + TANG_ARC, mv.hA); LEG_SFX.hiss(); },
     shape: function(en, mv) { const rho = tangRho(en, mv); return { kind: 'arc', x: en.x, y: en.y, r: rho + 50, ri: rho - 50, ga: mv.ang, gw: TANG_ARC * 2, sk: 0, kelp: 1 }; },
     pose: function(en, mv, t) { const rho = tangRho(en, mv), st = mv.w - mv.md.s;
-      [[mv.hA, mv.ang - TANG_ARC, mv.ang + TANG_ARC], [mv.hB, mv.ang + TANG_ARC, mv.ang - TANG_ARC]].forEach(function(e) { const h = e[0], L = en.rig.limbs['h' + h.k]; let r, a;
+      [[mv.hA, mv.ang - TANG_ARC, mv.ang + TANG_ARC], [mv.hB, mv.ang + TANG_ARC, mv.ang - TANG_ARC]].forEach(function(e) { const h = e[0]; if (!h) return; const L = en.rig.limbs['h' + h.k]; let r, a;   // online: seit der Wahl kann ein Kopf gefallen sein
         if (t < st) { r = rho * 0.8; a = e[2]; h.lift = Math.min(1, t / st); }   // kreuzt auf die Gegenseite und zieht sich zurück
         else { const p = Math.min(1, (t - st) / mv.md.s); r = rho * (0.8 + 0.2 * p); a = e[2] + (e[1] - e[2]) * p; h.lift = 0; }   // peitscht über den Bogen zurück
         legGo(L, en.x + Math.cos(a) * r, en.y + Math.sin(a) * r, t < st ? 5 : 30, t < st ? 8 : 60); }); },
     impact: function(en, mv) { const rho = tangRho(en, mv);
-      [[mv.hA, mv.ang - TANG_ARC], [mv.hB, mv.ang + TANG_ARC]].forEach(function(e) { e[0].stuck = 0.6; e[0].pin = { x: en.x + Math.cos(e[1]) * rho, y: en.y + Math.sin(e[1]) * rho }; e[0].nextAt = runTime + 3 + legRand(en); });
+      [[mv.hA, mv.ang - TANG_ARC], [mv.hB, mv.ang + TANG_ARC]].forEach(function(e) { if (!e[0]) return; e[0].stuck = 0.6; e[0].pin = { x: en.x + Math.cos(e[1]) * rho, y: en.y + Math.sin(e[1]) * rho }; e[0].nextAt = runTime + 3 + legRand(en); });
       for (let i = 0; i < 3; i++) { const a = mv.ang + (i - 1) * 0.8; legFxDecal(en.x + Math.cos(a) * rho, en.y + Math.sin(a) * rho, a, 100); }
       legFxRing(en.x + Math.cos(mv.ang) * rho, en.y + Math.sin(mv.ang) * rho, 160); legShake(en.x, en.y, LEG_FEEL.shake * 0.6); LEG_SFX.whip(); } },
   // Wurzelgriff: wer 2 s still stand, dem wölbt sich 1,2 s der Boden, dann halten ihn Wurzeln 2 s fest; ein Freund (oder er selbst) kappt die Wurzel (Proxy)
@@ -9780,13 +9823,13 @@ function magInit(en) {
   });
 }
 function magNetRearm(en, h) {   // N2b: eine neu gewachsene Kruste ist ein neues Teil fuer den Server (das alte ist dort gefallen); die Nummer zaehlt nur die Hand, nicht die Reihenfolge der Proxys
-  const pr = h.pr; if (en.pm) delete en.pm[pr.pid]; pr.pid = 'h' + h.i + 'g' + (h.gen = (h.gen || 0) + 1); (en.pm || (en.pm = {}))[pr.pid] = pr; pr.reg = 0; pr.hp0 = 0; pr.dead = false;
+  legPid(en, h.pr, 'h' + h.i + 'g' + (h.gen = (h.gen || 0) + 1)); h.pr.reg = 0; h.pr.dead = false;
 }
 function magH(en, mv) { return en.hands.find(function(h) { return h.k === mv.limb; }); }
 function magEnd(en) { en.hands.forEach(function(h) { h.lt = 0; h.weak = false; }); }
 function magHandHit(pr, b, dmg, src) {   // Treffer auf eine Hand: die Kruste nimmt ihn (halber Schaden geht an die Legende), Schwachpunkt = Knöchel leuchten
   const h = pr.hand; if (!h || b.enterT > 0 || b.dying > 0) return true;
-  if (typeof src !== 'string') { const id = src == null ? lgSelf() : src; h.att[id] = (h.att[id] || 0) + dmg; }
+  if (typeof src !== 'string' && !b.srvDm) { const id = src == null ? lgSelf() : src; h.att[id] = (h.att[id] || 0) + dmg; }
   if (h.down > 0) return true;
   h.crust -= dmg; b.v2w = h.weak; applyDamageToEnemy(b, dmg * 0.6, 0, src); b.v2w = false;
   if (h.crust <= 0) magHandBreak(b, h);
@@ -9799,10 +9842,11 @@ function magHandBreak(en, h) {   // Kruste gebrochen: die Hand ist 15 s ausser G
   showToast('🪨 Faust zerbrochen! Sie ist 15 s außer Gefecht.');
   if (!(en.collapse > 0)) { en.stag += en.stagMax * 0.6; if (en.stag >= en.stagMax) legCollapse(en); }
 }
+function magSec(en, q) { return ((Math.floor((Math.atan2(q.y - en.y, q.x - en.x) + Math.PI) / (Math.PI / 4)) % 8) + 8) % 8; }   // Achtel um ihn herum, in dem der Spieler steht
 function magCover(en, dmg, src) {   // Phase 4: die Hand deckt das Herz auf der Seite mit dem meisten Schaden: von dort nur 20 %
   if (!en.heart || typeof src === 'string') return 1;
   const q = playerById(src == null ? lgSelf() : src); if (!q) return 1;
-  const a = Math.atan2(q.y - en.y, q.x - en.x), s = ((Math.floor((a + Math.PI) / (Math.PI / 4)) % 8) + 8) % 8;
+  const a = Math.atan2(q.y - en.y, q.x - en.x), s = magSec(en, q);
   en.secD[s] = (en.secD[s] || 0) + dmg;
   return en.cova != null && Math.abs(normalizeAngle(a - en.cova)) < 1.05 && en.hands.some(function(h) { return h.cover && h.down <= 0; }) ? 0.2 : 1;
 }
@@ -9869,8 +9913,10 @@ function magStep(en, dt, ps) {   // vor dem Skelettschritt: Hände (Ziele, Besit
     en.beatT -= dt;
     if (en.beatT <= 0) { en.beatT = 4 / legTempo(en); en.gap += 0.4; en.pulse = 1; pushWave({ x: en.x, y: en.y + R * 0.24, r: R * 0.5, gaps: [en.gap, en.gap + 2.0944, en.gap + 4.1888], gw: 0.5, dmg: en.dmg * 0.9, hit: false }); LEG_SFX.beat(); legShake(en.x, en.y, LEG_FEEL.shake * 0.4); }
     for (let k = 0; k < 8; k++) en.secD[k] = (en.secD[k] || 0) * Math.exp(-dt / 4);
-    en.covT -= dt;
-    if (en.covT <= 0) {
+    const cf = en.net && !lgCd();   // Protokoll 18: der Dirigent waehlt die gedeckte Seite, nach dem Schaden aller Spieler
+    if (cf) { en.cova = LGN.bd && LGN.bd.ca != null ? LGN.bd.ca : null; en.hands.forEach(function(h) { const u = legNetUnit(h.i); h.cover = en.cova != null && !!u && (u.z & 2) > 0 && !(h.down > 0); }); } else en.covT -= dt;
+    if (!cf && en.covT <= 0) {
+      if (en.srvDm) { en.secD = []; ps.forEach(function(q) { const s = magSec(en, q), a = en.attn[q.id]; en.secD[s] = (en.secD[s] || 0) + (a ? a.dmg : 0); }); }
       en.covT = 3; let bs = -1, bv = 1; for (let k = 0; k < 8; k++) if ((en.secD[k] || 0) > bv) { bv = en.secD[k]; bs = k; }
       en.cova = bs < 0 ? null : -Math.PI + (bs + 0.5) * Math.PI / 4; en.hands.forEach(function(h) { h.cover = false; });
       if (en.cova != null) {   // die freie Hand, die dem Deckungspunkt am nächsten ist
@@ -17516,10 +17562,11 @@ function sfIn(m) {
   list.forEach(function(r){ const en = g.enemies.get(r[0]); if (en) { en.sx = r[2]; en.sy = r[3]; } });
   sfRebuild();
 }
-const SF_XP = { bud: 400, at: 0 };                      // Beute fuer Helfer: wer den Gegner eines Mitspielers erledigt, bekommt die XP; Obergrenze 40 XP / s (ein falscher Besitzer kann keine XP-Fabrik bauen)
+const SF_XP = { bud: 400, k: 150, at: 0 };                      // Beute fuer Helfer: wer den Gegner eines Mitspielers erledigt, bekommt die XP; Obergrenze 40 XP / s (ein falscher Besitzer kann keine XP-Fabrik bauen)
 function sfKillShare(en) {
   en.xpPaid = true; const now = performance.now(), def = ENEMY_TYPES[en.type];
-  SF_XP.bud = Math.min(400, SF_XP.bud + (now - SF_XP.at) / 1000 * 40); SF_XP.at = now;
+  SF_XP.bud = Math.min(400, SF_XP.bud + (now - SF_XP.at) / 1000 * 40); SF_XP.k = Math.min(150, SF_XP.k + (now - SF_XP.at) / 1000 * 2); SF_XP.at = now;
+  if (Base && !en.ro && SF_XP.k > 0 && gameState === 'playing') SF_XP.k -= stratCoral({ x: en.x, y: en.y, isBoss: en.isBoss, champ: en.champ }, 0.5);      // Wachen und Streifen (ro) lassen auch beim Wirt keine Korallen fallen; Obergrenze 150, dann 2 / s
   const xp = Math.min(SF_XP.bud, Math.min(120, en.xp || (def && def.xp) || 0)); if (!(xp > 0) || gameState !== 'playing') return;
   SF_XP.bud -= xp; spawnXpOrb(en.x, en.y, Math.round(xp));
 }
@@ -17528,8 +17575,16 @@ function sfHits(m) {                                   // Mitspieler haben meine
   for (let i = 0; i < Math.min(8, m.h.length); i++) {
     const r = m.h[i]; if (!Array.isArray(r) || !(r[1] > 0)) continue;
     const en = enemies.find(function(e){ return e.id === r[0] && !e.dead && !e.remote; }) || campFoes.find(function(e){ return e.id === r[0] && !e.dead; });
-    if (en) applyDamageToEnemy(en, r[1], 0, 'sf');
+    if (en) { en.sfBy = m.f; applyDamageToEnemy(en, r[1], 0, 'sf'); en.sfBy = 0; }
   }
+}
+function sfSpit(en, dt, o) {                            // Tintenspucker eines Mitspielers schiesst auf mich, wenn ich ihm näher bin als sein Besitzer (sonst stünde ein Helfer sicher vor ihm); der Schuss lebt nur hier
+  if (en.type !== 'inkspitter' || en.dead || en.predDead || playerDown > 0) return;
+  en.spitT = (en.spitT == null ? 1 + Math.random() : en.spitT) - dt; if (en.spitT > 0) return;
+  const T = INK_TYPES.inkspitter, p = player, d = distXY(p.x, p.y, en.x, en.y) || 1, pe = SN.peers.get(en.owner);
+  if (d > T.range * (en.ro ? 0.8 : 1.1) || (pe && pe.seen && distXY(pe.x - o.x, pe.y - o.y, en.x, en.y) < d)) return;
+  en.spitT = 1.8; en.atkV = true;
+  enemyProjectiles.push({ x: en.x, y: en.y, vx: (p.x - en.x) / d * 190, vy: (p.y - en.y) / d * 190, r: 6, dmg: en.dmg, life: 3, color: '#c9a6ff', blind: T.blind, remote: true, by: en.type });
 }
 function sfInkRec(u, ty, mode, dmg, o, ex) {            // Einheit der Tintenbande: Typnummer 1000 + Index, ex = { f: Blickrichtung, m: 0 steht / 1 schwimmt / 2 greift an / 3 traegt, ci, ro }
   ex.f = u.face < 0 ? -1 : 1; ex.m = mode;
@@ -17539,7 +17594,7 @@ function sfTick(dt, now, o) {
   if (!SN.sf) return;
   SF.peers.forEach(function(g){ if (now - g.at > 1500) { SF.peers.delete(g.id); g.peer.enemies = null; sfRebuild(); } });
   remoteEnemyList.forEach(function(en){ const k = Math.min(1, dt * 10); en.x += (en.sx - en.x) * k; en.y += (en.sy - en.y) * k; if (en.hitFlash > 0) en.hitFlash -= dt; en.wobble += dt * 8; });
-  if (gameState === 'playing') netRemoteUpdate(dt);
+  if (gameState === 'playing') { netRemoteUpdate(dt); remoteEnemyList.forEach(function(en){ sfSpit(en, dt, o); }); }
   if (now - SF.at < 250) return; SF.at = now;
   const near = [];
   SN.peers.forEach(function(pe){ if (pe.seen && !pe.ghost) near.push(pe); });
@@ -17649,14 +17704,16 @@ function stLegendMsg(m) {
     lg.tp = Array.isArray(m.tp) ? m.tp.slice(0, 3).filter(isFinite) : null; lg.st = m.st === 'fight' ? 'fight' : 'call'; lg.s = Math.max(0, +m.s || 0); lg.f = Math.max(0, Math.min(1, +m.f || 0)); lg.n = m.n | 0; lg.at = performance.now(); lg.fresh = true;
     if (!was && lg.st === 'call') { showToast('🌟 Eine Legende erwacht! In ' + Math.ceil(lg.s) + ' s – schwimm zur Mitte.'); Sfx.boss(); }
     else if (was !== 'fight' && lg.st === 'fight') { showToast('⚔ ' + d.name + ' ist im Großen Strudel erschienen – schwimm zur Mitte!'); Sfx.boss(); }
-  } else if (m.op === 'mv' || m.op === 'bd' || m.op === 'col' || m.op === 'pd') {   // N1: nur wer selbst im Strudel kaempft, spielt mit
+  } else if (m.op === 'mv' || m.op === 'bd' || m.op === 'col' || m.op === 'pd' || m.op === 'snq' || m.op === 'snap') {   // N1: nur wer selbst im Strudel kaempft, spielt mit
     const en = stLgBoss; if (!en || !en.net || !SN.lg || SN.lg.id !== m.id || en.dead) return;
     if (m.op === 'mv') { if (typeof m.n === 'string' && isFinite(m.at) && isFinite(m.ax) && isFinite(m.ay)) { const r = { n: m.n, at: +m.at, tid: m.tid == null ? null : +m.tid, ax: +m.ax, ay: +m.ay, sd: m.sd >>> 0, u: m.u | 0 };
         if (en.type === 'tangmutter' && Object.prototype.hasOwnProperty.call(LEG_NET_ACT, m.n)) { if (LGN.uq.length < 8) LGN.uq.push(r); } else if (LEG_MOVES[en.type] && LEG_MOVES[en.type][m.n] && LGN.mvq.length < 4) LGN.mvq.push(r); } }
-    else if (m.op === 'bd') { if (isFinite(m.x) && isFinite(m.y) && isFinite(m.hd)) { const o = snOrigin(), u = LGN.bd && LGN.bd.used; LGN.bd = { x: m.x - o.x, y: m.y - o.y, hd: +m.hd, used: u }; en.netFocus = m.fo == null ? null : +m.fo;
-      if (Array.isArray(m.us)) { LGN.us = LGN.us || {}; m.us.slice(0, 8).forEach(function(r) { if (Array.isArray(r) && isFinite(r[0]) && isFinite(r[1]) && isFinite(r[2])) LGN.us[r[2] | 0] = { x: r[0] - o.x, y: r[1] - o.y, z: +r[3] || 0, at: performance.now() }; }); } } }
+    else if (m.op === 'bd') { if (isFinite(m.x) && isFinite(m.y) && isFinite(m.hd)) { const o = snOrigin(), u = LGN.bd && LGN.bd.used; LGN.bd = { x: m.x - o.x, y: m.y - o.y, hd: +m.hd, ca: isFinite(m.ca) && m.ca != null ? +m.ca : null, used: u }; en.netFocus = m.fo == null ? null : +m.fo;
+      if (Array.isArray(m.us)) { LGN.us = LGN.us || {}; m.us.slice(0, TANG.pool).forEach(function(r) { if (Array.isArray(r) && isFinite(r[0]) && isFinite(r[1]) && isFinite(r[2])) LGN.us[r[2] | 0] = { x: r[0] - o.x, y: r[1] - o.y, z: +r[3] || 0, own: +r[4] || 0, at: performance.now() }; }); } } }
+    else if (m.op === 'snq') { if (lgCd() && !(en.dying > 0)) legSnap(en, m.f); }
+    else if (m.op === 'snap') legSnapIn(en, m.sn);
     else if (m.op === 'col') { if ((m.n | 0) > (en.nCollapse || 0)) legCollapse(en); }
-    else { const pr = en.pm && en.pm[String(m.pt)]; if (pr && !pr.dead) { const hk = legPartHk(pr); en.net = false; if (hk) pr[hk] = 0.0001; legendPartHit(pr, en, 1, null); en.net = true; } }
+    else { const pr = en.pm && en.pm[String(m.pt)]; if (pr && !pr.dead) legNetKill(en, pr); }
   } else if (m.op === 'end') {
     if (!SN.lg || SN.lg.id !== m.id) return;
     const win = !!m.win, ty = SN.lg.ty; SN.lgDone = win ? SN.lg.id : 0; SN.lg = null;
@@ -17678,7 +17735,17 @@ function legNetSt(en, m) {       // der gemeinsame Stand vom Server: Balken, Zah
   const first = !en.nSync; en.nSync = 1;
   if (first && (m.nc | 0) > (en.nCollapse || 0)) { en.nCollapse = m.nc | 0; en.stagMax = en.maxHp * LEG_FEEL.stagFrac * Math.pow(LEG_FEEL.stagGrow, en.nCollapse); }   // wer spaet kommt, sieht den gewachsenen Balken
   if (!(en.collapse > 0)) en.stag = Math.min(1, Math.max(0, +m.sg || 0)) * en.stagMax;
-  (m.pf || []).forEach(function(r) { const pr = en.pm && en.pm[String(r[0])], hk = pr && legPartHk(pr); if (pr && hk && pr.hp0 && !pr.dead) pr[hk] = Math.min(pr[hk], Math.max(1, pr.hp0 * Math.max(0, Math.min(1, +r[1] || 0)))); });
+  if (Array.isArray(m.dm)) {   // Protokoll 18: frischer Schaden jedes Spielers im Strudel: Fokus, Haende und Deckung achten auf alle, nicht nur auf den Dirigenten
+    en.srvDm = true; for (const id in en.attn) en.attn[id].dmg = 0;
+    m.dm.forEach(function(r) { if (Array.isArray(r) && isFinite(r[0]) && r[1] > 0) legAttnAdd(en, r[0] | 0, +r[1]); });
+  }
+  if (LGN.sn) return;   // die Teile haben noch nicht ihre Nummern (Momentaufnahme unterwegs)
+  const pf = m.pf || [], seen = {}; pf.forEach(function(r) { seen[String(r[0])] = 1; });
+  if (en.srvDm && m.cd === SN.id) for (const pid in (en.pm || {})) if (en.pm[pid].reg && !seen[pid]) en.pm[pid].reg = 0;   // der Server kennt es nicht (mehr): neu anmelden
+  pf.forEach(function(r) { const pr = en.pm && en.pm[String(r[0])], hk = pr && legPartHk(pr); if (!pr || !hk || pr.dead) return;
+    if (en.srvDm && pr.hand) pr.hand.att = r[2] ? { [r[2]]: 1 } : {};
+    if (en.srvDm && !(r[1] > 0)) { if (pr[hk] > 0 && !(en.enterT > 0)) legNetKill(en, pr); return; }   // 'pd' verpasst
+    if (pr.hp0) pr[hk] = Math.min(pr[hk], Math.max(1, pr.hp0 * Math.max(0, Math.min(1, +r[1] || 0)))); });
 }
 function stLgSpawn(lg) {
   const c = stLgCenter(), area = BOSS_TYPES[lg.ty].area;
@@ -17686,7 +17753,7 @@ function stLgSpawn(lg) {
   const en = spawnLegend(area, c.x, c.y);
   en.hp = en.maxHp = LEG_BASE[area]; en.stLegend = true; en.untouch = lg.n < 1;       // der Schaden zählt in Lebenspunkten der Legende bei einem Spieler (der Server rechnet mit der Zahl der Spieler)
   stLgBoss = en; stLgLast = en.hp; stLgPend = 0; stLgSendAt = 0; lg.fresh = true; lg.warned = false;
-  stLgSg = 0; stLgParts = {}; LGN.mvq = []; LGN.uq = []; LGN.us = null; LGN.bd = null; LGN.bdT = 0;
+  stLgSg = 0; stLgParts = {}; LGN.mvq = []; LGN.uq = []; LGN.us = null; LGN.bd = null; LGN.bdT = 0; LGN.stepAt = 1e15; LGN.sn = en.net ? { t: 0, n: 0 } : null;
   if (en.net) { if (lg.s < 468) en.enterT = 0; if (lg.m) legNetSt(en, lg.m); }                // N1: wer mitten im Kampf dazukommt, ueberspringt den Auftritt
 }
 function stLgDrop(win) {
@@ -18313,13 +18380,16 @@ function stOutside(e) {
 // Beute im Strategie-Modus: grüne XP wie sonst, dazu Korallen; Bosse und Champions bringen Kristalle; keine Perlen
 function stratLoot(k) {
   spawnXpOrb(k.x, k.y, k.xp * (k.grp || 1));
-  if (!Base) return;
+  if (Base) stratCoral(k, k.sfBy ? 0.5 : 1);        // hat ein Mitspieler ihn erledigt, bekommt er die andere Hälfte der Korallen (sfKillShare)
+}
+function stratCoral(k, f) {
   const cp = stCaps();
   let kk = (1 + Math.floor(Math.random() * 2)) * (1 + 0.1 * Base.mb) * (Base.mb < 2 ? ST_EARLY_LOOT : 1), cc = 0;      // 7.39: bis zur Muschelburg 2 gibt jede Beute dreimal so viele Korallen (das erste Ziel ist in wenigen Minuten erreicht)
   if (k.isBoss) { cc = 20 + 10 * Base.mb; kk += 60; } else if (k.champ) cc = 8;
-  const rb = ST_RING[stArea()]; kk *= rb.k; cc = Math.round(cc * rb.c);
+  const rb = ST_RING[stArea()]; kk *= rb.k * f; cc = f < 1 && !k.sfBy ? 0 : Math.round(cc * rb.c);        // Kristalle bleiben beim Besitzer
   Base.res.k = Math.min(cp.k, Base.res.k + kk); Base.res.c = Math.min(cp.c, Base.res.c + cc);
   particles.push({ x: k.x, y: k.y - 10, vx: 0, vy: -40, life: 0.9, maxLife: 0.9, isText: true, text: '+' + Math.round(kk) + ' 🪸' + (cc ? ' +' + cc + ' 💎' : ''), color: '#ffd0a0' });
+  return kk;
 }
 // Tod: zurück in die Muschelburg, Level 1 nur mit der Startwaffe, die Hälfte der XP im Balken fällt als Kugeln
 function stratDeath() {
@@ -20918,7 +20988,7 @@ function campFoeHit(u, dmg, src) {
   if (u.dead) return;
   const d = INK_TYPES[u.ty]; if (d.front && !src && (player.x - u.x) * u.face > 0) dmg *= 1 - d.front;       // Schildträger: -70 % von vorn
   u.hp -= dmg; u.hitFlash = 0.12; Sfx.hit(); campC(u.ci).a = 0;
-  if (u.hp <= 0) { u.dead = true; spawnBurst(u.x, u.y, d.skin, 12); inkBurst(u.x, u.y, u.r); spawnXpOrb(u.x, u.y, d.xp * 2); campKill(campC(u.ci), u.role, u.ty); }
+  if (u.hp <= 0) { u.dead = true; spawnBurst(u.x, u.y, d.skin, 12); inkBurst(u.x, u.y, u.r); spawnXpOrb(u.x, u.y, d.xp * 2); campKill(campC(u.ci), u.role, u.ty); if (SN.on) snSend({ t: 'camp', op: 'kill', i: u.ci, by: u.sfBy || SN.id }); }      // Protokoll 18: auch wer die Wachen fernhält, hat Anteil an der Beute
 }
 function campUnits(dt) {
   const foes = raidFoes(); let drums = null;
@@ -20990,8 +21060,9 @@ function campSack(i) {                                 // das Beutelager ist gef
   if (SN.on) { if (RD && RD.camp === i) { RD.sackReq = true; campSyncT = 0; } return; }   // N1: der Server zahlt ('paid') und lässt das Lager brennen
   campSackLocal(i);
 }
+const CAMP_FULL = 0.15;                                 // ab diesem Anteil am Schaden bekommt online jeder die volle Grundbeute (das geraubte Gut wird weiter nach Anteil geteilt)
 function campSackLocal(i, paid) {                       // Beute, das Lager brennt und kommt nach 25 min als Vorposten zurück; online: paid = { sz, sh, k, c } vom Server (Anteil nach Schaden)
-  const c = campC(i), s = paid ? paid.sz : c.s, cp = stCaps(), S = stStrength(), st = paid ? { k: paid.k, c: paid.c } : (c.st || {}), p = campPos(i), sh = paid ? paid.sh : 1;
+  const c = campC(i), s = paid ? paid.sz : c.s, cp = stCaps(), S = stStrength(), st = paid ? { k: paid.k, c: paid.c } : (c.st || {}), p = campPos(i), sh = paid && paid.sh < CAMP_FULL ? paid.sh : 1;
   const k = Math.round(cp.k * CAMP_LOOT.k[s] * sh + (st.k || 0)), cr = Math.round(cp.c * CAMP_LOOT.c[s] * sh + (st.c || 0));
   Base.res.k = Math.min(cp.k, Base.res.k + k); Base.res.c = Math.min(cp.c, Base.res.c + cr);
   if (sh > 0) spawnXpOrb(p.x, p.y, Math.round(CAMP_LOOT.xp[s] * (1 + S / 10) * sh));
@@ -22643,7 +22714,7 @@ function initOnlineUI() {
    ============================================================ */
 // Adresse des Online-Servers: nach dem Einrichten bei Cloudflare hier eintragen (siehe blobfisch-online/README.md)
 const ONLINE_SERVER = 'https://blobfisch-online.blobfish-survivors.workers.dev';
-const NET_PROTOCOL = 17;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
+const NET_PROTOCOL = 18;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
 const NET_NEAR = 1600;              // Sync-Reichweite: deine Gegner jagen einen Mitspieler nur, wenn er so nah ist (er sieht sie dann sicher)
 const NET_LIVE = 2400;              // ab dieser Nähe gehen deine Gegner, Schüsse und Zonen an den Mitspieler (wie beim Server)
 const NET_TICK_NEAR = 100, NET_TICK_FAR = 1000, NET_TICK_IDLE = 2000;   // ms zwischen zwei Nachrichten: Freund in der Nähe / sonst / Pause, Menü
