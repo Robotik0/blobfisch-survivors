@@ -733,6 +733,14 @@ body:has(#screen-levelup.active, #screen-pause.active, #screen-gameover.active) 
 
 #toast{position:absolute;top:86px;left:50%;width:max-content;transform:translateX(-50%);z-index:20;background:rgba(5,20,35,.9);border:1px solid rgba(255,215,106,.5);color:var(--pearl);font-weight:800;font-size:12px;line-height:1.25;padding:5px 11px;border-radius:14px;pointer-events:none;opacity:0;transition:opacity .3s;max-width:min(88vw,360px);text-align:center}
 #toast.show{opacity:1}
+#taken{position:absolute;left:50%;top:86px;width:max-content;max-width:min(92%,640px);z-index:21;pointer-events:none;text-align:center;padding:8px 20px 10px;border-radius:16px;border:2px solid #c8963f;background:linear-gradient(180deg,rgba(52,6,20,.96),rgba(16,2,14,.96));box-shadow:0 0 0 3px rgba(12,2,10,.85),0 8px 30px rgba(0,0,0,.6),0 0 40px rgba(220,40,60,.35);opacity:0;transform:translateX(-50%) scale(1.5);transition:opacity .16s,transform .2s cubic-bezier(.2,1.5,.5,1)}
+#taken.show{opacity:1;transform:translateX(-50%)}
+#taken b{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:clamp(17px,4.8vw,28px);line-height:1.12;color:#ffe3a6;text-shadow:0 2px 0 #3a0612;text-wrap:balance}
+#taken span{display:block;font-weight:800;font-style:italic;font-size:clamp(13px,3.4vw,17px);line-height:1.25;color:#ffb9b0;text-wrap:balance}
+#taken span:empty{display:none}
+@media (max-height:520px){#taken{padding:4px 14px 5px}#taken b{font-size:17px}#taken span{font-size:12px}}
+@media (prefers-reduced-motion:reduce){#taken{transform:translateX(-50%);transition:opacity .2s}}
+body:has(.screen.active) #taken{top:auto !important;bottom:max(8px,env(safe-area-inset-bottom))}
 #toast.low{top:122px}
 #toast.net{top:134px}
 #toast.netlow{top:172px}
@@ -1122,6 +1130,7 @@ body:has(.screen.active) #toast{top:auto !important;bottom:max(8px, env(safe-are
   </div>
 
   <div id="toast"></div>
+  <div id="taken" role="status"><b></b><span></span></div>
 
   <div class="lvlbar" id="lvlbar" aria-live="polite">
     <div class="lvlbar-head"><span id="lvlbar-title">Level erreicht!</span><span class="lvlbar-time" id="lvlbar-time"></span></div>
@@ -1549,12 +1558,12 @@ function sbxNoNet() {
   try { window.WebSocket = function(){ throw new Error('Testmodus: kein Netz'); }; } catch (e) {}
   try { navigator.sendBeacon = function(){ return false; }; } catch (e) {}
 }
-// Zweiter Testmodus ?lord=1 (phase N, god 1, enter 0, suit 1, dark 1, lie 1, move flop|tide|gulp|arms|guard|fruit|ship|tiles|night|towers|ato|kelp|aby|mag, end 1, why hp|speed|damage|armor|cool|pearls|touch|inv|lost|godmode|givePearls|name|kick, arm <Waffe>, fake 1, area, char): ebenso ohne Speicher und Netz
+// Zweiter Testmodus ?lord=1 (phase N, god 1, enter 0, suit 1, dark 1, lie 1, move flop|tide|gulp|arms|guard|fruit|ship|tiles|night|towers|ato|kelp|aby|mag, end 1, why hp|speed|damage|armor|cool|pearls|touch|inv|lost|godmode|givePearls|name|kick, arm <Waffe>, fake 1, take near|far (zusehen, wie er einen anderen holt; jeer 0: ohne Spott), area, char): ebenso ohne Speicher und Netz
 const LBX = (function(){
   try {
     const q = new URLSearchParams(location.search); if (q.get('lord') !== '1') return null;
     sbxNoNet(); const mv = q.get('move');
-    return { phase: Math.max(1, Math.min(9, parseInt(q.get('phase'), 10) || 1)), god: q.get('god') === '1', enter: q.get('enter') !== '0', kick: q.get('kick') === '1', suit: q.get('suit') === '1', dark: q.get('dark') === '1', lie: q.get('lie') === '1', end: q.get('end') === '1', why: q.get('why') || 'hp', hold: q.get('tap') === '1' || !navigator.webdriver, arm: q.get('arm'), side: q.get('side'), move: ['flop', 'tide', 'gulp', 'arms', 'guard', 'fruit', 'ship', 'tiles', 'night', 'towers', 'ato', 'kelp', 'aby', 'mag'].indexOf(mv) !== -1 ? mv : null, fake: q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
+    return { phase: Math.max(1, Math.min(9, parseInt(q.get('phase'), 10) || 1)), god: q.get('god') === '1', enter: q.get('enter') !== '0', kick: q.get('kick') === '1', suit: q.get('suit') === '1', dark: q.get('dark') === '1', lie: q.get('lie') === '1', end: q.get('end') === '1', why: q.get('why') || 'hp', hold: q.get('tap') === '1' || !navigator.webdriver, take: q.get('take'), jeer: q.get('jeer') !== '0', arm: q.get('arm'), side: q.get('side'), move: ['flop', 'tide', 'gulp', 'arms', 'guard', 'fruit', 'ship', 'tiles', 'night', 'towers', 'ato', 'kelp', 'aby', 'mag'].indexOf(mv) !== -1 ? mv : null, fake: q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
   } catch (e) { return null; }
 })();
 const TESTBOX = !!(SBX || LBX);
@@ -2221,6 +2230,11 @@ function checkCharacterUnlocks(runLv) {
 function persistSave() { Storage.set('blobfischSurvivorsSave', save); if (typeof accQueueSave === 'function') accQueueSave(); }   // angemeldet: auch auf den Server (7.2)
 const I18N_DATA = [["Lord Blobfisch","Lord Blobfish","Лорд Блобфіш"],
 ["Darum bist du hier","This is why you are here","Ось чому ти тут"],
+["Lord Blobfisch hat {} geholt!","Lord Blobfish took {}!","Лорд Блобфіш забирає: {}!"],
+["„Geliehene Kraft. Wie niedlich.“","“Borrowed power. How cute.”","«Позичена сила. Як мило.»"],
+["„Unbesiegbar? Für mich nur ein Häppchen.“","“Invincible? Just a snack to me.”","«Непереможність? Для мене це лише закуска.»"],
+["„So viel Leben, und so wenig dahinter.“","“So much health, and so little behind it.”","«Стільки здоров’я, а за ним — нічого.»"],
+["Rülps!","Buuurp!","Бе-е-е!"],
 ["Du: {a} · Möglich: {b}","You: {a} · Possible: {b}","Ти: {a} · Можливо: {b}"],
 ["So viel Leben hat hier niemand.","Nobody has this much health.","Стільки здоров’я тут не має ніхто."],
 ["So schnell schwimmt hier niemand.","Nobody swims this fast.","Так швидко тут не плаває ніхто."],
@@ -11493,7 +11507,9 @@ function perfTick(dt) {
 function stepGame(dt) {
   updateAmbientBubbles(dt);
   if (Net.on) netFrame(dt);
+  if (Net.takes.length) takesStep(dt);
   if (strategyMode && Base) stWallCatch(dt);         // 7.31: Zeit, in der die Seite versteckt war (Handy gesperrt), zählt für die Basis
+  if (LBX && LBX.take) takeDemo();
   if (LIM.due && gameState === 'playing') { LIM.due = false; if (boundsOn()) lordCome('bounds'); }
   if (Lord && gameState === 'gameover') Lord.at += dt;
   if (gameState === 'playing') { if (Lord) lordUpdate(dt); else update(dt); }
@@ -16322,6 +16338,7 @@ function renderWorld() {
     if (strategyMode) { if (SN.on) rtry(drawStratMap); rtry(drawStrategyBase); if (campsOn()) rtry(drawCamps); if (SN.on) rtry(drawStratPeers); }          // Strategie: die Karte mit den anderen Basen, deine Basis, die anderen Blobis
     rtry(drawHazards);
     if (Lord) { rtry(drawLordGround); rtry(drawLord); rtry(drawLordGuards); }
+    if (Net.takes.length) rtry(drawTakes, 0);
     if (bossCorpses.length) rtry(drawBossCorpses);
     const gm = 40;
     rtry(drawPickups, gm);
@@ -16493,10 +16510,12 @@ function renderWorld() {
     if (Lord) rtry(drawLordOver);
     rtry(drawInkOverlays);                           // Tintenpfützen der Riesenkrake verdecken alles darin
     if (strategyMode && Base) rtry(stDrawDusk);      // 7.39: Strategie-Basis im Tiefsee-Graben liegt im Dunkeln (Laternen leuchten)
-    if (stageOf().id === 'graben') { rtry(drawDarkness); if (Net.on) rtry(drawPeers); }
+    if (stageOf().id === 'graben') { rtry(drawDarkness); if (Net.on) rtry(drawPeers); if (Net.takes.length) rtry(drawTakes, 0); }      // im Dunkeln leuchten Teich und Augen über der Dunkelheit
+    if (Net.takes.length) rtry(drawTakes, 1);
     if (gameState === 'playing' || gameState === 'resume' || gameState === 'chance') rtry(updateHud);
     screenSpace();                                   // ab hier Bildschirm-Pixel: Pfeile am Rand, Meldungen, Steuerknüppel
     rtry(drawEdgeArrows);
+    if (Net.takes.length) rtry(drawTakeHole);
     if (Lord) rtry(drawLordText);
     if (bossWarningTimer > 0) rtry(drawBossWarning);
     if (reviveFlashTimer > 0) rtry(drawReviveBanner);
@@ -22615,7 +22634,7 @@ function initOnlineUI() {
    ============================================================ */
 // Adresse des Online-Servers: nach dem Einrichten bei Cloudflare hier eintragen (siehe blobfisch-online/README.md)
 const ONLINE_SERVER = 'https://blobfisch-online.blobfish-survivors.workers.dev';
-const NET_PROTOCOL = 16;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
+const NET_PROTOCOL = 17;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
 const NET_NEAR = 1600;              // Sync-Reichweite: deine Gegner jagen einen Mitspieler nur, wenn er so nah ist (er sieht sie dann sicher)
 const NET_LIVE = 2400;              // ab dieser Nähe gehen deine Gegner, Schüsse und Zonen an den Mitspieler (wie beim Server)
 const NET_TICK_NEAR = 100, NET_TICK_FAR = 1000, NET_TICK_IDLE = 2000;   // ms zwischen zwei Nachrichten: Freund in der Nähe / sonst / Pause, Menü
@@ -22693,7 +22712,7 @@ const Net = {
   anchor: 0, rt: null, multi: false, wasAnchor: false, seq: 0, doneB: 0, doneC: 0, wbSeq: 0, wbEnc: 0, seenWorld: new Set(), urgent: false,
   qOut: -1, qLast: -1e9, myBubble: null, lastInput: 0, afk: 300,
   mode: 'coop', wbType: -1, dropOut: [], goneOut: [], updOut: [], claimsOut: [], claimsIn: [], pvpOut: new Map(), pvpIn: [], myPath: [], lastPvpBy: 0, lastPvpAt: 0,
-  refuseOut: [],
+  refuseOut: [], takes: [],            // takes: Mitspieler, die Lord Blobfisch gerade holt (LB4)
   // Leitfisch & Teams (ab Version 4)
   v4: false, team: -1, pts: 0, ptsRoom: '', lb: null, calls: new Map(), call: null, ride: null, callReq: false, foOut: 0, swOut: false,
   sgUntil: 0, sgLeader: 0, sgMult: 1, sgNear: false, landAt: 0, idle: LF_IDLE, crownHint: false, growAt: 0
@@ -22835,7 +22854,7 @@ function netGoSolo() {
   Net.on = false; Net.live = false; Net.multi = false; Net.wasAnchor = false; Net.rt = null; Net.anchor = 0;
   Net.lb = null; Net.call = null; Net.calls.clear(); Net.callReq = false; Net.foOut = 0; Net.swOut = false; Net.sgUntil = 0; Net.sgMult = 1; Net.sgNear = false;
   netCallBarHide();
-  netClearRemote();
+  netClearRemote(); takesClear();
   toggleQuickWheel(false); togglePlayerList(false);
 }
 function netClearRemote() {
@@ -22895,7 +22914,8 @@ function netReceive(data) {
   else if (m.t === 'p') netOnFar(m);
   else if (m.t === 'welcome') netOnWelcome(m);
   else if (m.t === 'join') netAddPeer(m.p, true);
-  else if (m.t === 'leave') netRemovePeer(m.id, true);
+  else if (m.t === 'leave') netRemovePeer(m.id, !Net.takes.some(function(q){ return q.id === m.id; }));
+  else if (m.t === 'taken') lordTaken(m);
   else if (m.t === 'anchor') Net.anchor = m.id | 0;
   else if (m.t === 'lb') netOnBoard(m);
   else if (m.t === 'call') netOnCall(m);
@@ -26051,16 +26071,17 @@ const LORD_RATE = { clang: [1, 1.12, 1.19, 1.06, 1.06, 0.84], toot: [1, 1.122, 1
 const LORD_FILE = [{ v: '451c05db', at: 9, loop: [11.85714, 114.71429] }, { v: '3df06a2c', at: 6.2, loop: [9.53333, 109.53333] }, { v: '99606efc', at: 7.6, end: 74.578, loop: [10.3907, 127.60023] }];      // end: Takt 49, das Thema aus allen Kehlen. Damit beginnt Phase 4
 function lordFrom(e) { return Lord.n > 2 && e.end && Lord.st !== 'dark' ? e.end : e.at; }
 function lordAudio() {
-  if (lordAud) return lordAud; if (!Lord || save.muted || !audioCtx || (audioCtx.state !== 'running' && !Lord.hold)) return null;      // hold: laden geht schon, solange der Ton noch gesperrt ist
+  if (lordAud) return lordAud; if ((!Lord && !Net.takes.length) || save.muted || !audioCtx || (audioCtx.state !== 'running' && !(Lord && Lord.hold))) return null;      // hold: laden geht schon, solange der Ton noch gesperrt ist
   const c = audioCtx, A = lordAud = { b: {}, ask: {}, late: {}, w: [], now: null, duck: 0, at: 0, sr: 0 }, small = 'ontouchstart' in window && Math.min(screen.width, screen.height) < 820, sr = small ? 32000 : Math.min(48000, c.sampleRate);      // Handys: weniger Speicher und Rechenzeit
   A.sr = sr; A.out = c.createDynamicsCompressor(); A.out.threshold.value = -5; A.out.knee.value = 4; A.out.ratio.value = 14; A.out.attack.value = 0.002; A.out.release.value = 0.16; A.out.connect(c.destination);
   A.low = c.createBiquadFilter(); A.low.type = 'lowpass'; A.low.frequency.value = 18000; A.mus = c.createGain(); A.mus.gain.value = 0; A.low.connect(A.mus); A.mus.connect(A.out);
-  const got = function(n, o){ if (lordAud !== A) return; const b = c.createBuffer(2, o.L.length, sr); b.copyToChannel(o.L, 0); b.copyToChannel(o.R, 1); A.b[n] = { b: b, at: o.at, loop: o.loop }; const q = A.late[n]; if (q && performance.now() - q[0] < 400) lordSfx(n, q[1], q[2], true); };
+  const got = function(n, o){ if (lordAud !== A) return; const b = c.createBuffer(2, o.L.length, sr); b.copyToChannel(o.L, 0); b.copyToChannel(o.R, 1); A.b[n] = { b: b, at: o.at, loop: o.loop }; const q = A.late[n]; if (q && performance.now() - q[0] < (Lord ? 400 : 1400)) lordSfx(n, q[1], q[2], true); };
   try {
     const url = URL.createObjectURL(new Blob(['const S = (' + lordSound + ')(' + sr + '); onmessage = function(e){ const o = S.make(e.data); postMessage({ n: e.data, o: o }, [o.L.buffer, o.R.buffer]); };'], { type: 'text/javascript' }));
     for (let i = 0; i < 2; i++) { const w = new Worker(url); w.onmessage = function(e){ got(e.data.n, e.data.o); }; w.onerror = function(e){ console.warn('Lord-Klang:', e.message || 'Worker blockiert'); }; A.w.push(w); }
   } catch (e) { console.warn('Lord-Klang:', e); }
-  lordWant(A, lordTune(Lord)); return A;
+  if (Lord) lordWant(A, lordTune(Lord)); else if (A.w.length) LT.sfx.forEach(function(n, i){ A.ask[n] = 1; A.w[i ? 1 : 0].postMessage(n); });      // nur zusehen: keine Musik; das Brüllen rechnet 1 bis 2 s, also hat es einen Worker für sich
+  return A;
 }
 function lordWant(A, k) {
   for (let j = k; j >= 0; j--) LORD_SET[j].forEach(function(n){ if (A.ask[n] || !A.w.length) return; A.ask[n] = 1; A.w[1].postMessage(n); });      // auch die Geräusche der früheren Phasen: er benutzt sie weiter
@@ -27414,18 +27435,148 @@ function lordGaps(x, y, gaps, r, len, a) {                          // die siche
   gaps.forEach(function(g){ ctx.beginPath(); ctx.moveTo(x + Math.cos(g - LB.flop.gapW) * r, y + Math.sin(g - LB.flop.gapW) * r); ctx.arc(x, y, r + len, g - LB.flop.gapW, g + LB.flop.gapW); ctx.arc(x, y, r, g + LB.flop.gapW, g - LB.flop.gapW, true); ctx.closePath(); const q = ctx.createRadialGradient(x, y, r, x, y, r + len); q.addColorStop(0, 'rgba(120,255,214,' + a + ')'); q.addColorStop(1, 'rgba(120,255,214,0)'); ctx.fillStyle = q; ctx.fill(); });
 }
 // ---------- alles davor: Tropfen, Fetzen, Lichtstrahlen, Dunkel am Rand ----------
+function lordFinBig(g) {                             // die Flosse aus der Nähe: mit Adern und Flecken
+  LORD_PAINT.fin(g);
+  g.beginPath(); [[0.93, -0.3], [0.9, -0.06], [0.8, 0.16], [0.6, 0.36], [0.62, -0.42]].forEach(function(p, i){ orgVeins(g, p[0] * 0.35, p[1] * 0.35, Math.atan2(p[1], p[0]), 0.2, 3, 3 + i * 5.1, 0.7); }); g.strokeStyle = 'rgba(120,30,96,0.5)'; g.lineWidth = 0.006; g.stroke();
+  orgSpots(g, 31, 40, 0.5, 0, 0.42, 0.34, 0.004, 0.014, '110,26,84', 0.25, 0.5); orgSpots(g, 77, 14, 0.55, -0.05, 0.4, 0.3, 0.01, 0.03, '255,236,232', 0.15, 0.35);
+}
 function lordFins(L) {                               // online holt er dich persönlich: zwei riesige Flossen schliessen sich um den Blobi
   const u = Math.max(0, Math.min(1, (L.t - 0.35) / 1.5)), c = u * u * (3 - 2 * u), o = Math.max(0, (L.t - 2.5) / 0.9), S = Math.max(W * 0.72, H * 0.95), x = player.x - camera.x + W / 2, y = player.y - camera.y + H / 2;
   if (!u) return;
   ctx.save(); ctx.globalAlpha = Math.max(0, 1 - o); ctx.lineCap = ctx.lineJoin = 'round';
   ctx.fillStyle = 'rgba(0,3,10,' + 0.75 * c + ')'; ctx.fillRect(-10, -10, W + 20, H + 20);
   for (const s of [-1, 1]) {
-    ctx.save(); ctx.translate(x + s * (S * 0.76 + (1 - c) * W * 0.75), y + S * (0.1 + 0.07 * s) + o * S * 0.7); ctx.scale(-s * S, S); ctx.rotate(-0.12 - 0.7 * (1 - c) + 0.02 * Math.sin(L.at * 9 + s)); LORD_PAINT.fin(ctx);
-    ctx.beginPath(); [[0.93, -0.3], [0.9, -0.06], [0.8, 0.16], [0.6, 0.36], [0.62, -0.42]].forEach(function(p, i){ orgVeins(ctx, p[0] * 0.35, p[1] * 0.35, Math.atan2(p[1], p[0]), 0.2, 3, 3 + i * 5.1, 0.7); }); ctx.strokeStyle = 'rgba(120,30,96,0.5)'; ctx.lineWidth = 0.006; ctx.stroke();
-    orgSpots(ctx, 31, 40, 0.5, 0, 0.42, 0.34, 0.004, 0.014, '110,26,84', 0.25, 0.5); orgSpots(ctx, 77, 14, 0.55, -0.05, 0.4, 0.3, 0.01, 0.03, '255,236,232', 0.15, 0.35);
+    ctx.save(); ctx.translate(x + s * (S * 0.76 + (1 - c) * W * 0.75), y + S * (0.1 + 0.07 * s) + o * S * 0.7); ctx.scale(-s * S, S); ctx.rotate(-0.12 - 0.7 * (1 - c) + 0.02 * Math.sin(L.at * 9 + s)); lordFinBig(ctx);
     ctx.restore();
   }
   ctx.restore();
+}
+// ---------- LB4: alle im Raum sehen, wie er jemanden holt. Nur Bild und Ton: nichts davon trifft, bewegt oder hält einen Mitspieler auf ----------
+// Zeiten in Sekunden; S: Grösse einer Flosse; wer weit weg ist, sieht die Szene in einem Bullauge am Rand
+const LT = { eyes: 0.45, fins: 1.0, shut: 1.75, pull: 2.5, gone: 3.4, burp: 4.2, pop: 5.3, len: 6, S: 400, sfx: ['roar', 'slam', 'chomp', 'burp'],
+  jeer: ['„Geliehene Kraft. Wie niedlich.“', '„Unbesiegbar? Für mich nur ein Häppchen.“', '„So viel Leben, und so wenig dahinter.“'] };
+let takeFin = null;
+function lordTaken(m) {
+  if (!isFinite(m.x) || !isFinite(m.y)) return;
+  const pe = Net.peers.get(m.id);
+  Net.takes.push({ id: m.id, n: String(m.n || '?'), x: +m.x, y: +m.y, ch: pe ? pe.ch : 'standard', a: pe ? pe.a : 0, jeer: !!m.j, t: 0, on: false, far: 0 });      // das `leave` gleich danach räumt den Mitspieler weg, sein Bild bleibt hier
+}
+function takesClear() { if (!Net.takes.length) return; Net.takes = []; takeBanner(null); if (!Lord) lordAudioEnd(); }
+function takeBanner(q, low) {                        // low: die Szene steht oben im Bild, also kommt das Banner nach unten
+  const el = document.getElementById('taken'); if (!el) return; el.classList.toggle('show', !!q); if (!q) return;
+  el.querySelector('b').textContent = 'Lord Blobfisch hat ' + q.n + ' geholt!'; el.querySelector('span').textContent = q.jeer ? LT.jeer[q.id % LT.jeer.length] : '';
+  const te = document.getElementById('toast'); if (te) te.classList.remove('show');
+  hudBottomAt = 0; el.style.top = low ? 'auto' : Math.round(hudBottom()) + 'px'; el.style.bottom = low ? '9%' : 'auto';
+}
+function takesStep(dt) {                             // immer nur einer: der Nächste wartet erstarrt
+  const q = Net.takes[0], was = q.t, at = function(s){ return was < s && q.t >= s; }, shake = function(a){ if (!prefersReducedMotion) legShake(q.x, q.y, a); };
+  const s = worldToScreen(q.x, q.y), seen = s.x > 60 && s.x < SW - 60 && s.y > hudBottom() && s.y < SH - 60;
+  if (!q.on) { q.on = true; q.far = seen ? 0 : 1; takeBanner(q, seen && s.y < SH * 0.55); Sfx.boss(); lordAudio(); }
+  q.t += Math.min(dt, 0.1); q.far += ((seen ? 0 : 1) - q.far) * Math.min(1, dt * 9);
+  if (at(LT.shut)) { if (!lordAud || (!lordAud.b.slam && !lordAud.b.roar)) Sfx.boss();      // langsames Gerät: noch nicht fertig gerechnet
+    lordSfx('slam', 0, q.x); lordSfx('roar', 0, q.x); shake(20); }
+  if (at(LT.pull)) shake(9);
+  if (at(LT.gone)) { lordSfx('chomp', 0, q.x); shake(14); }
+  if (q.jeer && at(LT.burp)) lordSfx('burp', 0, q.x);
+  if (q.t >= LT.len - 0.4) takeBanner(null);
+  if (q.t >= LT.len) { Net.takes.shift(); if (!Net.takes.length && !Lord) lordAudioEnd(); }
+}
+function takeEase(t, from, len) { const u = Math.max(0, Math.min(1, (t - from) / len)); return u * u * (3 - 2 * u); }
+function takeFinPut() {                              // Einheit = eine Flossenlänge, Wurzel im Ursprung
+  const k = Math.min(720, Math.ceil(LT.S * DPR * ZOOM));
+  if (!takeFin || takeFin.k < k) { const c = document.createElement('canvas'); c.width = Math.ceil(k * 1.2); c.height = Math.ceil(k * 1.3); const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0.1 * k, 0.68 * k); g.lineCap = g.lineJoin = 'round'; lordFinBig(g); takeFin = { k: k, c: c }; }
+  ctx.drawImage(takeFin.c, -0.1, -0.68, 1.2, 1.3);
+}
+function takeEye(s, q, open) {                       // wie seine Augen im Reich, nur im Wasser: erst müde, beim Zupacken böse, danach sieht er dich an
+  const hot = takeEase(q.t, LT.shut - 0.15, 0.2) * (1 - takeEase(q.t, LT.gone + 0.2, 0.5)), after = takeEase(q.t, LT.gone + 0.3, 0.4), you = Math.atan2(player.y - q.y, player.x - q.x);
+  const ix = (1 - after) * -0.05 * s + after * 0.09 * Math.cos(you), iy = (1 - after) * 0.08 + after * 0.075 * Math.sin(you), ir = 0.165, pr = ir * (0.58 - 0.2 * hot);
+  ctx.save(); ctx.translate(s * 168, -118); ctx.scale(LB.R * 1.12, LB.R * 1.12); drawHalo(0, 0, 0.62, hot > 0.5 ? '#ff5038' : '#9fd8d0', 0.55 * open); lordPut('eye');
+  ctx.beginPath(); ctx.arc(0, 0, 0.29, 0, 6.2832); ctx.clip();
+  const g = ctx.createRadialGradient(ix, iy, pr * 0.5, ix, iy, ir); g.addColorStop(0, hot > 0.5 ? '#ffe9a6' : '#d8f1e6'); g.addColorStop(0.55, hot > 0.5 ? '#f28a5c' : '#7fb3b3'); g.addColorStop(1, hot > 0.5 ? '#8a1c44' : '#27465a');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ix, iy, ir, 0, 6.2832); ctx.fill(); ctx.strokeStyle = 'rgba(24,10,34,0.85)'; ctx.lineWidth = 0.018; ctx.stroke();
+  ctx.fillStyle = '#0a0512'; ctx.beginPath(); ctx.ellipse(ix, iy, pr, pr * (1 + 0.15 * hot), 0, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(ix - 0.06, iy - 0.075, 0.034, 0.024, -0.6, 0, 6.2832); ctx.fill();
+  // Lider: oben schwer (böse nach innen gezogen), beim Rülpsen drückt das untere zufrieden hoch
+  const burp = q.jeer ? takeEase(q.t, LT.burp - 0.1, 0.2) * (1 - takeEase(q.t, LT.burp + 0.7, 0.3)) : 0, top = 0.31 - 0.62 * (1 - open) - 0.2 * open + 0.07 * hot, tilt = s * (0.12 - 0.5 * hot);
+  const lid = function(y, a, dir){ ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-0.4, dir * 0.5); ctx.lineTo(-0.4, y); ctx.quadraticCurveTo(0, y - dir * 0.07, 0.4, y); ctx.lineTo(0.4, dir * 0.5); ctx.closePath(); const c = ctx.createLinearGradient(0, dir * 0.32, 0, y); c.addColorStop(0, '#8d3f68'); c.addColorStop(1, '#d987a2'); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#3f1236'; ctx.lineWidth = 0.03; ctx.stroke(); ctx.restore(); };
+  lid(-top, tilt, -1); if (burp > 0) lid(0.32 - 0.24 * burp, -tilt * 0.4, 1);
+  ctx.restore();
+}
+function drawTake(q, over, x, y, soft, r) {          // x, y: Ort des Blobis in den Einheiten der Zeichenfläche; soft: Deckkraft der Flossen; r: Grösse des Blobis
+  const t = q.t, i0 = q.id * 1.7; ctx.save(); ctx.translate(x, y); ctx.lineCap = ctx.lineJoin = 'round';
+  const end = 1 - takeEase(t, LT.len - 0.7, 0.7), hold = takeEase(t, LT.fins, LT.shut - LT.fins), pull = Math.max(0, Math.min(1, (t - LT.pull) / (LT.gone - LT.pull))), sink = pull * pull;
+  if (!over) {
+    const pool = takeEase(t, 0, 0.9) * end, R = 350 * pool; if (R < 2) { ctx.restore(); return; }
+    ctx.save(); ctx.scale(1, 0.84);                  // schwarzes Wasser mit unruhigem Rand
+    ctx.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.2832, r = R * (1 + 0.035 * Math.sin(a * 5 + t * 2.2 + i0) + 0.025 * Math.sin(a * 9 - t * 3)); ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath();
+    const g = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R); g.addColorStop(0, 'rgba(0,1,6,0.98)'); g.addColorStop(0.72, 'rgba(3,8,22,0.94)'); g.addColorStop(1, 'rgba(22,16,48,0.72)'); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = 'rgba(196,120,160,0.55)'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.lineWidth = 2.5; for (let i = 0; i < 3; i++) { const u = (t * 0.55 + i / 3) % 1; ctx.strokeStyle = 'rgba(150,205,225,' + 0.32 * u * (1 - u) * 4 * pool + ')'; ctx.beginPath(); ctx.arc(0, 0, R * (0.95 - 0.8 * u), 0, 6.2832); ctx.stroke(); }      // die Ringe laufen nach innen: es zieht
+    ctx.restore();
+    const open = takeEase(t, LT.eyes, 0.5) * (1 - takeEase(t, LT.len - 1, 0.4)); if (open > 0.02) { ctx.globalAlpha = Math.min(1, open * 2); for (const s of [-1, 1]) takeEye(s, q, open); ctx.globalAlpha = 1; }
+    ctx.restore(); return;
+  }
+  const calm = prefersReducedMotion ? 0 : 1, fear = calm * takeEase(t, 0.3, 0.5) * (1 - pull), fin = function(s){
+    if (hold <= 0.01 || pull >= 1) return;
+    const out = 1 - hold, k = LT.S * (1 - 0.62 * sink), grip = calm * 0.02 * Math.sin(t * 30 + s) * hold * (1 - pull);
+    ctx.save(); ctx.globalAlpha = Math.min(1, hold * 2) * (1 - sink * sink) * soft; ctx.translate(s * (k * 0.93 + out * 230), k * (0.2 + 0.04 * s) + out * 110 + sink * 40); ctx.scale(-s * k, k); ctx.rotate(-0.14 - 0.75 * out + grip); takeFinPut(); ctx.restore();
+  };
+  fin(-1); fin(1);
+  if (pull < 1) {                                    // der Blobi: zappelt, wird gequetscht, geht unter
+    const ch = CHARACTERS.filter(function(c){ return c.id === q.ch; })[0] || CHARACTERS[0], squash = takeEase(t, LT.shut - 0.1, 0.12), sh = 1 - 0.85 * sink, ts = txtScale();
+    ctx.save(); ctx.globalAlpha = 1 - 0.7 * sink; ctx.translate(fear * 3.5 * Math.sin(t * 47), fear * 2.5 * Math.cos(t * 39) + 45 * sink); ctx.scale(sh * (1 - 0.2 * squash), sh * (1 + 0.38 * squash)); ctx.rotate(calm * sink * 5);
+    if (squash) { const d = r * 4.2; ctx.globalAlpha *= squash; ctx.drawImage(stGlowImg('8,1,14', 0.8), -d, -d, 2 * d, 2 * d); ctx.globalAlpha = 1 - 0.7 * sink; }      // dunkler Grund: rosa auf rosa sieht man sonst nicht
+    drawPlayerSprite(0, 0, r * (1 + 0.4 * squash), { wobble: t * 26, angle: q.a, glow: 10, charId: ch.id, color: ch.color, dark: ch.dark }); ctx.restore();
+    ctx.save(); ctx.globalAlpha = 1 - pull; ctx.translate(0, -r * (2.3 + 0.75 * squash) - 6 * ts); ctx.scale(ts, ts); ctx.font = '800 13px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(2,10,20,0.9)'; ctx.strokeText(q.n, 0, 0); ctx.fillStyle = '#ffd3dc'; ctx.fillText(q.n, 0, 0); ctx.restore();
+  }
+  if (q.jeer) {                                      // der Schwindel fliegt heraus und versinkt mit
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ['∞', '999', '★', 'MAX', '×99', '♥', '9999', '⚡', '∞'].forEach(function(w, i){
+      const u = (t - LT.shut - i * 0.07) / 1.5; if (u <= 0 || u >= 1) return; const a = -2.8 + i * 0.31, d = 95 + 135 * Math.sin(u * Math.PI), c = ['#ffe08a', '#8af5ff', '#ff9ec4', '#b8ffb0'][i % 4], z = 1.25 - 0.8 * u;
+      const px = Math.cos(a) * d, py = Math.sin(a) * d; drawHalo(px, py, 40 * z, c, 0.75); ctx.save(); ctx.translate(px, py); ctx.rotate(Math.sin(i * 2 + t * 5) * 0.4); ctx.scale(z, z); ctx.globalAlpha = Math.min(1, u * 8, (1 - u) * 5); ctx.font = '800 30px "Baloo 2", sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(4,10,24,0.9)'; ctx.strokeText(w, 0, 0); ctx.fillStyle = c; ctx.fillText(w, 0, 0); ctx.restore();
+    });
+  }
+  for (const [at, size] of [[LT.shut, 1], [LT.gone, 1.25]]) {      // Wasser spritzt beim Zupacken und beim Untergehen
+    const u = (t - at) / 0.75; if (u <= 0 || u >= 1) continue; const e = 1 - (1 - u) * (1 - u); ctx.globalAlpha = 1 - u;
+    ctx.strokeStyle = 'rgba(214,240,250,0.9)'; ctx.lineWidth = 12 * (1 - u) + 1; ctx.beginPath(); ctx.ellipse(0, 20, 70 + 260 * size * e, (70 + 260 * size * e) * 0.6, 0, 0, 6.2832); ctx.stroke();
+    ctx.fillStyle = '#d6f0fa'; ctx.beginPath(); for (let i = 0; i < 18; i++) { const h = bhash(i * 3.1 + at), a = i / 18 * 6.2832 + h, d = (60 + 190 * h) * size * e, px = Math.cos(a) * d, py = Math.sin(a) * d * 0.6 - Math.sin(u * Math.PI) * (70 + 110 * h) * size, r = (3 + 6 * h) * (1 - 0.6 * u); ctx.moveTo(px + r, py); ctx.arc(px, py, r, 0, 6.2832); } ctx.fill(); ctx.globalAlpha = 1;
+  }
+  if (q.jeer && t > LT.burp && t < LT.pop + 0.3) {   // und was übrig bleibt: ein Rülpser mit einer Gräte
+    const u = takeEase(t, LT.burp, 0.5), up = (t - LT.burp) / (LT.pop - LT.burp), r = 62 * u, px = calm * 9 * Math.sin(t * 5), py = -20 - 105 * Math.min(1, up);
+    ctx.save(); ctx.translate(px, py);
+    if (t < LT.pop) {
+      const w = calm * 0.05 * Math.sin(t * 9); ctx.scale(1 + w, 1 - w); const g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.1, 0, 0, r + 0.1); g.addColorStop(0, 'rgba(220,250,210,0.3)'); g.addColorStop(0.8, 'rgba(120,200,130,0.22)'); g.addColorStop(1, 'rgba(210,255,200,0.75)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832); ctx.fill(); ctx.strokeStyle = 'rgba(225,255,215,0.9)'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(-r * 0.45, -r * 0.5, r * 0.17, r * 0.1, -0.7, 0, 6.2832); ctx.fill();
+      ctx.rotate(-0.35 + calm * 0.25 * Math.sin(t * 3)); ctx.scale(r / 62, r / 62); ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(32, 0); [[-4, 13], [6, 12], [15, 10], [23, 7]].forEach(function(b){ ctx.moveTo(b[0] + 3, -b[1]); ctx.lineTo(b[0], 0); ctx.lineTo(b[0] + 3, b[1]); }); ctx.moveTo(43, -12); ctx.lineTo(32, 0); ctx.lineTo(43, 12);
+      ctx.strokeStyle = 'rgba(20,30,40,0.85)'; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = '#fffbe9'; ctx.lineWidth = 4; ctx.stroke();
+      ctx.fillStyle = '#fffbe9'; ctx.strokeStyle = 'rgba(20,30,40,0.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, -14); ctx.quadraticCurveTo(-38, -14, -42, 3); ctx.lineTo(-30, 5); ctx.lineTo(-36, 11); ctx.quadraticCurveTo(-22, 17, -12, 14); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-29, -8); ctx.lineTo(-21, 0); ctx.moveTo(-21, -8); ctx.lineTo(-29, 0); ctx.stroke();
+    } else { const p = (t - LT.pop) / 0.3; ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#e4ffd8'; ctx.lineWidth = 4; ctx.beginPath(); for (let i = 0; i < 9; i++) { const a = i * 0.698; ctx.moveTo(Math.cos(a) * r * (0.8 + 0.5 * p), Math.sin(a) * r * (0.8 + 0.5 * p)); ctx.lineTo(Math.cos(a) * r * (1 + 0.8 * p), Math.sin(a) * r * (1 + 0.8 * p)); } ctx.stroke(); }
+    ctx.restore();
+    const f = Math.min(1, (t - LT.burp) * 7) * (1 - takeEase(t, LT.burp + 0.8, 0.3)); if (f > 0) { ctx.save(); ctx.globalAlpha = f; ctx.translate(0, 95); ctx.rotate(-0.08); ctx.scale(0.6 + 0.4 * f, 0.6 + 0.4 * f); ctx.font = '800 46px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 10; ctx.strokeStyle = '#2b3d10'; const w = tr('Rülps!'); ctx.strokeText(w, 0, 0); ctx.fillStyle = '#d5f59a'; ctx.fillText(w, 0, 0); ctx.restore(); }
+  }
+  ctx.restore();
+}
+function drawTakes(over) {
+  Net.takes.forEach(function(q){
+    const x = q.x - camera.x + W / 2, y = q.y - camera.y + H / 2, m = LT.S * 1.6; if (x < -m || x > W + m || y < -m || y > H + m) return;
+    drawTake(q, over, x, y, distXY(player.x, player.y, q.x, q.y) < 330 ? 0.5 : 1, 24);      // stehst du mittendrin, bleibt zu sehen, was dich angreift
+  });
+}
+function drawTakeHole() {                            // Bildschirm-Pixel: das Bullauge für alle, die weit weg sind. Quer an der Seite, hochkant unter dem Banner, nie über dem eigenen Blobi
+  const q = Net.takes[0], f = q.far * takeEase(q.t, 0, 0.25) * (1 - takeEase(q.t, LT.len - 0.3, 0.3)); if (f < 0.03) return;
+  const a = Math.atan2(q.y - player.y, q.x - player.x), R = Math.max(56, Math.min(118, Math.min(SW, SH) * 0.19)), top = hudBottom() + 6, el = document.getElementById('taken'), land = SW > SH;
+  const x = land ? (Math.cos(a) < 0 ? R + 24 : SW - R - 24) : Math.max(R + 24, Math.min(SW - R - 24, SW / 2 + Math.cos(a) * SW)), y = land ? Math.max(top + R + 10, Math.min(SH - R - 40, SH / 2 + Math.sin(a) * SH)) : top + (el ? el.offsetHeight : 0) + R + 16;
+  ctx.save(); ctx.translate(x, y); ctx.scale(f, f);
+  ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(R + 21, 0); ctx.lineTo(R + 4, -13); ctx.lineTo(R + 4, 13); ctx.closePath(); ctx.fillStyle = '#ff5c72'; ctx.fill(); ctx.strokeStyle = '#2a0610'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();      // dorthin
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.2832); ctx.clip(); const w = ctx.createRadialGradient(0, -R * 0.3, R * 0.1, 0, 0, R); w.addColorStop(0, '#1d5f7e'); w.addColorStop(1, '#07202f'); ctx.fillStyle = w; ctx.fillRect(-R, -R, 2 * R, 2 * R);
+  const k = R / 250; ctx.scale(k, k); drawTake(q, 0, 0, 25, 1, 36); drawTake(q, 1, 0, 25, 1, 36); ctx.restore();
+  ctx.lineWidth = 9; ctx.strokeStyle = '#2a1608'; ctx.beginPath(); ctx.arc(0, 0, R + 1, 0, 6.2832); ctx.stroke(); const b = ctx.createLinearGradient(-R, -R, R, R); b.addColorStop(0, '#ffe3a0'); b.addColorStop(0.5, '#b87a30'); b.addColorStop(1, '#6a3d14'); ctx.lineWidth = 6; ctx.strokeStyle = b; ctx.stroke();
+  ctx.fillStyle = '#3a200c'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const v = i * 0.7854 + 0.39, px = Math.cos(v) * (R + 1), py = Math.sin(v) * (R + 1); ctx.moveTo(px + 2, py); ctx.arc(px, py, 2, 0, 6.2832); } ctx.fill();
+  ctx.font = '800 13px Nunito, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(2,10,20,0.9)'; const d = q.n + ' · ' + Math.round(distXY(q.x, q.y, player.x, player.y) / 10) + ' m'; ctx.strokeText(d, 0, R + 19); ctx.fillStyle = '#ffd3dc'; ctx.fillText(d, 0, R + 19);
+  ctx.restore();
+}
+function takeDemo() {                                // Testlink ?lord=1&take=near|far: alle paar Sekunden holt er einen erfundenen Mitspieler
+  if (gameState !== 'playing' || Net.takes.length) return; player.hp = player.maxHp; const far = LBX.take === 'far', n = LBX.takeN = (LBX.takeN || 0) + 1, a = n * 2.1;
+  lordTaken({ id: n, n: ['Mio', 'Lea', 'Käpten Blubb'][n % 3], x: player.x + (far ? 2600 : 230) * Math.cos(a), y: player.y + (far ? 2600 : 150) * Math.sin(a), j: LBX.jeer ? 1 : 0 }); Net.takes[0].ch = CHARACTERS[n % CHARACTERS.length].id;
 }
 function drawLordOver() {
   const L = Lord, t = L.at, ox = camera.x - W / 2, oy = camera.y - H / 2;
@@ -27505,6 +27656,7 @@ function lordSandboxBoot() {                                        // ?lord=1&p
   if (!LBX) return;
   if (STAGES.some(function(s){ return s.id === LBX.area; })) selectedStageId = LBX.area;
   if (CHARACTERS.some(function(c){ return c.id === LBX.char; })) selectedCharacterId = LBX.char;
+  if (LBX.take) { startRun(selectedCharacterId, selectedStageId); return; }      // take=near|far (jeer=0: ohne Spott): zusehen, wie er einen anderen holt; takeDemo
   lordCome('sandbox'); if (Lord && LBX.hold) Lord.hold = true;
 }
 
