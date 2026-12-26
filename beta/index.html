@@ -24896,7 +24896,7 @@ const LORD_STAGE = { id: 'lord', name: 'Reich', desc: '', bgTop: '#04121c', bgBo
 const LORD_ME = { standard: { hp: 100, spd: 188, dmg: 1 }, turbo: { hp: 85, spd: 214, dmg: 0.9 }, panzer: { hp: 140, spd: 170, dmg: 1 }, gluecks: { hp: 95, spd: 192, dmg: 1 } };
 const LB = { R: 175, hit: 150, arena: 1000, zoom: 0.82, bar: 78,                    // bar: 78 heisst rund 60 s je Balken (er taucht dazwischen weg), egal wie stark man ist
   haste: 0.16, hasteMax: 2.3, late: 240, enter: 9, enterAgain: 4.25, fake: 6.6, eat: 2.7,
-  flop: { crouch: 0.6, rise: 0.42, hover: 1.25, lock: 0.85, fall: 0.17, rest: 1.15, r: 178, dmg: 34, wave: 255, waveR: 660, waveDmg: 15, gaps: 3, gapW: 0.46, track: 160 },
+  flop: { crouch: 0.75, rise: 0.52, hover: 1.25, lock: 0.85, fall: 0.17, rest: 1.5, r: 178, dmg: 34, wave: 255, waveR: 660, waveDmg: 15, gaps: 3, gapW: 0.46, track: 160 },
   tide: { warn: 1.25, n: 5, step: 0.47, w: 74, len: 1250, front: 1050, life: 4.2, dry: 0.8, dmg: 14, tick: 5, slow: 0.42, rest: 0.7 },
   gulp: { warn: 1, pull: 3.1, close: 0.45, near: 172, far: 62, range: 1000, mouth: 128, dmg: 36, spit: 760, rest: 0.6 } };
 const LORD_ORDER = ['flop', 'tide', 'gulp', 'tide', 'flop', 'gulp'];
@@ -24957,7 +24957,7 @@ function lordCome(why) {
   runTip = null; if (UI['hud-tip']) UI['hud-tip'].classList.remove('show');
   const te = document.getElementById('toast'); if (te) te.classList.remove('show');
   if (UI['hud-room']) UI['hud-room'].style.display = 'none';
-  Lord = { why: why, st: 'enter', t: LBX && LBX.enter === false ? LB.enter - 0.1 : quick ? LB.enterAgain : 0, at: 0, T: 0, n: LBX ? LBX.phase - 1 : 0, area: selectedStageId, quick: quick, pool: 0, deep: false, crowd: crowd,
+  Lord = { roll: 0, rollV: 0, dip: 0, dipV: 0, hv: 0, hs: 1, quakes: [], scars: [], surge: [], why: why, st: 'enter', t: LBX && LBX.enter === false ? LB.enter - 0.1 : quick ? LB.enterAgain : 0, at: 0, T: 0, n: LBX ? LBX.phase - 1 : 0, area: selectedStageId, quick: quick, pool: 0, deep: false, crowd: crowd,
     cx: p.x, cy: p.y, x: p.x, y: p.y - 235, z: 0, sub: 1, scale: 1.25, sq: 0, sqV: 0, open: 0, openTo: 0, mood: -1, lid: 1, lidTo: 0.32, look: { x: 0, y: 0 }, lean: 0, hurt: 0, sag: 0, flare: 0, belly: 0,
     hp: 1000, maxHp: 1000, dps: 0, dealt: 0, lost: 0, num: 0, numT: 0, mv: null, mi: 0, gap: 1.2, lanes: [], waves: [], shots: [], scraps: [], drops: [], say: null, tips: {}, dark: 0, black: 0, bars: 0,
     cam: { x: camera.x, y: camera.y }, beat: 0, beatT: 0, best: 0, hide: false,
@@ -25058,7 +25058,7 @@ function lordFight(dt, slime) {
   if (slime && (L.me.tick -= dt) <= 0) { L.me.tick = 0.6; lordHurt(LB.tide.tick, L.x, L.y, 0); if (L.st !== 'fight') return; }
   const dx = p.x - L.x, dy = p.y - L.y, d = Math.hypot(dx, dy) || 1;
   if (!L.mv) {
-    if (d > 300) { const v = Math.min(d - 300, 52 * h); L.x += dx / d * v * dt; L.y += dy / d * v * dt; }
+    if (d > 300) lordHeave(Math.min(d - 300, 52 * h), dx / d, dy / d, dt * Math.sqrt(h));
     if ((L.gap -= dt * h) <= 0) {
       const O = L.n >= 3 ? LORD_ORDER4 : L.n >= 2 ? LORD_ORDER3 : L.n >= 1 ? LORD_ORDER2 : LORD_ORDER; let k = LBX && LBX.move ? LBX.move : O[L.mi++ % O.length]; if (k === 'guard' && L.guards.length > 1) k = 'arms';
       L.mv = { k: k, t: 0 };
@@ -25091,8 +25091,8 @@ function lordMoveEnd(rest) { const L = Lord; if (L.red && L.mi % 2) { L.boT = 0.
 function lordFlop(dt, h) {                                         // Bauchplatscher: springt aus dem Bild, sein Schatten jagt dich, dann der Aufschlag
   const L = Lord, m = L.mv, F = LB.flop, p = player; m.t += dt * (m.s === 'fall' || m.s === 'rest' ? 1 : m.s === 'lock' ? Math.sqrt(h) : h);
   if (!m.s) { m.s = 'crouch'; L.mood = 1; lordSfx('grunt'); }
-  if (m.s === 'crouch') { L.sq += (0.55 - L.sq) * Math.min(1, dt * 9); if (m.t >= F.crouch) { m.s = 'rise'; m.t = 0; L.en.untouch = true; L.sqV = -7; lordSplash(L.x, L.y, 1); lordSfx('leap'); } }
-  else if (m.s === 'rise') { const k = Math.min(1, m.t / F.rise); L.z = 1150 * k * k * (3 - 2 * k); if (k >= 1) { m.s = 'hover'; m.t = 0; } }
+  if (m.s === 'crouch') { L.sq += (0.55 - L.sq) * Math.min(1, dt * 9); if (m.t >= F.crouch) { m.s = 'rise'; m.t = 0; L.en.untouch = true; L.sqV = -5; lordSplash(L.x, L.y, 1.5); lordQuake(L.x, L.y, 9); lordSfx('leap'); } }
+  else if (m.s === 'rise') { const k = Math.min(1, m.t / F.rise); L.z = 1150 * k * k * k; if (k >= 1) { m.s = 'hover'; m.t = 0; } }
   else if (m.s === 'hover') {
     const dx = p.x - L.x, dy = p.y - L.y, d = Math.hypot(dx, dy) || 1, v = Math.min(F.track * Math.sqrt(h) * (d > 300 ? 2.4 : 1), d / Math.max(dt, 1e-3)); L.x += dx / d * v * dt; L.y += dy / d * v * dt;
     if (m.t >= F.hover) { m.s = 'lock'; m.t = 0; const a0 = Math.atan2(p.y - L.y, p.x - L.x) + (Math.random() - 0.5) * 1.5; m.gaps = []; for (let i = 0; i < F.gaps; i++) m.gaps.push(normalizeAngle(a0 + i * 6.2832 / F.gaps)); }
@@ -25100,11 +25100,11 @@ function lordFlop(dt, h) {                                         // Bauchplats
   else if (m.s === 'fall') {
     const k = Math.min(1, m.t / F.fall); L.z = 1150 * (1 - k * k);
     if (k >= 1) {
-      L.z = 0; L.sq = 0.95; L.sqV = 0; m.s = 'rest'; m.t = 0; L.en.untouch = false; legShake(L.x, L.y, prefersReducedMotion ? 4 : 20); lordSplash(L.x, L.y, 2); lordSfx('slam');
+      L.z = 0; L.sq = 0.95; L.sqV = 0; m.s = 'rest'; m.t = 0; L.en.untouch = false; lordQuake(L.x, L.y, 24); lordSplash(L.x, L.y, 2.4); lordScar(L.x, L.y, 390); lordSfx('slam');
       L.waves.push({ x: L.x, y: L.y, r: F.r * 0.8, gaps: m.gaps, hit: false });
       if (Math.hypot(p.x - L.x, p.y - L.y) < F.r + p.r * 0.4) { L.waves[L.waves.length - 1].hit = true; lordHurt(F.dmg, L.x, L.y, 620); }
     }
-  } else if (m.t >= F.rest) lordMoveEnd(1);
+  } else { if (m.t < 0.35) { L.sq = Math.max(L.sq, 0.75); L.sqV = 0; } if (m.t >= F.rest) lordMoveEnd(1); }
 }
 function lordTide(dt, h) {                                         // Schleimflut: ein Fächer aus klebrigen Bahnen
   const L = Lord, m = L.mv, T = LB.tide, p = player; m.t += dt;
@@ -25112,7 +25112,7 @@ function lordTide(dt, h) {                                         // Schleimflu
     m.s = 1; const a0 = Math.atan2(p.y - L.y, p.x - L.x), n = Math.min(9, T.n + 2 * (L.n >> 1)); m.warn = T.warn / Math.sqrt(h); L.mood = 0.7; L.openTo = 0.42; lordSfx('gurgle');
     for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * T.step; L.lanes.push({ x: L.x, y: L.y, a: a, c: Math.cos(a), s: Math.sin(a), t: 0, warn: m.warn, reach: 0, hit: false, seed: i * 3.1 + L.at }); }
   }
-  if (m.s === 1 && m.t >= m.warn) { m.s = 2; L.openTo = 0.8; L.sqV = 6; lordSfx('tide'); legShake(L.x, L.y, 7); }
+  if (m.s === 1 && m.t >= m.warn) { m.s = 2; L.openTo = 0.8; L.sqV = 6; lordSfx('tide'); lordQuake(L.x, L.y, 7); }
   if (m.t >= m.warn + T.rest) lordMoveEnd(L.n >= 2 ? 0.15 : 1.5);       // ab Phase 3 kommt der nächste Zug schon in die klebrigen Bahnen
 }
 function lordGulp(dt, h) {                                         // Riesenschluck: er saugt alles in sein Maul
@@ -25122,7 +25122,7 @@ function lordGulp(dt, h) {                                         // Riesenschl
   else if (m.s === 'pull') {
     const dx = L.x - p.x, dy = L.y + 20 - p.y, d = Math.hypot(dx, dy) || 1;
     if (d < G.range) { const v = Math.min(L.me.spd * 0.92, (G.far + (G.near - G.far) * (1 - d / G.range)) * (1 + 0.05 * L.n)); p.x += dx / d * v * dt; p.y += dy / d * v * dt; }
-    if (d < G.mouth && L.me.inv <= 0) { L.openTo = 0; L.belly = 1; L.sqV = 8; lordSfx('chomp'); legShake(L.x, L.y, 9); lordHurt(G.dmg, L.x, L.y - 40, G.spit); if (L.st === 'fight') { m.s = 'close'; m.t = 0; } return; }
+    if (d < G.mouth && L.me.inv <= 0) { L.openTo = 0; L.belly = 1; L.sqV = 8; lordSfx('chomp'); lordQuake(L.x, L.y, 9); lordHurt(G.dmg, L.x, L.y - 40, G.spit); if (L.st === 'fight') { m.s = 'close'; m.t = 0; } return; }
     if (m.t >= G.pull) { m.s = 'close'; m.t = 0; L.openTo = 0; }
   } else if (m.s === 'close' && m.t >= G.close) {
     if (L.n >= 1) { const n = Math.min(18, 7 + 2 * L.n), a0 = Math.atan2(p.y - L.y, p.x - L.x); for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) / n * 6.2832; L.shots.push({ x: L.x + Math.cos(a) * 60, y: L.y + Math.sin(a) * 50, vx: Math.cos(a) * 175, vy: Math.sin(a) * 175, r: 15, t: 0 }); } L.openTo = 0.5; lordSfx('burp'); }
@@ -25154,28 +25154,28 @@ function lordStart(n) {                             // die nächste Phase beginn
   if (n >= 3) { if (!L.bare) { lordBare(); L.gap = 1.5; } if (L.endT < 0) L.endT = L.T; }
 }
 function lordBare() {                               // Phase 4: die Stäbe vor dem Maul platzen ab, dahinter sind die echten Kiefer
-  const L = Lord; L.bare = true; L.bareAt = L.at; L.openTo = 1; L.mood = 1; L.sqV += 6; lordSfx('roar'); lordSfx('clang', 5); legShake(L.x, L.y, 16); for (const q of [-1, 0, 1]) lordSparks(L.x + q * 0.5 * LB.R, L.y, 14, '#ff7a4a', '#fff0e0');
+  const L = Lord; L.bare = true; L.bareAt = L.at; L.openTo = 1; L.mood = 1; L.sqV += 6; lordSfx('roar'); lordSfx('clang', 5); lordQuake(L.x, L.y, 16); for (const q of [-1, 0, 1]) lordSparks(L.x + q * 0.5 * LB.R, L.y, 14, '#ff7a4a', '#fff0e0');
 }
 function lordSuit(dt) {
   const L = Lord, t = L.t, was = t - dt, at = function(s){ return was < s && t >= s; }, K = LB.R * L.scale;
   L.bars = Math.min(1, L.bars + dt * 2.4); L.scale += ((t < LS.len - 0.9 ? 0.78 : 1) - L.scale) * Math.min(1, dt * 2.6); L.flare = 0.5; L.mood = 1; L.lidTo = 0.3;
-  if (at(0.05)) legShake(L.x, L.y, 8);
+  if (at(0.05)) lordQuake(L.x, L.y, 8);
   for (let i = 0; i < 6; i++) {
     if (at(LS.from[i] + 0.2) && i !== 4) { const h = LS.hover[i]; lordSplash(L.x + (h[0] * 1.9 || (i ? 2.7 : 0)) * K, L.y, 0.7); if (i === 3) lordSplash(L.x + 1.5 * K, L.y, 0.7); }
     if (at(LS.clamp[i]) && i !== 4) {
-      lordSfx('clang', i); legShake(L.x, L.y, 8 + i); L.sqV += i % 2 ? 6 : -5;
+      lordSfx('clang', i); lordQuake(L.x, L.y, 8 + i); L.sqV += i % 2 ? 6 : -5;
       const P = [[[-0.8, -0.6], [0.8, -0.6]], [[-1.3, 0.1]], [[1.3, 0.1]], [[-1.2, 0], [1.2, 0]], [], [[-0.6, -1], [0.6, -1]]][i];
       P.forEach(function(q){ lordSparks(L.x + q[0] * K, L.y + (q[1] - 0.55) * K, 13, '#ffd27a', '#f4fdff'); });
     }
   }
   if (at(4.85)) { L.on = true; lordSfx('power'); }
   if (L.on) L.pow = Math.min(1, L.pow + dt * 2.2);
-  if (at(5.05)) { L.openTo = 0.6; lordSfx('organ'); legShake(L.x, L.y, 14); lordSay('Danke für deine Waffen.', 2.6, 1); }
+  if (at(5.05)) { L.openTo = 0.6; lordSfx('organ'); lordQuake(L.x, L.y, 14); lordSay('Danke für deine Waffen.', 2.6, 1); }
   if (t >= LS.len) { L.suit = true; L.pow = 1; L.scale = 1; L.openTo = 0; L.mi = 0; lordStart(L.n); }
 }
 const lordElbow = function(s){ return { x: Lord.x + s * 1.92 * LB.R, y: Lord.y - 0.68 * LB.R }; };
 function lordMuzzle(s) { const e = lordElbow(s), a = Lord.aim[s > 0 ? 1 : 0]; return { x: e.x + Math.cos(a) * 0.86 * LB.R, y: e.y + Math.sin(a) * 0.86 * LB.R }; }
-function lordSide(i) { const s = i % 2 ? -1 : 1; Lord.kick[s > 0 ? 1 : 0] = 1; const m = lordMuzzle(s); spawnBurst(m.x, m.y, '#8af5ff', 7); return m; }
+function lordSide(i) { const s = i % 2 ? -1 : 1; Lord.kick[s > 0 ? 1 : 0] = 1; Lord.sqV += 1.6; Lord.rollV -= s * 0.35; lordQuake(Lord.x, Lord.y, 4); const m = lordMuzzle(s); spawnBurst(m.x, m.y, '#8af5ff', 7); return m; }
 function lordPipes(n) { const L = Lord; for (let i = 0; i < n; i++) spawnBurst(L.x + (i % 2 ? 1 : -1) * (0.95 + 0.3 * (i >> 1)) * LB.R, L.y - 2.2 * LB.R, '#ffd27a', 6); L.toot = 1; }
 function lordArms(dt, h) {                          // eine deiner eigenen Waffen, riesig und in seinen Farben
   const L = Lord, m = L.mv, p = player; m.t += dt * Math.sqrt(h);
@@ -25212,7 +25212,7 @@ function lordArsenal(dt) {                          // was seine Waffen im Wasse
   const L = Lord, p = player;
   for (let i = L.marks.length - 1; i >= 0; i--) {
     const z = L.marks[i], was = z.t; z.t += dt;
-    if (was < z.warn && z.t >= z.warn) { lordSfx({ ink: 'splat', fruit: 'slice', bomb: 'boom' }[z.k] || 'stab', 0, z.x); if (z.k === 'fruit') lordHalves(z); else if (z.k === 'bomb') legShake(z.x, z.y, 9); spawnBurst(z.x, z.y, z.glue ? '#ffe98a' : z.k === 'ink' ? '#6a3a9a' : '#ffb0a0', 9); if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.r * 0.4) lordHurt(z.dmg, z.x, z.y, 90); }
+    if (was < z.warn && z.t >= z.warn) { lordSfx({ ink: 'splat', fruit: 'slice', bomb: 'boom' }[z.k] || 'stab', 0, z.x); if (z.k === 'fruit') lordHalves(z); else if (z.k === 'bomb') lordQuake(z.x, z.y, 9); spawnBurst(z.x, z.y, z.glue ? '#ffe98a' : z.k === 'ink' ? '#6a3a9a' : '#ffb0a0', 9); if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.r * 0.4) lordHurt(z.dmg, z.x, z.y, 90); }
     if (z.t > z.warn + (z.k === 'ink' ? 3.4 : 0.55)) L.marks.splice(i, 1);
   }
   for (let i = L.beams.length - 1; i >= 0; i--) {
@@ -25291,14 +25291,14 @@ function lordDark(dt) {                             // dieselbe Figur wird zum D
   L.bars = Math.min(1, L.bars + dt * 2.4); const lunge = t > LD.jaws && t < LD.name; L.scale += ((lunge ? (prefersReducedMotion ? 1.15 : 1.75) : t < LD.name ? 0.84 : 1) - L.scale) * Math.min(1, dt * (lunge ? 15 : 3.4)); L.flare = t < LD.red ? 0 : 0.7;      // aus dem Schwarz schnellt er dir entgegen
   if (at(0.05)) { L.mood = -1; L.lidTo = 0.7; L.openTo = 0; lordSfx('die'); }
   if (at(LD.red)) { L.mood = 1; L.lidTo = 0.2; }
-  [LD.red, 1.5, 2.05].forEach(function(s, i){ if (at(s)) { lordSfx('heart'); legShake(L.x, L.y, 4 + 2 * i); L.sqV += 3; } });
+  [LD.red, 1.5, 2.05].forEach(function(s, i){ if (at(s)) { lordSfx('heart'); lordQuake(L.x, L.y, 4 + 2 * i); L.sqV += 3; } });
   if (t > LD.red) L.dk = Math.min(1, L.dk + dt / 1.25);
   const q = Math.max(0, Math.min(1, (t - LD.mask + 0.22) / 0.22)); L.mk = 1 - q * q;
-  if (at(LD.mask)) { lordSfx('clang', 5); lordSfx('slam'); legShake(L.x, L.y, 18); L.sqV += 7; lordSplash(L.x, L.y, 1.1); for (const s of [-1, 1]) lordSparks(L.x + s * K, L.y - 1.2 * K, 20, '#ff7a4a', '#fff0e0'); }
-  if (at(LD.shut)) { lordSfx('clang', 1); legShake(L.x, L.y, 9); L.sqV -= 4; for (const s of [-1, 1]) lordSparks(L.x + s * 0.9 * K, L.y - 0.4 * K, 12, '#ff7a4a', '#fff0e0'); }
+  if (at(LD.mask)) { lordSfx('clang', 5); lordSfx('slam'); lordQuake(L.x, L.y, 18); L.sqV += 7; lordSplash(L.x, L.y, 1.1); for (const s of [-1, 1]) lordSparks(L.x + s * K, L.y - 1.2 * K, 20, '#ff7a4a', '#fff0e0'); }
+  if (at(LD.shut)) { lordSfx('clang', 1); lordQuake(L.x, L.y, 9); L.sqV -= 4; for (const s of [-1, 1]) lordSparks(L.x + s * 0.9 * K, L.y - 0.4 * K, 12, '#ff7a4a', '#fff0e0'); }
   if (at(LD.light)) lordSfx('eyes');
   if (at(LD.jaws)) {
-    L.openTo = 1; lordSfx('roar'); legShake(L.x, L.y, 20); lordSplash(L.x, L.y, 1.5);
+    L.openTo = 1; lordSfx('roar'); lordScar(L.x, L.y, 380); lordQuake(L.x, L.y, 24); lordSplash(L.x, L.y, 1.5);
   }
   if (at(LD.name)) {
     L.sayName = L.at; L.sayWho = 'Dark Blobfisch'; L.sayLine = 'Genug gespielt.';
@@ -25422,7 +25422,7 @@ function lordWorlds(dt) {
   for (let i = L.hulks.length - 1; i >= 0; i--) {
     const z = L.hulks[i], was = z.t; z.t += dt;
     if (was < z.warn && z.t >= z.warn) {
-      lordSfx('crash', 0, z.x); lordSfx('fire', 0, z.x); legShake(z.x, z.y, prefersReducedMotion ? 4 : 19); lordSplash(z.x - z.c * 150, z.y - z.s * 150 - 80, 1.4); lordSplash(z.x + z.c * 150, z.y + z.s * 150 - 80, 1.4); lordSparks(z.x, z.y, 26, '#ff9a3c', '#fff0c0');
+      lordSfx('crash', 0, z.x); lordSfx('fire', 0, z.x); lordQuake(z.x, z.y, 19); lordSplash(z.x - z.c * 150, z.y - z.s * 150 - 80, 1.4); lordSplash(z.x + z.c * 150, z.y + z.s * 150 - 80, 1.4); lordSparks(z.x, z.y, 26, '#ff9a3c', '#fff0c0');
       if (lordOnHulk(z, p.x, p.y, 1)) lordHurt(S.dmg, z.x, z.y, 460);
       const n = S.embers + 2 * Math.max(0, L.n - 2), a0 = Math.random() * 6.28; for (let j = 0; j < n; j++) { const a = a0 + j / n * 6.2832; L.shots.push({ x: z.x + Math.cos(a) * 60, y: z.y + Math.sin(a) * 40, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, r: 13, t: 2.9, dmg: 9, ember: true, bot: j % 2 ? -1 : (j >> 1) % 3 }); }
     }
@@ -25430,7 +25430,7 @@ function lordWorlds(dt) {
     if (z.t > z.warn + S.burn + 0.9) L.hulks.splice(i, 1);
   }
   for (let i = L.tiles.length - 1; i >= 0; i--) {
-    const z = L.tiles[i], was = z.t; z.t += dt; if (was < z.warn && z.t >= z.warn) { lordSfx('tile'); legShake(p.x, p.y, 5); }
+    const z = L.tiles[i], was = z.t; z.t += dt; if (was < z.warn && z.t >= z.warn) { lordSfx('tile'); lordQuake(p.x, p.y, 5); }
     if (z.t >= z.warn && z.t < z.warn + T.open) { const q = lordInTile(z, p.x, p.y); if (q) lordHurt(T.dmg, q[0], q[1], 330); }
     if (z.t > z.warn + T.open + 0.25) L.tiles.splice(i, 1);
   }
@@ -25441,7 +25441,7 @@ function lordWorlds(dt) {
   }
   for (let i = L.towers.length - 1; i >= 0; i--) {
     const z = L.towers[i], was = z.t, E = LW.tower; z.t += dt; z.kick = Math.max(0, z.kick - dt * 5);
-    if (was < z.warn && z.t >= z.warn) { legShake(z.x, z.y, 4); spawnBurst(z.x, z.y, '#9fd8ea', 12); if (Math.hypot(p.x - z.x, p.y - z.y) < E.r + p.r * 0.4) lordHurt(E.dmg, z.x, z.y, 340); }
+    if (was < z.warn && z.t >= z.warn) { lordQuake(z.x, z.y, 4); spawnBurst(z.x, z.y, '#9fd8ea', 12); if (Math.hypot(p.x - z.x, p.y - z.y) < E.r + p.r * 0.4) lordHurt(E.dmg, z.x, z.y, 340); }
     if (z.t >= z.next && z.t < z.warn + E.life - 0.3) lordTowerShot(z);
     if (z.t > z.warn + E.life + 0.6) L.towers.splice(i, 1);
   }
@@ -25460,7 +25460,7 @@ function lordLie(dt) {
   if (at(C.card)) Sfx.gameover();
   if (at(C.look)) lordSfx('eyes');
   C.crack.forEach(function(s, i){ if (at(s)) lordSfx('crack', i); });
-  if (at(C.burst)) { lordSfx('glass'); L.openTo = 1; L.mood = 1; L.me.inv = 1.5; legShake(player.x, player.y, 14); }
+  if (at(C.burst)) { lordSfx('glass'); L.openTo = 1; L.mood = 1; L.me.inv = 1.5; lordQuake(player.x, player.y, 14); }
   for (let i = 0; i < 4; i++) if (at(C.burst + 0.1 + i * 0.26)) { lordSfx('ha', i); L.sqV += i % 2 ? 5 : -5; }
   if (t >= C.len) { L.st = 'fight'; L.t = 0; L.en.untouch = false; L.openTo = 0; L.gap = 1.1; L.card = null; }
 }
@@ -25503,7 +25503,7 @@ function lordLegends(dt, h) {
   for (let i = L.legs.length - 1; i >= 0; i--) {
     const z = L.legs[i], was = z.t, A = LX[z.k]; z.t += dt; const at = function(s){ return was < s && z.t >= s; }, dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx); let done = false;
     if (z.k === 'ato') {
-      if (at(z.warn)) { lordSfx('tide', 0, z.x); legShake(p.x, p.y, 6); }
+      if (at(z.warn)) { lordSfx('tide', 0, z.x); lordQuake(p.x, p.y, 6); }
       if (z.t > z.warn && z.t < z.warn + A.sweep && !z.hit) {
         const q0 = normalizeAngle(a - lordAtoAt(z, was)) * z.dir, q1 = normalizeAngle(a - lordAtoAt(z, z.t)) * z.dir, w = (A.w + p.r * 0.4) / d;      // zwischen zwei Bildern überstrichen
         if (q0 > -w && q1 < w && d > A.near && d < A.len && Math.abs(d - z.g) > A.gap) { z.hit = true; const b = lordAtoAt(z, z.t); lordHurt(A.dmg, p.x + Math.sin(b) * z.dir * 20, p.y - Math.cos(b) * z.dir * 20, 520); lordSfx('slam', 0, p.x); }
@@ -25511,7 +25511,7 @@ function lordLegends(dt, h) {
       done = z.t > z.warn + A.sweep + 0.45;
     } else if (z.k === 'kelp') {
       const s = z.t - z.aim, r0 = z.reach; if (z.t < z.aim * 0.5) z.a = a; z.op = s < 0 ? Math.min(1, z.t / z.aim) : Math.max(0, 1 - Math.max(0, s - A.snap * 0.75) / (A.snap * 0.35));      // die zweite Hälfte steht die Linie still
-      if (at(z.aim)) lordSfx('dash', 0, z.x); if (at(z.aim + A.snap)) { lordSfx('chomp', 0, p.x); legShake(z.x + Math.cos(z.a) * A.len, z.y + Math.sin(z.a) * A.len, 7); }
+      if (at(z.aim)) lordSfx('dash', 0, z.x); if (at(z.aim + A.snap)) { lordSfx('chomp', 0, p.x); lordQuake(z.x + Math.cos(z.a) * A.len, z.y + Math.sin(z.a) * A.len, 7); }
       z.reach = s < 0 ? 0 : s < A.snap ? A.len * s / A.snap : s < A.snap + A.hold ? A.len : A.len * Math.max(0, 1 - (s - A.snap - A.hold) / A.back);
       if (s > 0 && z.reach > r0 && !z.hit && lordSegDist(lordKelpLine(z), p.x, p.y) < A.w + p.r * 0.5) { z.hit = true; lordHurt(A.dmg, p.x - Math.cos(z.a) * 20, p.y - Math.sin(z.a) * 20, 420); }
       done = s > A.snap + A.hold + A.back + 0.35;
@@ -25525,9 +25525,9 @@ function lordLegends(dt, h) {
       if (z.on && d < A.near) lordHurt(A.dmg, z.x, z.y, 560);
       done = s > end + 0.5;
     } else {
-      if (at(z.warn)) { lordSfx('crash', 0, z.x); legShake(z.x, z.y, prefersReducedMotion ? 4 : 18); lordSparks(z.x, z.y, 20, '#ff9a3c', '#fff0c0'); if (d < A.r + p.r * 0.4) lordHurt(A.dmg, z.x, z.y, 560); }
+      if (at(z.warn)) { lordSfx('crash', 0, z.x); lordQuake(z.x, z.y, 18); lordSparks(z.x, z.y, 20, '#ff9a3c', '#fff0c0'); if (d < A.r + p.r * 0.4) lordHurt(A.dmg, z.x, z.y, 560); }
       if (at(z.warn + z.later)) {
-        lordSfx('boom', 0, z.x); legShake(z.x, z.y, 8); const e = z.C.some(function(c){ return lordSegDist([[z.x, z.y], [z.x + Math.cos(c) * A.len, z.y + Math.sin(c) * A.len]], p.x, p.y) < A.w + p.r * 0.4; });
+        lordSfx('boom', 0, z.x); lordQuake(z.x, z.y, 8); const e = z.C.some(function(c){ return lordSegDist([[z.x, z.y], [z.x + Math.cos(c) * A.len, z.y + Math.sin(c) * A.len]], p.x, p.y) < A.w + p.r * 0.4; });
         z.C.forEach(function(c){ for (let j = 1; j < 5; j++) lordSparks(z.x + Math.cos(c) * j * 95, z.y + Math.sin(c) * j * 95, 3, '#ff7a2a', '#ffe0a0'); }); if (e) lordHurt(A.crack, z.x, z.y, 200);
       }
       done = z.t > z.warn + Math.max(A.stay, z.later + 0.6) + 0.3;
@@ -25539,8 +25539,8 @@ function lordLegends(dt, h) {
 function lordEnd(dt) {
   const L = Lord, t = L.t, was = t - dt, at = function(s){ return was < s && t >= s; }, lunge = t > LE.name && t < LE.name + 0.8;
   L.bars = Math.min(1, L.bars + dt * 2.4); L.scale += ((lunge ? (prefersReducedMotion ? 1.1 : 1.5) : t < LE.name ? 0.72 : 1) - L.scale) * Math.min(1, dt * (lunge ? 14 : 3.2)); L.flare = 0.7; L.lidTo = 0.2; L.shade = Math.min(LE.len, t);
-  LE.up.forEach(function(s, i){ if (!at(s)) return; lordSfx(i % 2 ? 'crash' : 'slam'); lordSfx('heart'); legShake(L.x, L.y, 7 + 2 * i); });
-  if (at(LE.name)) { lordBare(); lordSplash(L.x, L.y, 1.5); legShake(L.x, L.y, 20); L.sayName = L.at; L.sayWho = 'Das Ende'; L.sayLine = 'Sie gehören alle mir.'; }
+  LE.up.forEach(function(s, i){ if (!at(s)) return; lordSfx(i % 2 ? 'crash' : 'slam'); lordSfx('heart'); lordQuake(L.x, L.y, 7 + 2 * i); });
+  if (at(LE.name)) { lordBare(); lordSplash(L.x, L.y, 1.5); lordQuake(L.x, L.y, 20); L.sayName = L.at; L.sayWho = 'Das Ende'; L.sayLine = 'Sie gehören alle mir.'; }
   if (at(LE.len - 0.55)) L.openTo = 0;
   if (t >= LE.len) { L.scale = 1; L.openTo = 0; L.mi = 0; lordStart(L.n); }
 }
@@ -25553,15 +25553,15 @@ function lordEnter(dt) {
   L.crowd.forEach(function(e){                                     // alle Gegner drehen sich zu ihm um … und fliehen
     if (t < 1.1) return; const a = Math.atan2(e.y - L.y, e.x - L.x), v = Math.min(620, Math.max(0, (t - 1.5) * 460)); e.x += Math.cos(a) * v * dt; e.y += Math.sin(a) * v * dt; e.wobble = (e.wobble || 0) + dt * 14;
   });
-  if (at(1.2)) lordSfx('thud');
-  if (at(1.8) && (L.why === 'kick' || (LBX && LBX.kick))) { lordSfx('slam'); legShake(p.x, p.y, 10); }
+  if (at(1.2)) { lordSfx('thud'); lordQuake(p.x, p.y, 7); }
+  if (at(1.8) && (L.why === 'kick' || (LBX && LBX.kick))) { lordSfx('slam'); lordQuake(p.x, p.y, 10); }
   if (t > 1.5) L.pool = Math.min(1, L.pool + dt / 1.7);
   if (L.pool >= 1 && !L.deep) { L.deep = true; enemies = [L.en]; L.crowd = []; }
   if (at(3.3)) { L.lidTo = 0.34; lordSfx('eyes'); }
   if (t < 3.3) L.lid = 1;
   if (t > 4.3) { const k = Math.min(1, (t - 4.3) / 1.9); L.sub = 1 - k * k * (3 - 2 * k); if (Math.random() < dt * 30) lordDrip(); }
-  if (at(4.4)) { lordSfx('rise'); legShake(L.x, L.y, 9); lordSplash(L.x, L.y, 1.4); }
-  if (at(5.5)) { L.sayName = L.at; lordSfx('organ'); legShake(L.x, L.y, 12); }
+  if (at(4.4)) { lordSfx('rise'); lordSfx('quake'); lordQuake(L.x, L.y, 14); lordSplash(L.x, L.y, 1.8); }
+  if (at(5.5)) { L.sayName = L.at; lordSfx('organ'); lordQuake(L.x, L.y, 12); }
   if (at(6.7)) { L.mood = 1; L.openTo = 1; L.flare = 1; lordSfx('inhale'); }
   if (at(7.05) && L.proof) L.scraps.push({ s: L.proof.v || '?', x: p.x, y: p.y, a: 4.71, t: 0, c: '#ff5a48', big: 2.1 });      // genau das, was er gesehen hat
   if (t > 6.7 && t < 8) {                                         // er atmet ein: was hier nicht gilt, fliegt als leuchtende Fetzen aus dem Blobi
@@ -25569,7 +25569,7 @@ function lordEnter(dt) {
     const dx = L.x - p.x, dy = L.y - p.y, d = Math.hypot(dx, dy) || 1; if (d > 210) { p.x += dx / d * 26 * dt; p.y += dy / d * 26 * dt; }
   }
   for (let i = L.scraps.length - 1; i >= 0; i--) { const s = L.scraps[i]; s.t += dt / 0.85; if (s.t >= 1) { L.scraps.splice(i, 1); L.belly = Math.min(1.2, L.belly + 0.12); L.sqV += 0.6; } }
-  if (at(8.25)) { L.openTo = 0; L.belly = 1.2; L.sqV = 9; L.scraps = []; lordSfx('chomp'); legShake(L.x, L.y, 8); }
+  if (at(8.25)) { L.openTo = 0; L.belly = 1.2; L.sqV = 9; L.scraps = []; lordSfx('chomp'); lordQuake(L.x, L.y, 8); }
   if (t > 7.6) L.scale += (1 - L.scale) * Math.min(1, dt * 3.2);
   if (t >= LB.enter) { L.scale = 1; L.sub = 0; L.mood = 0.35; L.dark = 1; lordStart(L.n); if (LBX && LBX.fake) L.hp = 1; }
 }
@@ -25582,8 +25582,8 @@ function lordFake(dt) {
   if (at(3.2)) { L.oneEye = true; L.lidTo = 0.2; lordSfx('eyes'); }
   if (at(3.95)) { L.oneEye = false; L.mood = 1; L.lidTo = 0.25; L.flare = 1; L.sag = 0; L.sqV = -8; lordSay('Dachtest du das wirklich?', 2.4, 1); }
   if (t > 3.95 && t < 5.9) { L.openTo = 0.45 + 0.16 * Math.sin((t - 3.95) * 11); L.hp = Math.min(L.maxHp, L.hp + L.maxHp * dt / 1.6); L.en.hp = L.hp; }
-  for (let i = 0; i < 6; i++) if (at(3.95 + i * 0.29)) { lordSfx('ha', i); L.sqV += i % 2 ? 5 : -5; legShake(L.x, L.y, 5); }
-  if (at(5.95)) { L.openTo = 0.9; lordSfx('organ'); legShake(L.x, L.y, 14); lordSplash(L.x, L.y, 1.6); }
+  for (let i = 0; i < 6; i++) if (at(3.95 + i * 0.29)) { lordSfx('ha', i); L.sqV += i % 2 ? 4 : -4; lordQuake(L.x, L.y, 8); }
+  if (at(5.95)) { L.openTo = 0.9; lordSfx('organ'); lordQuake(L.x, L.y, 18); lordScar(L.x, L.y, 280); lordSplash(L.x, L.y, 1.8); }
   if (t >= LB.fake) { L.hp = L.en.hp = L.maxHp; L.mood = 0.5; L.mi = 0; lordStart(L.n + 1); }
 }
 function lordEat(dt) {                                             // besiegt: er schluckt dich
@@ -25591,7 +25591,7 @@ function lordEat(dt) {                                             // besiegt: e
   L.bars = Math.min(1, L.bars + dt * 3); L.z = 0; L.lanes = L.lanes.filter(function(z){ z.t += dt * 3; return z.t < z.warn + LB.tide.life + LB.tide.dry; }); L.waves = []; L.shots = []; const lanes = L.lanes; lordClear(); L.lanes = lanes;
   L.scale = 1 + 1.25 * e; L.flare = 1;
   p.x = L.from.x + (L.x - L.from.x) * e; p.y = L.from.y + (L.y + 30 - L.from.y) * e; L.shrink = 1 - 0.85 * e; p.angle += dt * 9 * k;
-  if (was < 1.55 && t >= 1.55) { L.hide = true; L.openTo = 0; L.belly = 1.4; L.sqV = 10; lordSfx('chomp'); legShake(L.x, L.y, 14); }
+  if (was < 1.55 && t >= 1.55) { L.hide = true; L.openTo = 0; L.belly = 1.4; L.sqV = 10; lordSfx('chomp'); lordQuake(L.x, L.y, 14); }
   if (t > 1.85) L.black = Math.min(1, L.black + dt * 1.9);
   if (t >= LB.eat) lordCard();
 }
@@ -25612,16 +25612,20 @@ function lordLeave() { Lord = null; lordAudioEnd(); for (const k in lordStills) 
 // ---------- Körper-Federn, Tropfen, Spritzer ----------
 function lordBody(dt) {
   const L = Lord, p = player, sm = function(k){ return Math.min(1, dt * k); };
-  L.sqV += (-L.sq * 190 - L.sqV * 7.5) * dt; if (!(L.mv && L.mv.s === 'crouch')) L.sq += L.sqV * dt; L.sq = Math.max(-0.5, Math.min(1, L.sq));
-  L.open += (L.openTo - L.open) * sm(L.openTo > L.open ? 6 : 13);
+  L.sqV += (-L.sq * 72 - L.sqV * 6) * dt; if (!(L.mv && L.mv.s === 'crouch')) L.sq += L.sqV * dt; L.sq = Math.max(-0.5, Math.min(1, L.sq));
+  L.open += (L.openTo - L.open) * sm(L.openTo > L.open ? 4 : 16);      // langsam auf, dann fällt der Kiefer zu
+  L.rollV += (-L.roll * 26 - L.rollV * 4.2) * dt; L.roll += L.rollV * dt; L.dipV += (-L.dip * 150 - L.dipV * 13) * dt; L.dip += L.dipV * dt;
+  for (let i = L.quakes.length - 1; i >= 0; i--) { const q = L.quakes[i]; if ((q.t -= dt) <= 0) { L.quakes.splice(i, 1); if (q.a) lordQuake(q.x, q.y, q.a); else lordSfx('quake', 0, q.x); } }
+  for (let i = L.scars.length - 1; i >= 0; i--) if ((L.scars[i].t += dt) > 5) L.scars.splice(i, 1);
+  for (let i = L.surge.length - 1; i >= 0; i--) if ((L.surge[i].t += dt) > 1.1) L.surge.splice(i, 1);
   L.lid += (L.lidTo - L.lid) * sm(L.st === 'enter' && L.t < 5 ? 2.2 : 9); if (L.st === 'fight') { L.sag = Math.max(0, L.sag - dt * 2); L.lidTo = L.at % 4.7 < 0.14 ? 1 : 0.26 + 0.1 * Math.sin(L.at * 0.7); }
   const dx = p.x - L.x, dy = p.y - L.y, d = Math.hypot(dx, dy) || 1;
-  L.look.x += (dx / d * Math.min(1, d / 200) - L.look.x) * sm(5); L.look.y += (dy / d * Math.min(1, d / 200) - L.look.y) * sm(5);
+  L.look.x += (dx / d * Math.min(1, d / 200) - L.look.x) * sm(2.8); L.look.y += (dy / d * Math.min(1, d / 200) - L.look.y) * sm(2.8);
   L.md = (L.md === undefined ? -1 : L.md) + (L.mood - (L.md === undefined ? -1 : L.md)) * sm(6); L.fl = (L.fl || 0) + (L.flare - (L.fl || 0)) * sm(4);
   if (L.belly > 0.35) L.belly = Math.max(0.35, L.belly - dt * 0.35); if (L.flash > 0) L.flash -= dt;
   for (let i = 0; i < 2; i++) {                                     // Arme: zielen, sonst hängen sie; beim Schluck greifen sie nach dir
     const s = i ? 1 : -1, e = lordElbow(s), k = L.mv && L.mv.k, r = k === 'gulp' ? -0.35 : k === 'guard' || LORD_DARK[k] || (L.st === 'dark' && L.t > LD.jaws) || L.st === 'end' ? -1.1 : L.st === 'fake' && L.sag > 0 ? 0.35 : (L.red ? 0.1 : 0.85) + 0.1 * Math.sin(L.at * 1.3 + i * 2), want = k === 'arms' ? Math.atan2(p.y - e.y, p.x - e.x) : s > 0 ? r : Math.PI - r;
-    L.aim[i] += normalizeAngle(want - L.aim[i]) * sm(7); L.kick[i] = Math.max(0, L.kick[i] - dt * 4);
+    L.aim[i] += normalizeAngle(want - L.aim[i]) * sm(4); L.kick[i] = Math.max(0, L.kick[i] - dt * 2.4);
   }
   if (L.scare > 0) L.scare -= dt;
   if (L.toot > 0) L.toot -= dt * 1.6; if (L.suit) L.pow += (((L.st === 'fake' && L.t < 3.9) || (L.st === 'dark' && L.t < LD.red) ? 0 : 1) - L.pow) * sm(4);
@@ -25629,7 +25633,7 @@ function lordBody(dt) {
     const scene = L.st === 'dark', lit = scene ? L.t > LD.light : !(L.st === 'fake' && L.t < 3.2), open = scene ? L.t < LD.shut - 0.12 || L.t > LD.jaws : true;
     L.boT = Math.max(0, L.boT - dt); L.bo += ((scene ? L.t > 3.2 && L.t < LD.jaws : L.boT > 0) ? 1 - L.bo : -L.bo) * sm(18);      // das Licht geht aus: nur Augen und Zähne bleiben
     if ((L.twT -= dt) < 0) { const h = bhash(++L.twN * 3.7); L.twTo = L.twTo ? 0 : (h < 0.5 ? -1 : 1) * (0.1 + 0.12 * bhash(L.twN * 1.9)); L.twT = L.twTo ? 0.5 + h : 1.5 + 2.4 * h; }      // der Kopf knickt ruckartig zur Seite
-    L.tw += ((L.st === 'fake' || (scene && L.t < LD.light) ? 0 : L.twTo) - L.tw) * sm(prefersReducedMotion ? 4 : 30);
+    L.tw += ((L.st === 'fake' || (scene && L.t < LD.light) ? 0 : L.twTo) - L.tw) * sm(prefersReducedMotion ? 4 : 13);
     L.jw += ((L.mv ? 0.62 : 0.16 + 0.07 * Math.sin(L.at * 1.5)) - L.jw) * sm(L.mv ? 12 : 5); L.lit += ((lit ? 1 : 0) - L.lit) * sm(9); L.vis = Math.max(0, Math.min(1, L.vis + (open ? 7 : -7) * dt));
   }
   L.night += (L.nightTo - L.night) * sm(3.5); for (let i = L.rips.length - 1; i >= 0; i--) if ((L.rips[i].t += dt) > L.rips[i].d) L.rips.splice(i, 1);
@@ -25640,13 +25644,26 @@ function lordBody(dt) {
   if (L.shade > 0 && L.st !== 'end') L.shade = Math.max(0, L.shade - dt * 4);
   const cu = L.st === 'enter' || L.st === 'suit' || L.st === 'dark' || L.st === 'end' ? 0.95 : L.st === 'fight' ? 0.56 : L.st === 'eat' ? 1 : 0.6, mx = W * (L.st === 'fight' ? 0.2 : 0.4), my = H * (L.st === 'fight' ? 0.31 : 0.38), up = L.st === 'enter' ? 120 : L.st === 'suit' || L.st === 'dark' || L.st === 'end' ? 170 : L.st === 'fight' ? 125 : 130;
   const tx = L.mv && L.z > 200 ? p.x : p.x + Math.max(-mx, Math.min(mx, dx * -cu)), ty = L.mv && L.z > 200 ? p.y : p.y + Math.max(-my, Math.min(my, (dy + up) * -cu));
-  const ck = sm(L.st === 'enter' ? 1.7 : 4.2); L.cam.x += (tx - L.cam.x) * ck; L.cam.y += (ty - L.cam.y) * ck; camera.x = L.cam.x; camera.y = L.cam.y;
+  const ck = sm(L.st === 'enter' ? 1.7 : 4.2); L.cam.x += (tx - L.cam.x) * ck; L.cam.y += (ty - L.cam.y) * ck; camera.x = L.cam.x; camera.y = L.cam.y - L.dip;
 }
 function lordDrip() { const L = Lord, s = Math.random() < 0.5 ? -1 : 1, w = LB.R * L.scale; if (L.z > 10 || L.drops.length > 14) return; L.drops.push({ x: L.x + s * w * (0.5 + Math.random() * 0.62), y: L.y + w * (-0.2 + Math.random() * 0.4), v: 0, t: 0, end: L.y + w * 0.62 + Math.random() * 14, r: 3 + Math.random() * 4 }); }
+// Gewicht: jeder Aufprall drückt das Bild nach unten und bebt zweimal nach; im Graben wackelt nie etwas
+function lordQuake(x, y, a) {
+  const L = Lord; if (prefersReducedMotion) { legShake(x, y, Math.min(a, 4)); return; } legShake(x, y, a * 1.3); if (stageOf().id === 'graben') return;
+  L.dipV += Math.min(26, a) * 13; if (a >= 12) L.quakes.push({ x: x, y: y, a: a * 0.5, t: 0.26 }, { x: x, y: y, a: a * 0.28, t: 0.55 }); if (a >= 16) L.quakes.push({ x: x, y: y, a: 0, t: 0.1 });
+}
+function lordScar(x, y, r) { Lord.scars.push({ x: x, y: y, r: r, t: 0, seed: Lord.at }); if (Lord.scars.length > 3) Lord.scars.shift(); }
+function lordHeave(v, c, s, dt) {                   // er gleitet nicht, er wuchtet sich voran: ziehen, aufsetzen, Pause (im Mittel gleich schnell)
+  const L = Lord, u = L.hv % 1, k = Math.sin(Math.PI * u); L.hv += dt / 1.3; L.x += c * v * 2 * k * k * dt; L.y += s * v * 2 * k * k * dt;
+  if (u < 0.12) L.rollV += L.hs * 0.9 * dt / 0.156; if (L.hv % 1 >= u || v < 14) return;
+  L.hs = -L.hs; L.sqV += 1.5; lordSfx('step', 0, L.x); lordQuake(L.x, L.y, 5); lordSplash(L.x, L.y, 0.4);
+}
 function lordSplash(x, y, k) {
   const n = Math.round((prefersReducedMotion ? 8 : 30) * k * QUAL[GFX.ql].fx), b = y + LB.R * 0.5;
-  for (let i = 0; i < n; i++) { const a = Math.random() * 6.2832, v = (90 + Math.random() * 230) * Math.sqrt(k); particles.push({ x: x + Math.cos(a) * 120, y: b + Math.sin(a) * 46, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5 - 170 - Math.random() * 190 * k, g: 520, life: 0.7 + Math.random() * 0.5, maxLife: 1.2, color: i % 3 ? '#9fd8ea' : '#7d6a80', r: 2 + Math.random() * 4 }); }
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.2832, v = (90 + Math.random() * 230) * Math.sqrt(k); particles.push({ x: x + Math.cos(a) * 120, y: b + Math.sin(a) * 46, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5 - 170 - Math.random() * 190 * k, g: 520, life: 0.7 + Math.random() * 0.5, maxLife: 1.2, color: i % 3 ? '#9fd8ea' : Lord && Lord.red ? '#7d6a80' : '#f2b8cc', r: 2 + Math.random() * 4 }); }
   particles.push({ isRing: true, x: x, y: b - 60, r: 120, grow: 130 * k, color: '90,150,180', life: 0.4, maxLife: 0.4 });
+  if (k < 1.4) return; Lord.surge.push({ x: x, y: y, t: 0, k: k, seed: Lord.at }); if (Lord.surge.length > 2) Lord.surge.shift(); particles.push({ isRing: true, x: x, y: b - 60, r: 150, grow: 230 * k, color: '150,205,230', life: 0.8, maxLife: 0.8 });      // schwere Wassersäulen rundum
+  for (let i = 0; i < n * 0.6; i++) { const a = Math.random() * 6.2832; particles.push({ x: x + Math.cos(a) * 165, y: b + Math.sin(a) * 60, vx: Math.cos(a) * 70 + (Math.random() - 0.5) * 60, vy: -330 - Math.random() * 330, g: 900, life: 0.95, maxLife: 0.95, color: i % 3 ? '#7fb9cf' : '#d8f4ff', r: 5 + Math.random() * 6 }); }
 }
 
 // ---------- Klang (Runde 2): Musik und Geräusche werden beim Auftritt in einem Worker ausgerechnet, nichts davon liegt als Datei bei ----------
@@ -25756,9 +25773,17 @@ function lordSound(SR) {
     blobi: [2.4, 0.9, function(b){ add(b, env(throat(1.9, function(u){ return 47 + 5 * Math.sin(u * 11); }, { rough: 0.8, sub: 0.7, air: 1.8, form: mouth(0.85, function(u){ return 0.5 + 0.5 * Math.sin(u * 16); }) }), ar(0.5, 0.9, 1)), 0, 0.7); [0, 0.5].forEach(function(t){ hit(b, t, 0.09, 0, 700, 0.7, 0.5); water(b, t, 0.2, 14, 160, 700, 0.3); }); }],
     scare: [2.4, 0.6, function(b){ boom(b, 0, 60, 1, 1); for (let i = 0; i < 7; i++) add(b, env(throat(1.3, function(u){ return (300 + 171 * i) * (1.12 - 0.35 * u + 0.05 * Math.sin(u * 70 + i)); }, { rough: 0.5, sub: 0.3, air: 0.9, form: mouth(1.05 + 0.09 * i, function(){ return 1; }), drive: 3 }), ar(0.006, 0.45, 0.8)), 0, 0.3); hit(b, 0, 0.9, 2, 1800, 0.7, 0.4); }]
   };
+  FX.step = [1.5, 0.5, function(b){ boom(b, 0, 50, 0.8, 1); hit(b, 0, 0.22, 0, 260, 0.8, 0.8); const x = noi(mk(0.75), 1); fil(x, 0, function(u){ return 420 - 260 * u; }, 1.1); env(x, function(t){ return Math.min(1, t * 12) * Math.max(0, 1 - t / 0.75) * (0.6 + 0.4 * Math.sin(t * 43)); }); add(b, x, 0.06, 0.55); water(b, 0.05, 0.7, 26, 60, 420, 0.2); }];
+  FX.quake = [3.2, 0.6, function(b){ const x = noi(mk(3.1), 1); fil(x, 0, function(u){ return 150 - 70 * u; }, 0.9); norm(x, 1); env(x, function(t){ return Math.min(1, t * 9) * Math.pow(Math.max(0, 1 - t / 3.1), 1.4) * (0.65 + 0.35 * Math.sin(t * 31 + 3 * Math.sin(t * 7))); }); add(b, x, 0, 1); crack(b, 0.05, 2, 60, 110, 620, 0.35); sin(b, 0, function(t){ return 37 - 4 * t; }, 0.7, ex(2.4, 0.05)); }];
+  // Gewicht: [Tonhöhe, Unterbass in Hz, dessen Länge, dessen Stärke]
+  const HEFT = { thud: [0.8, 35, 1.8, 0.8], rise: [0.82, 31, 2.4, 0.4], inhale: [0.84], breath: [0.78], chomp: [0.76, 43, 0.9, 0.9], grunt: [0.74, 38, 0.7, 0.5], leap: [0.76, 42, 1, 0.9], slam: [0.78, 34, 2.4, 1], gurgle: [0.8], tide: [0.8, 38, 1.3, 0.7], burp: [0.8], sag: [0.84], ha: [0.8, 46, 0.4, 0.6], clang: [0.74, 40, 1.3, 0.8], servo: [0.76], harp: [0.84, 45, 0.6, 0.6], splat: [0.84], horn: [1, 37, 1.2, 0.4], drop: [0.8, 44, 0.6, 0.5], heart: [0.86], roar: [0.84, 33, 2.8, 0.6], boom: [0.8, 34, 2.2, 0.8], crash: [0.8, 31, 3, 0.9], grind: [0.8], tile: [0.84, 40, 1, 0.6], dash: [0.84], step: [1, 36, 0.9, 0.6], quake: [1] };
+  function heft(b, H) {
+    const r = H[0], n = Math.floor((b.length - 2) / r), y = new A(n); for (let i = 0; i < n; i++) { const p = i * r, k = p | 0; y[i] = b[k] + (b[k + 1] - b[k]) * (p - k); } norm(y, 1);
+    const c = y.slice(); fil(c, 0, 150, 0.7); add(y, c, 0, 0.7); if (H[1]) { const s = mk(Math.min(H[2], n / SR)); sin(s, 0, function(t){ return H[1] * (1 + 1.3 * Math.exp(-t * 17)); }, 1, ex(H[2], 0.003)); for (let i = 0; i < s.length; i++) s[i] = Math.tanh(s[i] * 5) * Math.min(1, Math.abs(s[i]) * 6); add(y, s, 0, H[3]); } return y;
+  }
   Object.defineProperty(FX, 'grindDry', { value: function(){ const b = mk(1); FX.grind[2](b); return env(b, ar(0.05, 0.85, 0.12)); } });
   function fx(name) {
-    const S = FX[name]; sd = 7 + name.length * 977 + name.charCodeAt(0) * 131 + name.charCodeAt(1) * 17; const tail = 0.5 + 1.6 * S[1], b = mk(S[0] + tail); S[2](b); fil(b, 2, 24, 0.7); norm(b, 1); for (let i = 0; i < b.length; i++) b[i] = Math.tanh(b[i] * 1.7);      // etwas Druck, wie auf Band
+    const S = FX[name], H = HEFT[name]; sd = 7 + name.length * 977 + name.charCodeAt(0) * 131 + name.charCodeAt(1) * 17; const tail = 0.5 + 1.6 * S[1]; let b = mk(S[0] + tail); S[2](b); if (H) b = heft(b, H); fil(b, 2, 24, 0.7); norm(b, 1); for (let i = 0; i < b.length; i++) b[i] = Math.tanh(b[i] * (H ? H[1] ? 3.2 : 2.3 : 1.7));      // etwas Druck, wie auf Band
     const L = b.slice(), Q = b.slice(); verb(L, Q, b, b, 1 + 1.9 * S[1], 3200, 0.1 + 0.42 * S[1]); let m = 0, e = L.length; for (let i = 0; i < e; i++) m = Math.max(m, Math.abs(L[i]), Math.abs(Q[i])); while (e > 99 && Math.abs(L[e - 1]) + Math.abs(Q[e - 1]) < m * 0.0025) e--;
     const f = Math.min(e, Math.floor(0.03 * SR)); for (let i = 0; i < e; i++) { const g = 0.95 / m * Math.min(1, (e - i) / f); L[i] *= g; Q[i] *= g; } return { L: L.slice(0, e), R: Q.slice(0, e) };
   }
@@ -25914,9 +25939,9 @@ let lordAud = null;
 // welcher Satz jetzt gehört wird: in den Auftritten der dazugehörige, auch wenn der Testlink erst in einer späteren Phase zu kämpfen beginnt
 function lordTune(L) { const k = { enter: L.quick ? undefined : 0, suit: 1, dark: 2, end: 2 }[L.st]; return k === undefined ? Math.min(2, L.n) : k; }
 // was jede Phase braucht; die nächste Phase wird während der laufenden vorbereitet
-const LORD_SET = ['hush thud eyes slam rise organ inhale chomp grunt leap gurgle tide breath burp sag ha', 'clang power servo harp zap toot splat stab horn drop', 'die heart roar lights rip toss slice boom fall crash fire glitch tile ping grind crack glass steel dash tower baby soap blobi scare'].map(function(s){ return s.split(' '); });
-const LORD_VOL = { hush: 0.7, thud: 0.75, organ: 0.6, roar: 0.95, slam: 0.95, crash: 0.95, boom: 0.85, clang: 0.7, heart: 0.8, glass: 0.75, inhale: 0.6, rise: 0.6, fall: 0.55, grind: 0.55, fire: 0.45, toss: 0.3, servo: 0.3, ping: 0.32, glitch: 0.3, drop: 0.4, toot: 0.4, breath: 0.45, horn: 0.5, scare: 0.9, blobi: 0.6, baby: 0.3, soap: 0.35, tower: 0.6, steel: 0.45 };
-const LORD_RATE = { clang: [1, 1.12, 1.19, 1.06, 1.06, 0.84], toot: [1, 1.122, 1.189, 1.335], ha: [1, 0.94, 1, 0.88, 0.8, 0.7], toss: [1, 1.1, 1.2, 0.92], crack: [1.12, 1, 0.86] }, LORD_DUCK = { roar: 1.5, organ: 1, slam: 0.5, crash: 1, glass: 0.9, boom: 0.4, scare: 1.2 };
+const LORD_SET = ['hush thud eyes slam rise organ inhale chomp grunt leap gurgle tide breath burp sag ha step quake', 'clang power servo harp zap toot splat stab horn drop', 'die heart roar lights rip toss slice boom fall crash fire glitch tile ping grind crack glass steel dash tower baby soap blobi scare'].map(function(s){ return s.split(' '); });
+const LORD_VOL = { step: 0.55, quake: 0.7, chomp: 0.75, grunt: 0.65, leap: 0.7, tide: 0.7, ha: 0.65, harp: 0.6, hush: 0.7, thud: 0.9, organ: 0.6, roar: 0.95, slam: 1, crash: 1, boom: 0.9, clang: 0.8, heart: 0.9, glass: 0.75, inhale: 0.6, rise: 0.6, fall: 0.55, grind: 0.55, fire: 0.45, toss: 0.3, servo: 0.3, ping: 0.32, glitch: 0.3, drop: 0.4, toot: 0.4, breath: 0.45, horn: 0.5, scare: 0.9, blobi: 0.6, baby: 0.3, soap: 0.35, tower: 0.6, steel: 0.45 };
+const LORD_RATE = { clang: [1, 1.12, 1.19, 1.06, 1.06, 0.84], toot: [1, 1.122, 1.189, 1.335], ha: [1, 0.94, 1, 0.88, 0.8, 0.7], toss: [1, 1.1, 1.2, 0.92], crack: [1.12, 1, 0.86] }, LORD_DUCK = { step: 0.12, thud: 0.5, chomp: 0.35, clang: 0.3, leap: 0.25, roar: 1.8, organ: 1, slam: 0.9, crash: 1.3, glass: 0.9, boom: 0.4, scare: 1.2 };
 // Die Musik: aufgenommenes Orchester, fertig abgemischt neben der Seite (lord/1-3.mp3, gebaut mit lite/tools/lord_score). Kommt sie nicht (Datei von der Platte, kein Netz), rechnet der Worker die einfache Fassung
 const LORD_FILE = [{ v: '451c05db', at: 9, loop: [11.85714, 114.71429] }, { v: '3df06a2c', at: 6.2, loop: [9.53333, 109.53333] }, { v: '99606efc', at: 7.6, end: 74.578, loop: [10.3907, 127.60023] }];      // end: Takt 49, das Thema aus allen Kehlen. Damit beginnt Phase 4
 function lordFrom(e) { return Lord.n > 2 && e.end && Lord.st !== 'dark' ? e.end : e.at; }
@@ -26000,7 +26025,7 @@ const LORD_OUT = [[0.02, -1.06], [0.40, -1.02], [0.70, -0.88], [0.97, -0.62], [1
 function lordFold(g, P, w, a) {                     // eine Hautfalte: dunkle Kerbe, darunter ein nasser Lichtrand
   g.beginPath(); orgSmooth(g, P, false); g.strokeStyle = 'rgba(54,12,48,' + a + ')'; g.lineWidth = w; g.stroke();
   g.strokeStyle = 'rgba(70,18,58,' + a * 0.4 + ')'; g.lineWidth = w * 2.6; g.stroke();
-  g.save(); g.translate(0, w * 1.15); g.beginPath(); orgSmooth(g, P, false); g.strokeStyle = 'rgba(190,175,190,' + a * 0.4 + ')'; g.lineWidth = w * 0.7; g.stroke(); g.restore();
+  g.save(); g.translate(0, w * 1.15); g.beginPath(); orgSmooth(g, P, false); g.strokeStyle = 'rgba(255,214,222,' + a * 0.5 + ')'; g.lineWidth = w * 0.7; g.stroke(); g.restore();
 }
 function lordGold(g, x, y0, y1) { const q = g.createLinearGradient(x - 0.12, y0, x + 0.16, y1); q.addColorStop(0, '#fff3c4'); q.addColorStop(0.28, '#eebd57'); q.addColorStop(0.62, '#a56a26'); q.addColorStop(1, '#3d2012'); return q; }
 function lordRivet(g, x, y, r) { g.fillStyle = '#0a0612'; g.beginPath(); g.arc(x, y, r * 1.25, 0, 6.2832); g.fill(); g.fillStyle = '#c9a25a'; g.beginPath(); g.arc(x, y, r * 0.9, 0, 6.2832); g.fill(); g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.35, 0, 6.2832); g.fill(); }
@@ -26061,56 +26086,56 @@ const LORD_PAINT = {
   body: function(g) {
     const sh = function(){ g.beginPath(); orgSmooth(g, LORD_OUT, true); };
     // Schwanz wie beim Blobi, nur zerfetzt (sieht man, wenn er springt)
-    g.fillStyle = '#33203a'; g.strokeStyle = '#150a1a'; g.lineWidth = 0.05; g.beginPath(); g.moveTo(-0.16, 1.28); g.quadraticCurveTo(-0.5, 1.5, -0.46, 1.76); g.lineTo(-0.27, 1.66); g.lineTo(-0.12, 1.78); g.lineTo(0.04, 1.64); g.lineTo(0.2, 1.77); g.lineTo(0.42, 1.68); g.quadraticCurveTo(0.42, 1.44, 0.14, 1.28); g.closePath(); g.fill(); g.stroke(); g.beginPath(); [[-0.38, 1.66], [-0.27, 1.62], [-0.11, 1.72], [0.04, 1.6], [0.19, 1.71], [0.34, 1.64]].forEach(function(p){ g.moveTo(p[0] * 0.3, 1.3); g.quadraticCurveTo(p[0] * 0.7, 1.45, p[0], p[1]); }); g.strokeStyle = 'rgba(170,140,165,0.3)'; g.lineWidth = 0.022; g.stroke();
+    g.fillStyle = '#8d3f66'; g.strokeStyle = '#3f1236'; g.lineWidth = 0.05; g.beginPath(); g.moveTo(-0.16, 1.28); g.quadraticCurveTo(-0.5, 1.5, -0.46, 1.76); g.lineTo(-0.27, 1.66); g.lineTo(-0.12, 1.78); g.lineTo(0.04, 1.64); g.lineTo(0.2, 1.77); g.lineTo(0.42, 1.68); g.quadraticCurveTo(0.42, 1.44, 0.14, 1.28); g.closePath(); g.fill(); g.stroke(); g.beginPath(); [[-0.38, 1.66], [-0.27, 1.62], [-0.11, 1.72], [0.04, 1.6], [0.19, 1.71], [0.34, 1.64]].forEach(function(p){ g.moveTo(p[0] * 0.3, 1.3); g.quadraticCurveTo(p[0] * 0.7, 1.45, p[0], p[1]); }); g.strokeStyle = 'rgba(255,190,214,0.5)'; g.lineWidth = 0.022; g.stroke();
     sh(); let q = g.createRadialGradient(-0.12, -0.72, 0.1, 0, 0.25, 1.62);
-    q.addColorStop(0, '#b5a3ab'); q.addColorStop(0.24, '#8d7484'); q.addColorStop(0.5, '#614862'); q.addColorStop(0.75, '#362342'); q.addColorStop(1, '#120a1e'); g.fillStyle = q; g.fill();
+    q.addColorStop(0, '#fbd9d8'); q.addColorStop(0.24, '#eeb0b8'); q.addColorStop(0.5, '#d17f98'); q.addColorStop(0.75, '#8f4470'); q.addColorStop(1, '#3a1746'); g.fillStyle = q; g.fill();
     g.save(); sh(); g.clip();
-    orgSpots(g, 11, 16, 0, 0.1, 1.1, 1.1, 0.05, 0.2, '120,40,92', 0.07, 0.2); orgSpots(g, 47, 13, 0, -0.1, 1.0, 0.9, 0.03, 0.13, '200,190,196', 0.05, 0.12); orgSpots(g, 91, 46, 0, 0.05, 1.12, 1.15, 0.008, 0.02, '92,24,66', 0.25, 0.5);
+    orgSpots(g, 11, 16, 0, 0.1, 1.1, 1.1, 0.05, 0.2, '120,40,92', 0.07, 0.2); orgSpots(g, 47, 13, 0, -0.1, 1.0, 0.9, 0.03, 0.13, '255,226,214', 0.08, 0.2); orgSpots(g, 91, 46, 0, 0.05, 1.12, 1.15, 0.008, 0.02, '92,24,66', 0.25, 0.5);
     g.beginPath(); [[-0.98, -0.72, 0.7], [0.96, -0.74, 2.4], [-1.18, 0.5, -0.3], [1.18, 0.55, 3.4], [-0.72, 1.2, -1.2], [0.66, 1.2, -1.9], [0.3, -1, 1.9]].forEach(function(v, i){ orgVeins(g, v[0], v[1], v[2], 0.26, 3, 5 + i * 4.3, 0.75); });
     g.strokeStyle = 'rgba(92,40,132,0.34)'; g.lineWidth = 0.022; g.stroke(); g.strokeStyle = 'rgba(150,130,230,0.2)'; g.lineWidth = 0.009; g.stroke();
     // Falten: Stirn, Tränensäcke, Wangen, Kinn – alles hängt
     lordFold(g, [[-0.42, -0.72], [-0.15, -0.79], [0.14, -0.77], [0.44, -0.7]], 0.02, 0.4); lordFold(g, [[-0.34, -0.6], [-0.1, -0.655], [0.12, -0.64], [0.36, -0.575]], 0.017, 0.34);
     for (const s of [-1, 1]) {
-      q = g.createRadialGradient(s * 0.68, -0.38, 0.12, s * 0.68, -0.32, 0.46); q.addColorStop(0, 'rgba(6,1,12,0.96)'); q.addColorStop(1, 'rgba(6,1,12,0)'); g.fillStyle = q; g.fillRect(s * 0.68 - 0.5, -0.9, 1, 1.1);   // eingefallene Augenhöhle
+      q = g.createRadialGradient(s * 0.68, -0.38, 0.12, s * 0.68, -0.32, 0.46); q.addColorStop(0, 'rgba(70,14,62,0.75)'); q.addColorStop(1, 'rgba(70,14,62,0)'); g.fillStyle = q; g.fillRect(s * 0.68 - 0.5, -0.9, 1, 1.1);   // eingefallene Augenhöhle
       lordFold(g, [[s * 0.4, -0.2], [s * 0.55, -0.04], [s * 0.77, 0.01], [s * 0.98, -0.12]], 0.028, 0.55); lordFold(g, [[s * 0.42, -0.08], [s * 0.6, 0.1], [s * 0.8, 0.14], [s * 0.99, 0.02]], 0.022, 0.42);
       lordFold(g, [[s * 0.3, 0.16], [s * 0.56, 0.32], [s * 0.8, 0.6], [s * 0.86, 0.94]], 0.036, 0.52); lordFold(g, [[s * 0.62, 0.24], [s * 0.94, 0.42], [s * 1.07, 0.7], [s * 1.0, 0.96]], 0.026, 0.4);
       lordFold(g, [[s * 0.2, 1.02], [s * 0.44, 1.12], [s * 0.7, 1.06]], 0.024, 0.34); lordFold(g, [[s * 0.1, 0.86], [s * 0.4, 0.97], [s * 0.74, 0.88]], 0.02, 0.28);
     }
     // Warzen und zwei Seepocken: uralt
-    [[-0.86, 0.3, 0.05], [-0.78, 0.4, 0.03], [0.9, 0.26, 0.042], [0.5, -0.86, 0.035], [-0.52, -0.84, 0.045], [1.04, 0.62, 0.05], [-1.06, 0.72, 0.04], [0.2, -0.88, 0.026], [-0.93, 0.9, 0.055]].forEach(function(w){ const x = w[0], y = w[1], r = w[2], k = g.createRadialGradient(x - r * 0.4, y - r * 0.5, r * 0.1, x, y, r); k.addColorStop(0, '#9c8895'); k.addColorStop(0.5, '#634861'); k.addColorStop(1, '#271531'); g.fillStyle = k; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); });
+    [[-0.86, 0.3, 0.05], [-0.78, 0.4, 0.03], [0.9, 0.26, 0.042], [0.5, -0.86, 0.035], [-0.52, -0.84, 0.045], [1.04, 0.62, 0.05], [-1.06, 0.72, 0.04], [0.2, -0.88, 0.026], [-0.93, 0.9, 0.055]].forEach(function(w){ const x = w[0], y = w[1], r = w[2], k = g.createRadialGradient(x - r * 0.4, y - r * 0.5, r * 0.1, x, y, r); k.addColorStop(0, '#ffdcd8'); k.addColorStop(0.5, '#c56f8c'); k.addColorStop(1, '#6b2652'); g.fillStyle = k; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); });
     [[0.86, -0.02, 0.07], [-1.0, 0.16, 0.06], [0.95, 0.08, 0.045]].forEach(function(w){ g.fillStyle = '#cfc6b4'; g.strokeStyle = 'rgba(60,40,50,0.8)'; g.lineWidth = 0.012; g.beginPath(); g.ellipse(w[0], w[1], w[2], w[2] * 0.82, 0, 0, 6.2832); g.fill(); g.stroke(); g.fillStyle = '#2a1626'; g.beginPath(); g.ellipse(w[0], w[1] - w[2] * 0.1, w[2] * 0.45, w[2] * 0.34, 0, 0, 6.2832); g.fill(); g.beginPath(); for (let i = 0; i < 7; i++) { const a = i * 0.9; g.moveTo(w[0] + Math.cos(a) * w[2] * 0.5, w[1] + Math.sin(a) * w[2] * 0.4); g.lineTo(w[0] + Math.cos(a) * w[2] * 0.95, w[1] + Math.sin(a) * w[2] * 0.78); } g.stroke(); });
     // unten versinkt er im Dunkeln, oben liegt kaltes Licht
     q = g.createLinearGradient(0, 0.55, 0, 1.45); q.addColorStop(0, 'rgba(18,4,34,0)'); q.addColorStop(1, 'rgba(12,2,28,0.78)'); g.fillStyle = q; g.fillRect(-1.5, 0.5, 3, 1.2);
-    bossGloss(g, -0.2, -0.86, 0.6, 0.2, '200,225,235'); bossGloss(g, -0.86, 0.3, 0.4, 0.09, '220,225,235'); bossGloss(g, 0.9, 0.36, 0.36, 0.07, '220,225,235');
-    g.save(); g.translate(0.012, 0.035); g.beginPath(); orgSmooth(g, LORD_OUT, true); q = g.createLinearGradient(0, -1.1, 0, 0.75); q.addColorStop(0, 'rgba(150,200,220,0.6)'); q.addColorStop(0.6, 'rgba(90,150,190,0.25)'); q.addColorStop(1, 'rgba(120,190,255,0)'); g.strokeStyle = q; g.lineWidth = 0.085; g.stroke(); g.restore();
-    g.fillStyle = 'rgba(230,240,245,0.22)'; [[-0.34, -0.93, 0.1, 0.022, -0.2], [-0.12, -0.965, 0.045, 0.016, 0], [-0.99, 0.32, 0.02, 0.075, 0.3], [1.05, 0.44, 0.016, 0.06, -0.3], [0.82, -0.66, 0.05, 0.016, 0.7]].forEach(function(e){ g.beginPath(); g.ellipse(e[0], e[1], e[2], e[3], e[4], 0, 6.2832); g.fill(); });
-    g.restore(); sh(); g.strokeStyle = '#150a1a'; g.lineWidth = 0.05; g.stroke();
+    bossGloss(g, -0.2, -0.86, 0.66, 0.42, '226,250,255'); bossGloss(g, -0.86, 0.3, 0.42, 0.26, '255,240,244'); bossGloss(g, 0.9, 0.36, 0.38, 0.2, '255,236,244');
+    g.save(); g.translate(0.012, 0.035); g.beginPath(); orgSmooth(g, LORD_OUT, true); q = g.createLinearGradient(0, -1.1, 0, 0.75); q.addColorStop(0, 'rgba(186,244,255,0.95)'); q.addColorStop(0.6, 'rgba(120,205,255,0.4)'); q.addColorStop(1, 'rgba(120,190,255,0)'); g.strokeStyle = q; g.lineWidth = 0.085; g.stroke(); g.restore();
+    g.fillStyle = 'rgba(255,255,255,0.75)'; [[-0.34, -0.93, 0.1, 0.022, -0.2], [-0.12, -0.965, 0.045, 0.016, 0], [-0.99, 0.32, 0.02, 0.075, 0.3], [1.05, 0.44, 0.016, 0.06, -0.3], [0.82, -0.66, 0.05, 0.016, 0.7]].forEach(function(e){ g.beginPath(); g.ellipse(e[0], e[1], e[2], e[3], e[4], 0, 6.2832); g.fill(); });
+    g.restore(); sh(); g.strokeStyle = '#3f1236'; g.lineWidth = 0.05; g.stroke();
   },
   mantle: function(g) {                             // ein zerrissener Flossen-Kragen wie der Mantel eines Königs
     const n = 19, tip = function(i){ const a = Math.PI * (1.12 - (i / (n - 1)) * 1.24), l = 1.52 + 0.34 * Math.sin(i / (n - 1) * Math.PI) + 0.2 * (bhash(i * 3.3) - 0.5); return [Math.cos(a) * l * 1.12, 0.12 - Math.sin(a) * l]; };
     g.beginPath(); g.moveTo(0, 0.9);
     for (let i = 0; i < n; i++) { const p = tip(i); if (!i) g.lineTo(p[0], p[1]); else { const o = tip(i - 1), k = 0.74 + 0.12 * bhash(i * 7.7), mx = (o[0] + p[0]) / 2 * k, my = (o[1] + p[1]) / 2 * k + 0.02; g.quadraticCurveTo(mx * 1.02 + o[0] * 0.02, my, mx, my + 0.02); g.quadraticCurveTo((mx + p[0]) / 2, (my + p[1]) / 2 + 0.03, p[0], p[1]); } }
-    g.closePath(); let q = g.createRadialGradient(0, 0.1, 0.5, 0, 0.1, 2); q.addColorStop(0, 'rgba(12,4,18,0.98)'); q.addColorStop(0.5, 'rgba(30,12,40,0.96)'); q.addColorStop(0.78, 'rgba(56,28,64,0.92)'); q.addColorStop(1, 'rgba(98,60,94,0.8)'); g.fillStyle = q; g.fill();
+    g.closePath(); let q = g.createRadialGradient(0, 0.1, 0.5, 0, 0.1, 2); q.addColorStop(0, 'rgba(38,8,48,0.98)'); q.addColorStop(0.5, 'rgba(92,24,92,0.95)'); q.addColorStop(0.78, 'rgba(176,58,124,0.88)'); q.addColorStop(1, 'rgba(255,150,190,0.72)'); g.fillStyle = q; g.fill();
     g.strokeStyle = 'rgba(44,8,46,0.95)'; g.lineWidth = 0.035; g.stroke();
-    g.save(); g.clip(); for (let r = 0.9; r < 1.8; r += 0.17) { g.beginPath(); g.ellipse(0, 0.12, r * 1.12, r, 0, Math.PI, 6.2832); g.strokeStyle = 'rgba(150,115,150,' + (0.1 + 0.07 * (r - 0.9)) + ')'; g.lineWidth = 0.03; g.stroke(); }
+    g.save(); g.clip(); for (let r = 0.9; r < 1.8; r += 0.17) { g.beginPath(); g.ellipse(0, 0.12, r * 1.12, r, 0, Math.PI, 6.2832); g.strokeStyle = 'rgba(255,170,215,' + (0.1 + 0.07 * (r - 0.9)) + ')'; g.lineWidth = 0.03; g.stroke(); }
     orgSpots(g, 21, 30, 0, -0.6, 1.8, 1.1, 0.02, 0.07, '20,4,34', 0.35, 0.7); orgSpots(g, 63, 26, 0, -0.7, 1.8, 1, 0.012, 0.03, '150,240,255', 0.35, 0.85); g.restore();
-    for (let i = 0; i < n; i++) { const p = tip(i), bx = p[0] * 0.28, by = 0.12 + (p[1] - 0.12) * 0.28, cx = (bx + p[0]) / 2 + p[1] * 0.05, cy = (by + p[1]) / 2; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(cx, cy, p[0] * 1.05, p[1] * 1.05); g.strokeStyle = '#12061a'; g.lineWidth = 0.07; g.stroke(); q = g.createLinearGradient(bx, by, p[0], p[1]); q.addColorStop(0, '#2f1838'); q.addColorStop(1, '#9c8199'); g.strokeStyle = q; g.lineWidth = 0.036; g.stroke(); if (i % 2) { bossGloss(g, p[0] * 1.04, p[1] * 1.04, 0.11, 0.35, '140,220,235'); g.fillStyle = '#e6fdff'; g.beginPath(); g.arc(p[0] * 1.04, p[1] * 1.04, 0.026, 0, 6.2832); g.fill(); } }
+    for (let i = 0; i < n; i++) { const p = tip(i), bx = p[0] * 0.28, by = 0.12 + (p[1] - 0.12) * 0.28, cx = (bx + p[0]) / 2 + p[1] * 0.05, cy = (by + p[1]) / 2; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(cx, cy, p[0] * 1.05, p[1] * 1.05); g.strokeStyle = '#3a0c3e'; g.lineWidth = 0.07; g.stroke(); q = g.createLinearGradient(bx, by, p[0], p[1]); q.addColorStop(0, '#7b2a68'); q.addColorStop(1, '#ffc4d6'); g.strokeStyle = q; g.lineWidth = 0.036; g.stroke(); if (i % 2) { bossGloss(g, p[0] * 1.04, p[1] * 1.04, 0.13, 0.7, '140,240,255'); g.fillStyle = '#e6fdff'; g.beginPath(); g.arc(p[0] * 1.04, p[1] * 1.04, 0.026, 0, 6.2832); g.fill(); } }
   },
   fin: function(g) {                                // Seitenflosse wie beim Blobi: rosa, dicker dunkler Rand, Strahlen, ein Riss
     g.beginPath(); g.moveTo(0, -0.1); g.quadraticCurveTo(0.42, -0.58, 0.9, -0.42); g.quadraticCurveTo(1.02, -0.3, 0.86, -0.2); g.quadraticCurveTo(1.06, -0.1, 0.98, 0.06); g.lineTo(0.72, 0.03); g.quadraticCurveTo(0.98, 0.18, 0.84, 0.34); g.quadraticCurveTo(0.7, 0.42, 0.62, 0.3); g.quadraticCurveTo(0.58, 0.56, 0.4, 0.5); g.quadraticCurveTo(0.1, 0.42, 0, 0.18); g.closePath();
-    const q = g.createLinearGradient(0, 0, 1, 0); q.addColorStop(0, '#2e1c36'); q.addColorStop(0.5, '#5c455c'); q.addColorStop(1, '#8b7487'); g.fillStyle = q; g.fill(); g.strokeStyle = '#150a1a'; g.lineWidth = 0.045; g.stroke();
-    g.beginPath(); [[0.82, -0.36], [0.84, -0.12], [0.7, 0.02], [0.74, 0.28], [0.44, 0.4]].forEach(function(p){ g.moveTo(0.08, 0.03); g.quadraticCurveTo(p[0] * 0.5, p[1] * 0.35, p[0], p[1]); }); g.strokeStyle = 'rgba(20,8,26,0.7)'; g.lineWidth = 0.024; g.stroke();
-    bossGloss(g, 0.5, -0.28, 0.3, 0.12, '210,235,245');
+    const q = g.createLinearGradient(0, 0, 1, 0); q.addColorStop(0, '#a2476f'); q.addColorStop(0.5, '#dd8ea6'); q.addColorStop(1, '#ffd2d8'); g.fillStyle = q; g.fill(); g.strokeStyle = '#3f1236'; g.lineWidth = 0.045; g.stroke();
+    g.beginPath(); [[0.82, -0.36], [0.84, -0.12], [0.7, 0.02], [0.74, 0.28], [0.44, 0.4]].forEach(function(p){ g.moveTo(0.08, 0.03); g.quadraticCurveTo(p[0] * 0.5, p[1] * 0.35, p[0], p[1]); }); g.strokeStyle = 'rgba(110,30,80,0.6)'; g.lineWidth = 0.024; g.stroke();
+    bossGloss(g, 0.5, -0.28, 0.3, 0.4, '210,248,255');
   },
   nose: function(g) {                               // die berühmte Hängenase
     const P = [[-0.1, -0.2], [0.1, -0.2], [0.2, -0.06], [0.31, 0.12], [0.33, 0.33], [0.2, 0.5], [0, 0.55], [-0.21, 0.5], [-0.34, 0.32], [-0.31, 0.11], [-0.2, -0.06]], sh = function(){ g.beginPath(); orgSmooth(g, P, true); };
     g.save(); g.translate(0, 0.045); sh(); g.fillStyle = 'rgba(50,8,46,0.42)'; g.fill(); g.restore();
-    sh(); const q = g.createRadialGradient(-0.1, 0.12, 0.03, 0, 0.24, 0.42); q.addColorStop(0, '#9a8793'); q.addColorStop(0.35, '#7c6478'); q.addColorStop(0.75, '#4b3450'); q.addColorStop(1, '#1f1229'); g.fillStyle = q; g.fill();
+    sh(); const q = g.createRadialGradient(-0.1, 0.12, 0.03, 0, 0.24, 0.42); q.addColorStop(0, '#ffe4e0'); q.addColorStop(0.35, '#f0a9b2'); q.addColorStop(0.75, '#c06285'); q.addColorStop(1, '#7d2f5e'); g.fillStyle = q; g.fill();
     g.save(); sh(); g.clip(); g.beginPath(); orgVeins(g, 0.24, 0.2, 2.5, 0.12, 2, 3.3, 0.8); orgVeins(g, -0.26, 0.34, 0.2, 0.1, 2, 8.1, 0.8); g.strokeStyle = 'rgba(190,30,80,0.42)'; g.lineWidth = 0.012; g.stroke(); orgSpots(g, 5, 18, 0, 0.25, 0.28, 0.28, 0.005, 0.014, '100,20,60', 0.3, 0.5); g.restore();
-    const q2 = g.createLinearGradient(0, -0.2, 0, 0.1); q2.addColorStop(0, 'rgba(116,94,112,1)'); q2.addColorStop(1, 'rgba(116,94,112,0)'); g.save(); sh(); g.clip(); g.fillStyle = q2; g.fillRect(-0.4, -0.3, 0.8, 0.4); g.restore();
-    g.beginPath(); orgSmooth(g, [[0.17, -0.06], [0.31, 0.12], [0.33, 0.33], [0.2, 0.5], [0, 0.55], [-0.21, 0.5], [-0.34, 0.32], [-0.31, 0.11], [-0.17, -0.06]], false); g.strokeStyle = 'rgba(20,8,26,0.9)'; g.lineWidth = 0.028; g.stroke();
+    const q2 = g.createLinearGradient(0, -0.2, 0, 0.1); q2.addColorStop(0, 'rgba(238,176,184,1)'); q2.addColorStop(1, 'rgba(238,176,184,0)'); g.save(); sh(); g.clip(); g.fillStyle = q2; g.fillRect(-0.4, -0.3, 0.8, 0.4); g.restore();
+    g.beginPath(); orgSmooth(g, [[0.17, -0.06], [0.31, 0.12], [0.33, 0.33], [0.2, 0.5], [0, 0.55], [-0.21, 0.5], [-0.34, 0.32], [-0.31, 0.11], [-0.17, -0.06]], false); g.strokeStyle = 'rgba(70,16,58,0.85)'; g.lineWidth = 0.028; g.stroke();
     g.fillStyle = 'rgba(48,6,40,0.8)'; g.beginPath(); g.ellipse(-0.13, 0.46, 0.05, 0.024, 0.35, 0, 6.2832); g.ellipse(0.13, 0.46, 0.05, 0.024, -0.35, 0, 6.2832); g.fill();
-    g.fillStyle = 'rgba(225,235,240,0.2)'; g.beginPath(); g.ellipse(-0.13, 0.13, 0.055, 0.03, -0.6, 0, 6.2832); g.fill(); g.beginPath(); g.arc(-0.2, 0.21, 0.014, 0, 6.2832); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.88)'; g.beginPath(); g.ellipse(-0.13, 0.13, 0.055, 0.03, -0.6, 0, 6.2832); g.fill(); g.beginPath(); g.arc(-0.2, 0.21, 0.014, 0, 6.2832); g.fill();
   },
   crown: function(g) {                              // eine Krone aus versunkenem Gold und Koralle, in den Kopf eingewachsen
     const band = function(y, h){ g.beginPath(); g.moveTo(-0.6, y - 0.02); g.quadraticCurveTo(0, y + 0.17, 0.6, y - 0.02); g.lineTo(0.57, y + h - 0.03); g.quadraticCurveTo(0, y + h + 0.18, -0.57, y + h - 0.03); g.closePath(); };
@@ -26120,19 +26145,19 @@ const LORD_PAINT = {
     spike(-0.32, -0.12, 0.5, 0.12, -0.05, true); spike(0.3, -0.12, 0.54, 0.12, 0.04, true); spike(0.02, -0.14, 0.42, 0.12, 0, true);
     spike(-0.5, -0.04, 0.56, 0.12, -0.16); spike(0.5, -0.04, 0.42, 0.12, 0.13); spike(-0.26, 0.03, 0.74, 0.13, -0.05); spike(0.27, 0.03, 0.66, 0.13, 0.06); spike(0, 0.05, 0.98, 0.15, 0.015);
     // Korallenäste, die durch das Gold gewachsen sind
-    g.strokeStyle = '#2a0c18'; g.lineWidth = 0.05; const br = function(){ g.beginPath(); g.moveTo(0.5, -0.1); g.quadraticCurveTo(0.72, -0.24, 0.66, -0.42); g.moveTo(0.66, -0.25); g.quadraticCurveTo(0.8, -0.3, 0.8, -0.42); g.moveTo(-0.52, -0.1); g.quadraticCurveTo(-0.76, -0.16, -0.76, -0.36); g.moveTo(-0.7, -0.2); g.quadraticCurveTo(-0.62, -0.3, -0.64, -0.42); }; br(); g.stroke(); g.strokeStyle = '#6e2030'; g.lineWidth = 0.028; br(); g.stroke();
+    g.strokeStyle = '#7a1f45'; g.lineWidth = 0.05; const br = function(){ g.beginPath(); g.moveTo(0.5, -0.1); g.quadraticCurveTo(0.72, -0.24, 0.66, -0.42); g.moveTo(0.66, -0.25); g.quadraticCurveTo(0.8, -0.3, 0.8, -0.42); g.moveTo(-0.52, -0.1); g.quadraticCurveTo(-0.76, -0.16, -0.76, -0.36); g.moveTo(-0.7, -0.2); g.quadraticCurveTo(-0.62, -0.3, -0.64, -0.42); }; br(); g.stroke(); g.strokeStyle = '#ff7f9d'; g.lineWidth = 0.028; br(); g.stroke();
     band(-0.08, 0.17); g.fillStyle = lordGold(g, 0, -0.1, 0.24); g.fill(); g.strokeStyle = '#2f170c'; g.lineWidth = 0.028; g.stroke();
     g.beginPath(); g.moveTo(-0.58, -0.055); g.quadraticCurveTo(0, 0.13, 0.58, -0.055); g.strokeStyle = 'rgba(255,248,210,0.85)'; g.lineWidth = 0.016; g.stroke();
     orgSpots(g, 33, 9, 0, 0.06, 0.52, 0.07, 0.02, 0.06, '64,160,148', 0.3, 0.6); orgSpots(g, 71, 14, 0, 0.06, 0.52, 0.1, 0.006, 0.014, '40,18,10', 0.5, 0.8);
-    lordGem(g, 0, 0.09, 0.075, '90,235,255'); lordGem(g, -0.27, 0.06, 0.05, '210,24,40'); lordGem(g, 0.27, 0.06, 0.05, '210,24,40'); lordGem(g, -0.48, 0.0, 0.034, '90,235,255'); lordGem(g, 0.48, 0.0, 0.034, '90,235,255');
-    [[0.015, -0.93, 0.07, '200,246,255'], [-0.31, -0.71, 0.05, '220,60,60'], [0.33, -0.63, 0.05, '220,60,60'], [-0.66, -0.6, 0.042, '200,246,255']].forEach(function(p){ lordGem(g, p[0], p[1], p[2], p[3]); });
+    lordGem(g, 0, 0.09, 0.075, '90,235,255'); lordGem(g, -0.27, 0.06, 0.05, '255,90,170'); lordGem(g, 0.27, 0.06, 0.05, '255,90,170'); lordGem(g, -0.48, 0.0, 0.034, '90,235,255'); lordGem(g, 0.48, 0.0, 0.034, '90,235,255');
+    [[0.015, -0.93, 0.07, '200,246,255'], [-0.31, -0.71, 0.05, '255,214,240'], [0.33, -0.63, 0.05, '255,214,240'], [-0.66, -0.6, 0.042, '200,246,255']].forEach(function(p){ lordGem(g, p[0], p[1], p[2], p[3]); });
     // die Haut ist über den Reif gewachsen
-    [[-0.56, 0.1, 0.13], [-0.4, 0.16, 0.12], [-0.2, 0.2, 0.09], [0.16, 0.2, 0.1], [0.38, 0.16, 0.12], [0.56, 0.09, 0.13]].forEach(function(p){ const q = g.createRadialGradient(p[0] - 0.03, p[1] - 0.05, 0.01, p[0], p[1], p[2]); q.addColorStop(0, '#97838f'); q.addColorStop(0.55, '#6f576b'); q.addColorStop(1, 'rgba(84,64,84,0)'); g.fillStyle = q; g.beginPath(); g.ellipse(p[0], p[1], p[2], p[2] * 0.8, 0, 0, 6.2832); g.fill(); g.beginPath(); g.ellipse(p[0], p[1] - 0.01, p[2] * 0.72, p[2] * 0.5, 0, 3.5, 5.9); g.strokeStyle = 'rgba(20,8,26,0.6)'; g.lineWidth = 0.014; g.stroke(); });
+    [[-0.56, 0.1, 0.13], [-0.4, 0.16, 0.12], [-0.2, 0.2, 0.09], [0.16, 0.2, 0.1], [0.38, 0.16, 0.12], [0.56, 0.09, 0.13]].forEach(function(p){ const q = g.createRadialGradient(p[0] - 0.03, p[1] - 0.05, 0.01, p[0], p[1], p[2]); q.addColorStop(0, '#fde2df'); q.addColorStop(0.55, '#eab0b8'); q.addColorStop(1, 'rgba(222,146,166,0)'); g.fillStyle = q; g.beginPath(); g.ellipse(p[0], p[1], p[2], p[2] * 0.8, 0, 0, 6.2832); g.fill(); g.beginPath(); g.ellipse(p[0], p[1] - 0.01, p[2] * 0.72, p[2] * 0.5, 0, 3.5, 5.9); g.strokeStyle = 'rgba(120,40,84,0.5)'; g.lineWidth = 0.014; g.stroke(); });
   },
   eye: function(g) {                                // stumpfer, nasser Augapfel (Iris und Lider kommen lebendig dazu)
-    const q = g.createRadialGradient(-0.06, -0.08, 0.02, 0, 0, 0.31); q.addColorStop(0, '#b9a585'); q.addColorStop(0.5, '#8a6f58'); q.addColorStop(0.82, '#46282c'); q.addColorStop(1, '#12060e'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 0.3, 0, 6.2832); g.fill();
+    const q = g.createRadialGradient(-0.06, -0.08, 0.02, 0, 0, 0.31); q.addColorStop(0, '#fbf6e4'); q.addColorStop(0.5, '#dcd8bd'); q.addColorStop(0.82, '#a9909a'); q.addColorStop(1, '#5b2c50'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 0.3, 0, 6.2832); g.fill();
     g.save(); g.clip(); g.beginPath(); for (let i = 0; i < 11; i++) { const a = i * 0.571 + 0.2; orgVeins(g, Math.cos(a) * 0.31, Math.sin(a) * 0.31, a + 3.14, 0.075, 2, i * 5.7 + 2, 0.7); } g.strokeStyle = 'rgba(196,34,62,0.6)'; g.lineWidth = 0.009; g.stroke(); g.restore();
-    g.beginPath(); g.arc(0, 0, 0.3, 0, 6.2832); g.strokeStyle = '#0c0510'; g.lineWidth = 0.035; g.stroke();
+    g.beginPath(); g.arc(0, 0, 0.3, 0, 6.2832); g.strokeStyle = '#3f1236'; g.lineWidth = 0.035; g.stroke();
   },
   // ---- Exoskelett (Phase 2): dunkler, genieteter Stahl mit versunkenem Gold. Der Rahmen lässt Platz für die Maske aus Phase 3
   organ: function(g) {                              // Orgelpfeifen im Rücken: hieraus kommen Tinte und Speere
@@ -26417,7 +26442,7 @@ function lordCracks() {                             // Risse mit feinen Zweigen,
     return { main: main, twig: twig };
   });
 }
-function lordShift(y) { const L = Lord, k = Math.max(0, Math.min(1, (y + 1.1) / 2.5)); return Math.sin(L.at * 1.5 - y * 1.9) * 0.012 * k + L.sq * Math.sin(L.at * 17 - y * 3) * 0.012 * k; }   // schweres Fleisch: jede Höhe schwingt etwas später
+function lordShift(y) { const L = Lord, k = Math.max(0, Math.min(1, (y + 1.1) / 2.5)); return Math.sin(L.at * 1.2 - y * 1.7) * 0.022 * k + (L.sq * Math.sin(L.at * 8 - y * 2.2) * 0.05 - L.roll * 0.9) * k; }   // schweres Fleisch: rollt langsam nach: jede Höhe schwingt etwas später
 
 function lordCrackDraw(L, red) {                    // red: auf der Maske, Glut statt rosa Licht
   const CR = lordCracks(), t = L.at, hurt = 1 - L.hp / L.maxHp, C = red ? ['255,90,30', '255,150,60', '255,250,220'] : ['255,96,176', '255,130,196', '236,253,255'];
@@ -26435,7 +26460,7 @@ function lordFigure(L, o, md) {
   ctx.save(); ctx.translate(0, 0.12 + sag * 0.3); ctx.scale(0.86 + 0.16 * fl + 0.014 * Math.sin(t * 1.4) - sag * 0.12, 0.84 + 0.2 * fl + 0.018 * Math.sin(t * 1.4 + 1) - sag * 0.34); ctx.rotate(Math.sin(t * 0.9) * 0.018); lordPut('mantle'); ctx.restore();
   lordSuitBack(L);
   // Flossen
-  for (const s of [-1, 1]) { if (L.suit || (L.st === 'suit' && L.t > LS.clamp[1])) break; ctx.save(); ctx.translate(s * (0.98 + lordShift(0.4)), 0.46 + sag * 0.24); ctx.scale(s * 0.92, 0.72); ctx.rotate(0.62 + Math.sin(t * 2.3 + s) * 0.16 - fl * 0.5 + sag * 0.5 - L.sq * 0.7); lordPut('fin'); ctx.restore(); }
+  for (const s of [-1, 1]) { if (L.suit || (L.st === 'suit' && L.t > LS.clamp[1])) break; ctx.save(); ctx.translate(s * (0.98 + lordShift(0.4)), 0.36 + sag * 0.24); ctx.scale(s, 1); ctx.rotate(0.3 + Math.sin(t * 2.3 + s) * 0.16 - fl * 0.5 + sag * 0.5 - L.sq * 0.7); lordPut('fin'); ctx.restore(); }
   // Körper in Streifen: wabert wie Gelee
   const n = ql > 2 ? 12 : 26;
   for (const v of [['body', 1 - L.dk], ['bodyD', L.dk]]) { if (v[1] <= 0) continue; const b = lordPic(v[0]), sh = b.c.height / n; ctx.save(); if (v[0] !== 'body') ctx.globalAlpha *= v[1]; for (let i = 0; i < n; i++) {
@@ -26445,11 +26470,11 @@ function lordFigure(L, o, md) {
   // Bauch: alles, was er je geschluckt hat, leuchtet durch die Haut
   const gl = Math.min(0.85, 0.4 + 0.45 * L.belly) * (1 - sag * 0.65) * (0.86 + 0.14 * Math.sin(t * 2.2)), by = 0.98 - o * 0.05;
   if (L.mk > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  bkHalo(ctx, lordShift(by), by, 0.62, '150,30,50', 0.5 * gl); bkHalo(ctx, lordShift(by) - 0.1, by + 0.02, 0.36, '90,170,190', 0.22 * gl);
+  bkHalo(ctx, lordShift(by), by, 0.62, '255,120,170', 0.5 * gl); bkHalo(ctx, lordShift(by) - 0.1, by + 0.02, 0.36, '120,230,255', 0.42 * gl);
   if (ql < 4) for (let i = 0; i < 7; i++) {
-    const a = t * (0.35 + 0.07 * i) + i * 2.2, x = Math.cos(a) * (0.2 + 0.05 * i) + lordShift(by), y = by + Math.sin(a * 1.3) * 0.13, r = 0.05 + 0.012 * (i % 3), c = ['190,180,150', '120,180,195', '170,60,66'][i % 3];
-    bkHalo(ctx, x, y, r * 2.6, c, 0.35 * gl); ctx.globalAlpha = 0.4 * Math.min(1, gl); ctx.fillStyle = 'rgb(' + c + ')'; ctx.save(); ctx.translate(x, y); ctx.rotate(a * 1.4); ctx.beginPath();
-    if (i % 3 === 0) ctx.arc(0, 0, r * 0.62, 0, 6.2832); else if (i % 3 === 1) for (let j = 0; j < 10; j++) { const q = j * 0.6283, z = r * (j % 2 ? 0.4 : 0.95); ctx[j ? 'lineTo' : 'moveTo'](Math.sin(q) * z, -Math.cos(q) * z); } else ctx.ellipse(0, 0, r * 0.9, r * 0.35, 0, 0, 6.2832);
+    const a = t * (0.35 + 0.07 * i) + i * 2.2, x = Math.cos(a) * (0.2 + 0.05 * i) + lordShift(by), y = by + Math.sin(a * 1.3) * 0.13, r = 0.05 + 0.012 * (i % 3), c = ['255,226,140', '140,240,255', '255,150,205'][i % 3];
+    bkHalo(ctx, x, y, r * 2.6, c, 0.7 * gl); ctx.globalAlpha = 0.75 * Math.min(1, gl); ctx.fillStyle = 'rgb(' + c + ')'; ctx.save(); ctx.translate(x, y); ctx.rotate(a * 1.4); ctx.beginPath();
+    if (i % 3 === 0) ctx.arc(0, 0, r * 0.62, 0, 6.2832); else if (i % 3 === 1) for (let j = 0; j < 10; j++) { const q = j * 0.6283, z = r * (j % 2 ? 0.4 : 0.95); ctx[j ? 'lineTo' : 'moveTo'](Math.sin(q) * z, -Math.cos(q) * z); } else { ctx.moveTo(0, r * 0.75); ctx.bezierCurveTo(-r * 1.3, -r * 0.1, -r * 0.5, -r, 0, -r * 0.3); ctx.bezierCurveTo(r * 0.5, -r, r * 1.3, -r * 0.1, 0, r * 0.75); }
     ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
   }
   // Risse: je leerer der Balken, desto mehr Licht bricht aus ihm (alles nur Theater)
@@ -26461,11 +26486,11 @@ function lordFigure(L, o, md) {
   ctx.save(); if (L.mk < 1) { ctx.beginPath(); ctx.rect(-3, 0.3 - L.mk * 3.3, 6, 5); ctx.clip(); }
   lordMouth(L, o, md);
   // Nase
-  ctx.save(); ctx.translate(lordShift(0.1) * 1.7 + look.x * 0.03 + L.lean * 0.1, -0.12 - o * 0.27 + sag * 0.1); ctx.rotate(Math.sin(t * 1.4 - 0.9) * 0.015); ctx.scale(0.62 - 0.05 * o, 0.46 - 0.08 * L.sq + sag * 0.1 - 0.08 * o); lordPut('nose'); ctx.restore();
+  ctx.save(); ctx.translate(lordShift(0.1) * 1.7 + look.x * 0.03 + L.lean * 0.1, -0.12 - o * 0.27 + sag * 0.1); ctx.rotate(Math.sin(t * 2.1 - 0.9) * 0.05 + L.sq * 0.08 * Math.sin(t * 7)); ctx.scale(1 + 0.12 * L.sq - 0.05 * o, 1 - 0.2 * L.sq + sag * 0.16 - 0.1 * o); lordPut('nose'); ctx.restore();
   lordEyes(L, md, o); ctx.restore(); }
   ctx.save(); lordHead(L); lordSuitBrow(L); ctx.restore(); if (L.mk < 1) lordHood(L);
   // Krone
-  ctx.save(); lordHead(L); ctx.translate(lordShift(-0.9) + 0.01 - sag * 0.12, -0.97 - 0.13 * (1 - L.mk) + sag * 0.1 + L.sq * 0.05); ctx.rotate(-0.05 + L.sq * 0.12 * Math.sin(t * 13) - sag * 0.24 + L.lean * 0.05); lordPut('crown');
+  ctx.save(); lordHead(L); ctx.translate(lordShift(-0.9) + 0.01 - sag * 0.12, -0.97 - 0.13 * (1 - L.mk) + sag * 0.1 + L.sq * 0.05); ctx.rotate(-0.05 + L.sq * 0.1 * Math.sin(t * 6) - sag * 0.24 + L.lean * 0.05); lordPut('crown');
   ctx.globalCompositeOperation = 'lighter'; const pw = (0.5 + 0.5 * Math.sin(t * 2.7)) * (1 - sag); bkHalo(ctx, 0, 0.09, 0.3, lordPow(), 0.35 + 0.4 * pw); bkHalo(ctx, 0.015, -0.93, 0.34, L.dk > 0.5 ? '255,60,40' : '190,246,255', (0.4 + 0.35 * pw) * (1 - 0.6 * L.dk)); ctx.restore();
   if ((L.hurt > 0 && ql < 4) || L.flash > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = L.flash > 0 ? 0.6 : 0.16; lordPut('body'); ctx.restore(); }
 }
@@ -26897,75 +26922,68 @@ function drawLordLie(L) {
   ctx.restore();
 }
 function lordEyes(L, md, o) {
-  const sad = L.sag > 0.15 || L.oneEye, gm = sad ? md : Math.max(0.55, md);      // nur im falschen Tod hängen die Lider aussen
   const t = L.at, dark = 1 - Math.min(1, (1 - L.sub) * 1.3);
   for (const s of [-1, 1]) {
-    const r = 0.3, ex = s * (0.69 + 0.03 * o) + lordShift(-0.42), ey = -0.42 - 0.05 * o + L.sag * 0.12 + (s > 0 ? 0.015 : -0.01), k = s > 0 ? 0.8 : 0.85;
+    const r = 0.3, ex = s * (0.69 + 0.03 * o) + lordShift(-0.42), ey = -0.42 - 0.05 * o + L.sag * 0.12 + (s > 0 ? 0.015 : -0.01), k = s > 0 ? 1 : 1.07;
     let lid = Math.min(1, L.lid); if (L.oneEye && s < 0) lid = 1;
     ctx.save(); ctx.translate(ex, ey); ctx.scale(k, k * (1 + 0.05 * o)); lordPut('eye');
     ctx.beginPath(); ctx.arc(0, 0, r * 0.96, 0, 6.2832); ctx.clip();
-    // Iris: milchig und kalt, im Kampf glüht sie; die Pupille ist ein Schlitz
-    const ix = L.look.x * 0.1, iy = L.look.y * 0.085 + 0.03 - 0.02 * o, ir = 0.168 - 0.018 * Math.max(0, md), pr = ir * 0.44;
-    let q = ctx.createRadialGradient(ix, iy, pr * 0.5, ix, iy, ir); const hot = L.st === 'enter' && L.t < 6.7 ? 0 : Math.max(0, gm);
-    q.addColorStop(0, hot > 0.5 ? '#ffe9a6' : '#e6ebe2'); q.addColorStop(0.55, hot > 0.5 ? '#f28a5c' : '#8d9c96'); q.addColorStop(1, hot > 0.5 ? '#8a1c44' : '#1c2630');
+    // Iris: milchig, müde, und sie schielt ein wenig – bis er böse wird
+    const dv = (1 - Math.max(0, md)) * 0.035 * s, ix = L.look.x * 0.1 + dv, iy = L.look.y * 0.085 + 0.03 - 0.02 * o, ir = 0.168 - 0.018 * Math.max(0, md), pr = ir * (0.6 - 0.2 * Math.max(0, md));
+    let q = ctx.createRadialGradient(ix, iy, pr * 0.5, ix, iy, ir); const hot = Math.max(0, md);
+    q.addColorStop(0, hot > 0.5 ? '#ffe9a6' : '#d8f1e6'); q.addColorStop(0.55, hot > 0.5 ? '#f28a5c' : '#7fb3b3'); q.addColorStop(1, hot > 0.5 ? '#8a1c44' : '#27465a');
     ctx.fillStyle = q; ctx.beginPath(); ctx.arc(ix, iy, ir, 0, 6.2832); ctx.fill(); ctx.strokeStyle = 'rgba(24,10,34,0.85)'; ctx.lineWidth = 0.018; ctx.stroke();
     ctx.beginPath(); for (let i = 0; i < 14; i++) { const a = i * 0.4488 + 0.1; ctx.moveTo(ix + Math.cos(a) * pr, iy + Math.sin(a) * pr); ctx.lineTo(ix + Math.cos(a) * ir * 0.9, iy + Math.sin(a) * ir * 0.9); } ctx.strokeStyle = 'rgba(30,20,50,0.3)'; ctx.lineWidth = 0.008; ctx.stroke();
-    ctx.fillStyle = '#0a0512'; ctx.beginPath(); ctx.ellipse(ix, iy, pr * 0.5, pr * 1.75, 0, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#0a0512'; ctx.beginPath(); ctx.ellipse(ix, iy, pr * (1 - 0.35 * hot), pr * (1 + 0.15 * hot), 0, 0, 6.2832); ctx.fill();
     // Schatten unter dem Lid, dann das Lid: traurig hängt es aussen, böse innen
-    const yl = -r + lid * r * 2.05, tl = 0.13 * s * (sad ? 1 : 1 - 2.6 * gm) * (1 - lid * 0.6);
+    const yl = -r + lid * r * 2.05, tl = 0.13 * s * (md < 0 ? 1 : 1 - 2.2 * md) * (1 - lid * 0.6);
     ctx.beginPath(); ctx.moveTo(-0.4, yl + 0.07 - tl); ctx.quadraticCurveTo(0, yl + 0.13 + 0.05 * lid, 0.4, yl + 0.07 + tl); ctx.lineTo(0.4, -0.5); ctx.lineTo(-0.4, -0.5); ctx.closePath(); ctx.fillStyle = 'rgba(40,6,44,0.42)'; ctx.fill();
     ctx.beginPath(); ctx.moveTo(-0.4, yl - tl); ctx.quadraticCurveTo(0, yl + 0.075 * (1 - lid) + 0.05 * lid, 0.4, yl + tl); ctx.lineTo(0.4, -0.5); ctx.lineTo(-0.4, -0.5); ctx.closePath();
-    q = ctx.createLinearGradient(0, -0.3, 0, yl + 0.06); q.addColorStop(0, '#5f4a5e'); q.addColorStop(0.7, '#3b283f'); q.addColorStop(1, '#1c1024'); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = '#0c0510'; ctx.lineWidth = 0.032; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-0.3, yl - 0.07 - tl * 0.8); ctx.quadraticCurveTo(0, yl - 0.01, 0.3, yl - 0.07 + tl * 0.8); ctx.strokeStyle = 'rgba(10,4,16,0.6)'; ctx.lineWidth = 0.014; ctx.stroke();
+    q = ctx.createLinearGradient(0, -0.3, 0, yl + 0.06); q.addColorStop(0, '#e2a0ac'); q.addColorStop(0.7, '#b8688a'); q.addColorStop(1, '#8a3f6c'); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = '#3f1236'; ctx.lineWidth = 0.032; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-0.3, yl - 0.07 - tl * 0.8); ctx.quadraticCurveTo(0, yl - 0.01, 0.3, yl - 0.07 + tl * 0.8); ctx.strokeStyle = 'rgba(70,16,60,0.5)'; ctx.lineWidth = 0.014; ctx.stroke();
     // nasses Unterlid
-    ctx.beginPath(); ctx.moveTo(-0.32, 0.2); ctx.quadraticCurveTo(0, 0.33 - lid * 0.03, 0.32, 0.2); ctx.lineTo(0.32, 0.4); ctx.lineTo(-0.32, 0.4); ctx.closePath(); ctx.fillStyle = '#33203a'; ctx.fill(); ctx.strokeStyle = 'rgba(180,160,180,0.35)'; ctx.lineWidth = 0.013; ctx.stroke();
-    if (lid < 0.85) { ctx.fillStyle = 'rgba(240,245,250,0.6)'; ctx.beginPath(); ctx.ellipse(ix - 0.065, iy - 0.06, 0.036, 0.027, -0.5, 0, 6.2832); ctx.fill(); ctx.fillStyle = 'rgba(200,230,240,0.25)'; ctx.beginPath(); ctx.arc(ix + 0.06, iy + 0.065, 0.015, 0, 6.2832); ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(-0.32, 0.2); ctx.quadraticCurveTo(0, 0.33 - lid * 0.03, 0.32, 0.2); ctx.lineTo(0.32, 0.4); ctx.lineTo(-0.32, 0.4); ctx.closePath(); ctx.fillStyle = '#a4557c'; ctx.fill(); ctx.strokeStyle = 'rgba(255,190,204,0.85)'; ctx.lineWidth = 0.013; ctx.stroke();
+    if (lid < 0.85) { ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.beginPath(); ctx.ellipse(ix - 0.065, iy - 0.06, 0.036, 0.027, -0.5, 0, 6.2832); ctx.fill(); ctx.fillStyle = 'rgba(200,240,255,0.65)'; ctx.beginPath(); ctx.arc(ix + 0.06, iy + 0.065, 0.015, 0, 6.2832); ctx.fill(); }
     ctx.restore();
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; const op = Math.max(0, 1 - lid * 1.05); bkHalo(ctx, ex + L.look.x * 0.1, ey + L.look.y * 0.08, 0.5, hot > 0.5 ? '255,120,80' : '150,235,255', op * (0.12 + 0.34 * hot + 0.7 * dark)); ctx.restore();
-    if (L.sub < 1) {                                // schwerer Brauenwulst: er drückt das Auge in den Schatten
-      const v = lordShift(-0.6), d = (sad ? -0.1 : 0.07 * gm) + 0.03 * o, up = -0.05 * o; ctx.beginPath(); ctx.moveTo(s * 0.2 + v, -0.36 + d + up); ctx.bezierCurveTo(s * 0.42 + v, -0.5 + d + up, s * 0.72 + v, -0.6 + up, s * 1.05 + v, -0.52 - d * 0.6 + up); ctx.bezierCurveTo(s * 1.06 + v, -0.72 + up, s * 0.86 + v, -0.88 + up, s * 0.6 + v, -0.83 + up); ctx.bezierCurveTo(s * 0.4 + v, -0.78 + up, s * 0.24 + v, -0.62 + d + up, s * 0.2 + v, -0.36 + d + up); ctx.closePath();
-      const w = ctx.createLinearGradient(0, -0.88 + up, 0, -0.38 + up); w.addColorStop(0, 'rgba(141,118,134,0)'); w.addColorStop(0.35, '#7d6577'); w.addColorStop(0.75, '#48334b'); w.addColorStop(1, '#180d20'); ctx.fillStyle = w; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(s * 0.2 + v, -0.36 + d + up); ctx.bezierCurveTo(s * 0.42 + v, -0.5 + d + up, s * 0.72 + v, -0.6 + up, s * 1.05 + v, -0.52 - d * 0.6 + up); ctx.strokeStyle = '#0a040f'; ctx.lineWidth = 0.045; ctx.stroke(); lordFold(ctx, [[s * 0.3 + v, -0.6 + d + up], [s * 0.55 + v, -0.74 + up], [s * 0.86 + v, -0.72 + up]], 0.018, 0.5);
-    }
   }
 }
 function lordMouth(L, o, md) {
   const t = L.at, sag = L.sag, e = Math.max(0, Math.min(1, o)), mix = function(a, b){ return a + (b - a) * e; };
-  const hw = mix(0.88, 1) - 0.02 * Math.sin(t * 1.3), yt = mix(0.57, 0.2) + sag * 0.06, yc = mix(0.72, 0.62) + sag * 0.1, yb = mix(0.68, 1.24) + sag * 0.08, x0 = lordShift(0.6), jw = Math.sin(t * 31) * 0.008 * (L.st === 'eat' || (L.mv && L.mv.s === 'pull') ? 1 : 0);
-  const upper = function(){ ctx.moveTo(x0 - hw, yc); ctx.bezierCurveTo(x0 - hw * 0.86, mix(0.58, 0.3) + sag * 0.06, x0 - hw * 0.4, yt, x0, yt + jw); ctx.bezierCurveTo(x0 + hw * 0.4, yt, x0 + hw * 0.86, mix(0.58, 0.3) + sag * 0.06, x0 + hw, yc); };
+  const hw = mix(0.7, 0.98) - 0.02 * Math.sin(t * 1.3), yt = mix(0.5, 0.2) + sag * 0.06, yc = mix(0.77, 0.66) + sag * 0.1, yb = mix(0.6, 1.24) + sag * 0.08, x0 = lordShift(0.6), jw = Math.sin(t * 31) * 0.008 * (L.st === 'eat' || (L.mv && L.mv.s === 'pull') ? 1 : 0);
+  const upper = function(){ ctx.moveTo(x0 - hw, yc); ctx.bezierCurveTo(x0 - hw * 0.86, mix(0.55, 0.3) + sag * 0.06, x0 - hw * 0.4, yt, x0, yt + jw); ctx.bezierCurveTo(x0 + hw * 0.4, yt, x0 + hw * 0.86, mix(0.55, 0.3) + sag * 0.06, x0 + hw, yc); };
   const lower = function(){ ctx.bezierCurveTo(x0 + hw * mix(0.84, 1.02), mix(0.68, 1.06), x0 + hw * 0.5, yb, x0, yb + jw); ctx.bezierCurveTo(x0 - hw * 0.5, yb, x0 - hw * mix(0.84, 1.02), mix(0.68, 1.06), x0 - hw, yc); };
   ctx.beginPath(); upper(); lower(); ctx.closePath();
-  const cy = (yt + yb) / 2; let q = ctx.createRadialGradient(x0, cy + 0.05, 0.02, x0, cy, Math.max(0.35, hw)); q.addColorStop(0, '#05010a'); q.addColorStop(0.45, '#1d0418'); q.addColorStop(0.8, '#33091e'); q.addColorStop(1, '#43122a'); ctx.fillStyle = q; ctx.fill();
-  // Nadelzähne: oben und unten, krumm und ungleich; out: die langen, die auch bei zuem Maul über die Lippen stehen
-  const teeth = function(n, up, out){ for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, h1 = bhash(i * 3.7 + (up ? 0 : 50) + (out ? 9 : 0)), x = x0 + u * hw * 0.9, uu = u * u, y = up ? yt + (yc - yt) * Math.pow(uu, 1.15) * 0.86 - 0.02 : yb - (yb - yc) * Math.pow(uu, 1.5) * 0.9 + 0.02, l = (out ? 0.13 + 0.15 * h1 : (0.1 + 0.2 * h1) * (0.35 + 0.65 * e)) * (1 - 0.35 * uu) * (up ? 1 : -1), w = (out ? 0.034 : 0.026) + 0.014 * h1, lx = -u * 0.05 + (h1 - 0.5) * 0.05;
-    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * 0.3 + lx * 0.4, y + l * 0.6, x + lx, y + l); ctx.quadraticCurveTo(x + w * 0.7 + lx * 0.4, y + l * 0.5, x + w, y); ctx.closePath(); const z = ctx.createLinearGradient(0, y, 0, y + l); z.addColorStop(0, '#3c2630'); z.addColorStop(0.35, '#a8957a'); z.addColorStop(1, '#ece3c8'); ctx.fillStyle = z; ctx.fill(); ctx.strokeStyle = 'rgba(14,4,12,0.8)'; ctx.lineWidth = 0.012; ctx.stroke(); } };
+  const cy = (yt + yb) / 2; let q = ctx.createRadialGradient(x0, cy + 0.05, 0.02, x0, cy, Math.max(0.35, hw)); q.addColorStop(0, '#05010a'); q.addColorStop(0.45, '#1d0418'); q.addColorStop(0.8, '#6a1440'); q.addColorStop(1, '#a03058'); ctx.fillStyle = q; ctx.fill();
   if (e > 0.06) {
     ctx.save(); ctx.clip();
     // Zunge
-    ctx.beginPath(); ctx.ellipse(x0 + Math.sin(t * 3) * 0.02, yb + 0.04, hw * 0.56, 0.34 * e, 0, 0, 6.2832); q = ctx.createLinearGradient(0, yb - 0.3 * e, 0, yb); q.addColorStop(0, '#5e1c34'); q.addColorStop(1, '#240614'); ctx.fillStyle = q; ctx.fill(); ctx.beginPath(); ctx.moveTo(x0, yb - 0.27 * e); ctx.quadraticCurveTo(x0 + 0.03, yb - 0.1, x0, yb); ctx.strokeStyle = 'rgba(80,6,40,0.7)'; ctx.lineWidth = 0.03; ctx.stroke();
-    bossGloss(ctx, x0 - 0.16, yb - 0.17 * e, 0.17, 0.15 * e, '255,220,235');
+    ctx.beginPath(); ctx.ellipse(x0 + Math.sin(t * 3) * 0.02, yb + 0.04, hw * 0.56, 0.34 * e, 0, 0, 6.2832); q = ctx.createLinearGradient(0, yb - 0.3 * e, 0, yb); q.addColorStop(0, '#d8557f'); q.addColorStop(1, '#571034'); ctx.fillStyle = q; ctx.fill(); ctx.beginPath(); ctx.moveTo(x0, yb - 0.27 * e); ctx.quadraticCurveTo(x0 + 0.03, yb - 0.1, x0, yb); ctx.strokeStyle = 'rgba(80,6,40,0.7)'; ctx.lineWidth = 0.03; ctx.stroke();
+    bossGloss(ctx, x0 - 0.16, yb - 0.17 * e, 0.17, 0.45 * e, '255,220,235');
     // Strudel im Schlund: Licht, das hineinfällt
     const pull = L.mv && L.mv.k === 'gulp' || L.st === 'eat' || (L.st === 'enter' && L.openTo > 0.9);
     ctx.globalCompositeOperation = 'lighter'; bkHalo(ctx, x0, cy, 0.5 * e, pull ? '150,90,255' : '255,60,120', (pull ? 0.75 : 0.35) * e);
     if (pull) lordVortex(x0, cy, 0.82 * hw, 0.82 * (yb - yt), '120,235,255', '255,140,230');
     ctx.globalCompositeOperation = 'source-over';
+    // Nadelzähne: oben und unten, krumm und ungleich
+    const teeth = function(n, up){ for (let i = 0; i < n; i++) { const u = (i + 0.5) / n * 2 - 1, h1 = bhash(i * 3.7 + (up ? 0 : 50)), x = x0 + u * hw * 0.9, uu = u * u, y = up ? yt + (yc - yt) * Math.pow(uu, 1.15) * 0.86 - 0.02 : yb - (yb - yc) * Math.pow(uu, 1.5) * 0.9 + 0.02, l = (0.1 + 0.2 * h1) * (0.35 + 0.65 * e) * (1 - 0.35 * uu) * (up ? 1 : -1), w = 0.026 + 0.014 * h1, lx = -u * 0.05 + (h1 - 0.5) * 0.05;
+      ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x - w * 0.3 + lx * 0.4, y + l * 0.6, x + lx, y + l); ctx.quadraticCurveTo(x + w * 0.7 + lx * 0.4, y + l * 0.5, x + w, y); ctx.closePath(); const z = ctx.createLinearGradient(0, y, 0, y + l); z.addColorStop(0, '#8d5a5e'); z.addColorStop(0.35, '#e8d7b4'); z.addColorStop(1, '#fffbe8'); ctx.fillStyle = z; ctx.fill(); ctx.strokeStyle = 'rgba(50,14,32,0.6)'; ctx.lineWidth = 0.009; ctx.stroke(); } };
     teeth(15, true); teeth(13, false);
     // Schleimfäden zwischen den Lippen
     if (e < 0.97) { ctx.strokeStyle = 'rgba(214,240,250,' + 0.5 * (1 - e * 0.55) + ')'; for (let i = 0; i < 5; i++) { const u = [-0.62, -0.3, 0.08, 0.36, 0.66][i], x = x0 + u * hw; ctx.lineWidth = 0.026 * (1 - e * 0.6); ctx.beginPath(); ctx.moveTo(x, yt); ctx.quadraticCurveTo(x + 0.03 * Math.sin(t * 2 + i), cy, x + 0.02, yb); ctx.stroke(); } }
     ctx.restore();
   }
   // Lippen: dick, nass, die Mundwinkel hängen
-  ctx.beginPath(); upper(); lower(); ctx.closePath(); ctx.strokeStyle = '#0c0510'; ctx.lineWidth = 0.1; ctx.stroke(); ctx.strokeStyle = '#4d364d'; ctx.lineWidth = 0.062; ctx.stroke();
-  ctx.save(); ctx.translate(0, -0.016); ctx.beginPath(); upper(); ctx.strokeStyle = 'rgba(180,160,178,0.4)'; ctx.lineWidth = 0.022; ctx.stroke(); ctx.restore();
-  ctx.beginPath(); ctx.moveTo(x0 - hw * 0.4, yb + 0.012); ctx.quadraticCurveTo(x0 - 0.02, yb + 0.05, x0 + hw * 0.36, yb + 0.012); ctx.strokeStyle = 'rgba(200,190,205,' + 0.3 + ')'; ctx.lineWidth = 0.02; ctx.stroke();
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x0 + s * hw, yc - 0.02); ctx.quadraticCurveTo(x0 + s * (hw + 0.09), yc + 0.08, x0 + s * (hw + 0.05), yc + 0.22 + sag * 0.1); ctx.strokeStyle = 'rgba(12,5,16,0.8)'; ctx.lineWidth = 0.03; ctx.stroke(); }   // Mundwinkel ziehen die Wangen mit
-  teeth(11, false, true); teeth(8, true, true);
+  ctx.beginPath(); upper(); lower(); ctx.closePath(); ctx.strokeStyle = '#3f1236'; ctx.lineWidth = mix(0.13, 0.12); ctx.stroke(); ctx.strokeStyle = '#c56585'; ctx.lineWidth = mix(0.088, 0.082); ctx.stroke();
+  ctx.save(); ctx.translate(0, -0.016); ctx.beginPath(); upper(); ctx.strokeStyle = 'rgba(255,206,212,0.75)'; ctx.lineWidth = 0.022; ctx.stroke(); ctx.restore();
+  ctx.beginPath(); ctx.moveTo(x0 - hw * 0.4, yb + 0.012); ctx.quadraticCurveTo(x0 - 0.02, yb + 0.05, x0 + hw * 0.36, yb + 0.012); ctx.strokeStyle = 'rgba(255,232,236,' + (0.55 + 0.1 * e) + ')'; ctx.lineWidth = 0.02; ctx.stroke();
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x0 + s * hw, yc - 0.02); ctx.quadraticCurveTo(x0 + s * (hw + 0.09), yc + 0.08, x0 + s * (hw + 0.05), yc + 0.22 + sag * 0.1); ctx.strokeStyle = 'rgba(63,18,54,0.7)'; ctx.lineWidth = 0.03; ctx.stroke(); }   // Mundwinkel ziehen die Wangen mit
 }
 // die ganze Figur an ihrem Platz: Spiegelung, Körper, Wasserlinie davor
 function drawLord(over) {
   const L = Lord; if (!L || (L.st === 'enter' && L.t < 3.3 && L.sub >= 1)) return;
   const air = L.z > 60; if (!!over !== (air || L.st === 'eat')) return;                   // im Sprung (und beim Schlucken) über dem Blobi, sonst dahinter
-  const x = L.x - camera.x + W / 2, y = L.y - camera.y + H / 2, K = LB.R * L.scale, br = Math.sin(L.at * 1.5) * 0.013, wl = 1.12, sx = 1 + L.sq * 0.14 + br, sy = 1 - L.sq * 0.17 - br - L.sag * 0.2, o = L.open, md = L.md === undefined ? -1 : L.md;
+  const x = L.x - camera.x + W / 2, y = L.y - camera.y + H / 2, K = LB.R * L.scale, br = Math.sin(L.at * 1.5) * 0.013, wl = 1.07, sx = 1 + L.sq * 0.27 + br, sy = 1 - L.sq * 0.31 - br - L.sag * 0.2, o = L.open, md = L.md === undefined ? -1 : L.md;
   if (y - L.z + K * 3 < -60) return;
   if (L.st === 'enter' && L.sub > 0.35) lordDeepEyes(L, x, y, K);
   if (L.dk === 1 && GFX.ql < 4 && L.pow === 1 && L.scale === 1) lordStillPut(lordStill('gloom', 6.6 * K, 6.8 * K, 3.3 * K, 3.6 * K, 1, function(g){ bkHalo(g, 0, -0.3 * K, 3.3 * K, '0,0,0', 0.85); g.globalCompositeOperation = 'lighter'; bkHalo(g, 0, -1.1 * K, 2.4 * K, '190,14,24', 0.42); }), x, y);
@@ -26973,12 +26991,13 @@ function drawLord(over) {
   if (L.shade > 0) drawLordShades(L, x, y, y + LB.R * 0.57);
   const buf = !air && L.st === 'fight' && L.scale === 1 && Math.abs(L.sq) < 0.2 && lordZoomed();
   const base = y + K * 0.57;                                                       // Wasserlinie auf dem Bildschirm
+  if (!air) drawLordSurge(L, false);
   if (!air) {
     if (GFX.ql < 3 && L.sub < 0.5) { ctx.save(); ctx.globalAlpha = 0.13; ctx.translate(x, base); ctx.scale(K * sx, -K * 0.42); ctx.translate(0, -wl); lordPut('body'); ctx.restore(); }   // Spiegelbild
     if (buf) { lordFigureBuf(L, x + (L.hurt > 0 ? Math.sin(L.at * 90) * 2.5 : 0), base, K, sx, sy, wl, o, md); lordWaterline(x, base, K, L); return; }
-    ctx.save(); ctx.beginPath(); ctx.moveTo(x - K * 4, base - K * 6); ctx.lineTo(x + K * 4, base - K * 6); ctx.lineTo(x + K * 4, base); for (let i = 0; i <= 16; i++) { const u = 1 - i / 8, w = Math.max(0, 1 - Math.abs(u) / 0.95); ctx.lineTo(x + u * K * 1.4, base + Math.sqrt(w) * K * 0.2 + Math.sin(L.at * 3 + i * 1.7) * K * 0.012); } ctx.lineTo(x - K * 4, base); ctx.closePath(); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x - K * 6, base - K * 6); ctx.lineTo(x + K * 6, base - K * 6); ctx.lineTo(x + K * 6, base); for (let i = 0; i <= 16; i++) { const u = 1 - i / 8, w = Math.max(0, 1 - Math.abs(u) / 0.95); ctx.lineTo(x + u * K * 1.4, base + Math.sqrt(w) * K * 0.2 + Math.sin(L.at * 3 + i * 1.7) * K * 0.012); } ctx.lineTo(x - K * 6, base); ctx.closePath(); ctx.clip();
   } else ctx.save();
-  ctx.translate(x + (L.hurt > 0 ? Math.sin(L.at * 90) * 2.5 : 0), base - L.z); ctx.scale(K * sx, K * sy); ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.translate(x + (L.hurt > 0 ? Math.sin(L.at * 90) * 2.5 : 0), base - L.z); ctx.rotate(L.roll); ctx.scale(K * sx, K * sy); ctx.lineCap = ctx.lineJoin = 'round';
   ctx.translate(0, -wl + L.sub * 2.75 - Math.min(1, o) * 0.1); lordFigure(L, o, md); ctx.restore();
   if (!air) lordWaterline(x, base, K, L);
 }
@@ -26989,7 +27008,7 @@ function lordFigureBuf(L, x, base, K, sx, sy, wl, o, md) {           // im Kampf
   if (B.key !== key || renderFrame - B.n >= Math.min(3, Math.max(2, QUAL[GFX.ql].every))) {
     B.key = key; B.n = renderFrame; const real = ctx, g = B.g;
     try {
-      ctx = g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(f, 0, 0, f, ox * f, oy * f); g.save(); g.translate(0, -L.z); g.scale(K * sx, K * sy); g.lineCap = g.lineJoin = 'round'; g.translate(0, -wl + L.sub * 2.75 - Math.min(1, o) * 0.1); lordFigure(L, o, md); g.restore();
+      ctx = g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(f, 0, 0, f, ox * f, oy * f); g.save(); g.translate(0, -L.z); g.rotate(L.roll); g.scale(K * sx, K * sy); g.lineCap = g.lineJoin = 'round'; g.translate(0, -wl + L.sub * 2.75 - Math.min(1, o) * 0.1); lordFigure(L, o, md); g.restore();
       g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.moveTo(K * 5, K); g.lineTo(K * 5, 0); for (let i = 0; i <= 16; i++) { const u = 1 - i / 8, q = Math.max(0, 1 - Math.abs(u) / 0.95); g.lineTo(u * K * 1.4, Math.sqrt(q) * K * 0.2 + Math.sin(L.at * 3 + i * 1.7) * K * 0.012); } g.lineTo(-K * 5, 0); g.lineTo(-K * 5, K); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over';      // unter der Wasserlinie ist nichts zu sehen
     } finally { ctx = real; }
   }
@@ -27001,12 +27020,23 @@ function lordDeepEyes(L, x, y, K) {                                  // Auftritt
   ctx.globalAlpha = 0.34 * a; ctx.fillStyle = '#04283c'; ctx.beginPath(); ctx.arc(-0.69, -0.42, 0.33, 0, 6.2832); ctx.moveTo(1.02, -0.42); ctx.arc(0.69, -0.42, 0.33, 0, 6.2832); ctx.fill();
   ctx.globalAlpha = 0.5 * a; ctx.strokeStyle = 'rgba(170,234,255,0.6)'; ctx.lineWidth = 0.012; ctx.beginPath(); for (let j = 0; j < 7; j++) { const yy = -0.66 + j * 0.08, w = (0.6 + 0.3 * Math.sin(t * 2 + j * 2)) * Math.sqrt(Math.max(0, 0.082 - (yy + 0.42) * (yy + 0.42))); for (const q of [-0.69, 0.69]) { ctx.moveTo(q - w, yy); ctx.quadraticCurveTo(q, yy + 0.02 * Math.sin(t * 3 + j), q + w, yy); } } ctx.stroke(); ctx.restore();
 }
+function drawLordSurge(L, front) {                 // Wasserwand rund um den Aufschlag: hinten hoch, vorne niedriger
+  L.surge.forEach(function(z){
+    const u = z.t / 1.1, R = LB.R * (1.3 + 0.8 * u), x = z.x - camera.x + W / 2, y = z.y - camera.y + H / 2 + LB.R * 0.57, up = Math.min(1, z.t / 0.16) * Math.pow(1 - u, 1.3) * LB.R * 0.55 * Math.min(2.4, z.k) * (front ? 0.8 : 1), n = GFX.ql > 2 ? 9 : 15, a = Math.min(1, (1 - u) * 1.8), P = [], c = L.red ? ['176,120,124', '70,20,28'] : ['206,240,250', '40,104,136'];
+    for (let i = 0; i <= n * 2; i++) { const q = Math.PI * i / (n * 2), r = R * (1 + (i % 2 ? 0.1 + 0.12 * u : 0)); P.push([x - Math.cos(q) * r, y + (front ? 1 : -1) * Math.sin(q) * R * 0.27 - (i % 2 ? up * (0.55 + 0.6 * bhash(i + z.seed)) : up * 0.4) * (0.75 + 0.25 * Math.sin(q))]); }
+    ctx.save(); ctx.lineJoin = 'round'; ctx.globalAlpha = a; ctx.beginPath(); orgSmooth(ctx, P, false); for (let i = 16; i >= 0; i--) { const q = Math.PI * i / 16; ctx.lineTo(x - Math.cos(q) * R * 0.97, y + (front ? 1 : -1) * Math.sin(q) * R * 0.25); } ctx.closePath();
+    const g = ctx.createLinearGradient(0, y - up, 0, y + R * 0.27); g.addColorStop(0, 'rgba(' + c[0] + ',0.85)'); g.addColorStop(0.55, 'rgba(' + c[1] + ',0.75)'); g.addColorStop(1, 'rgba(' + c[1] + ',0.25)'); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); orgSmooth(ctx, P, false); ctx.strokeStyle = 'rgba(' + c[0] + ',0.9)'; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.fillStyle = 'rgba(' + c[0] + ',0.9)'; for (let i = 1; i < P.length; i += 2) { const h = bhash(i * 2.3 + z.seed); ctx.beginPath(); ctx.arc(P[i][0] + (P[i][0] - x) * 0.14 * u, P[i][1] - up * (0.18 + 0.3 * h) - 26 * u, (3 + 5 * h) * (1 - 0.5 * u), 0, 6.2832); ctx.fill(); }
+    ctx.restore();
+  });
+}
 function lordWaterline(x, y, K, L) {                                // Wasser vor ihm: dunkler Saum, Schaum und wandernde Ringe
   const t = L.at, a = L.sub > 0.9 ? Math.max(0, 1 - (L.sub - 0.9) * 10) : 1; if (a <= 0 && L.sub >= 1) return;
   ctx.save(); ctx.globalAlpha = 0.9 * a; ctx.drawImage(stGlowImg('2,9,18', 0.75), x - K * 1.5, y - K * 0.05, K * 3, K * 0.56); ctx.globalAlpha = a;
   ctx.lineCap = 'round'; const P = []; for (let i = 0; i <= 26; i++) { const q = Math.PI * i / 26, r = 1 + 0.014 * Math.sin(t * 3 + i * 1.9); P.push([x + Math.cos(q) * K * 1.1 * r, y - K * 0.01 + Math.sin(q) * K * 0.21 * r]); } ctx.beginPath(); orgSmooth(ctx, P, false); ctx.strokeStyle = 'rgba(196,240,255,0.5)'; ctx.lineWidth = K * 0.022; ctx.stroke(); ctx.strokeStyle = 'rgba(130,210,240,0.16)'; ctx.lineWidth = K * 0.075; ctx.stroke();
   for (let i = 0; i < 3; i++) { const k = (t * 0.32 + i / 3) % 1; ctx.beginPath(); ctx.ellipse(x, y + K * 0.02, K * (1.15 + k * 0.95), K * (0.22 + k * 0.24), 0, 0, Math.PI); ctx.strokeStyle = 'rgba(140,215,240,' + 0.32 * (1 - k) + ')'; ctx.lineWidth = 2.2; ctx.stroke(); }
-  ctx.restore();
+  ctx.restore(); drawLordSurge(L, true);
 }
 
 // ---------- das Reich: schwarzes Wasser, die ertrunkenen Reste des Gebiets, ein kaltes Licht, der Rand ist seine Krone ----------
@@ -27128,6 +27158,12 @@ function lordRimDraw(L, cx, cy) {
 // ---------- Angriffe am Boden: zeigen klar, wo es weh tut und wo nicht ----------
 function drawLordGround() {
   const L = Lord, t = L.at, ox = camera.x - W / 2, oy = camera.y - H / 2, m = L.mv, T = LB.tide, F = LB.flop;
+  if (L.z > 60) { drawLordSurge(L, false); drawLordSurge(L, true); }      // er ist abgesprungen: nur das Loch im Wasser
+  L.scars.forEach(function(z){                      // eingedrückter Boden, wo er aufgeschlagen ist: dunkel, tut nicht weh
+    const x = z.x - ox, y = z.y + 40 - oy, g = Math.min(1, z.t / 0.14), a = Math.min(1, (5 - z.t) / 2); ctx.save(); ctx.globalAlpha = 0.6 * a; ctx.drawImage(stGlowImg('0,0,4', 0.9), x - z.r, y - z.r * 0.6, z.r * 2, z.r * 1.2);
+    ctx.globalAlpha = 0.85 * a; ctx.lineCap = ctx.lineJoin = 'round'; for (const p of [[8, '#01040a'], [2, L.red ? 'rgba(190,84,76,0.6)' : 'rgba(140,196,216,0.55)']]) { ctx.beginPath(); for (let i = 0; i < 16; i++) { const c = i * 0.3927 + bhash(i + z.seed) * 0.4, r = z.r * g * (0.65 + 0.5 * bhash(i * 3.1 + z.seed)), e = [x + Math.cos(c) * r, y + Math.sin(c) * r * 0.62]; ctx.moveTo(x + Math.cos(c) * 60, y + Math.sin(c) * 37); magZig(x + Math.cos(c) * 60, y + Math.sin(c) * 37, e[0], e[1], 7, 15, z.seed + i).concat([e]).forEach(function(q){ ctx.lineTo(q[0], q[1]); }); } ctx.strokeStyle = p[1]; ctx.lineWidth = p[0] * (GFX.ql > 3 ? 0.8 : 1); ctx.stroke(); }
+    ctx.restore();
+  });
   L.lanes.forEach(function(z){
     const on = z.t >= z.warn, k = Math.min(1, z.t / z.warn), out = Math.max(0, Math.min(1, (z.t - z.warn - T.life) / T.dry)), len = on ? z.reach : T.len * Math.min(1, k * 2.4);
     ctx.save(); ctx.translate(z.x - ox, z.y + 30 - oy); ctx.rotate(z.a);
@@ -27137,8 +27173,8 @@ function drawLordGround() {
     } else if (len > 90) {
       const lo = GFX.ql > 3 ? 2 : 1, N = Math.max(3, Math.ceil(len / 62 / lo)), P = [], w = T.w / 2 * (1 - out * 0.75); ctx.globalAlpha = 1 - out;
       for (let i = 0; i <= N; i++) P.push([70 + (len - 70) * i / N, -w * (0.92 + 0.13 * Math.sin(i * 1.7 + z.seed + t * 1.8))]); P.push([len + w * 0.8, 0]); for (let i = N; i >= 0; i--) P.push([70 + (len - 70) * i / N, w * (0.92 + 0.13 * Math.sin(i * 2.1 + z.seed * 2 - t * 1.6))]);
-      ctx.beginPath(); orgSmooth(ctx, P, true); if (lo > 1) ctx.fillStyle = '#582f5c'; else { const q = ctx.createLinearGradient(0, -w, 0, w); q.addColorStop(0, '#8d6488'); q.addColorStop(0.35, '#582f5c'); q.addColorStop(1, '#260f30'); ctx.fillStyle = q; } ctx.fill(); ctx.strokeStyle = '#37103a'; ctx.lineWidth = 5; ctx.stroke();
-      ctx.lineCap = 'round'; ctx.beginPath(); for (let x = 100; x < len - 20; x += 86 * lo) { const u = (x + t * 46 + z.seed * 30) % (len - 90) + 80; ctx.moveTo(u, -w * 0.52); ctx.lineTo(u + 32, -w * 0.56); } ctx.strokeStyle = 'rgba(225,205,225,0.35)'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.beginPath(); orgSmooth(ctx, P, true); if (lo > 1) ctx.fillStyle = L.red ? '#582f5c' : '#a4467e'; else { const q = ctx.createLinearGradient(0, -w, 0, w); const C = L.red ? ['#8d6488', '#582f5c', '#260f30'] : ['#f3a6c4', '#b34d86', '#5a1c58']; q.addColorStop(0, C[0]); q.addColorStop(0.35, C[1]); q.addColorStop(1, C[2]); ctx.fillStyle = q; } ctx.fill(); ctx.strokeStyle = '#37103a'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.lineCap = 'round'; ctx.beginPath(); for (let x = 100; x < len - 20; x += 86 * lo) { const u = (x + t * 46 + z.seed * 30) % (len - 90) + 80; ctx.moveTo(u, -w * 0.52); ctx.lineTo(u + 32, -w * 0.56); } ctx.strokeStyle = L.red ? 'rgba(225,205,225,0.35)' : 'rgba(255,238,246,0.6)'; ctx.lineWidth = 5; ctx.stroke();
       ctx.fillStyle = 'rgba(255,214,232,0.5)'; ctx.strokeStyle = 'rgba(70,16,64,0.6)'; ctx.lineWidth = 2; for (let i = 0; i < len / 120 / lo; i++) { const b = (t * 0.7 + bhash(i + z.seed)) % 1, X = 100 + bhash(i * 3 + z.seed) * (len - 130), Y = (bhash(i * 5 + z.seed) - 0.5) * w * 1.1; ctx.beginPath(); ctx.arc(X, Y, 3 + 8 * b, 0, 6.2832); if (b < 0.9) ctx.fill(); ctx.stroke(); }
     }
     ctx.restore();
@@ -27188,7 +27224,7 @@ function lordFins(L) {                               // online holt er dich pers
 }
 function drawLordOver() {
   const L = Lord, t = L.at, ox = camera.x - W / 2, oy = camera.y - H / 2;
-  ctx.fillStyle = 'rgba(122,104,128,0.8)'; L.drops.forEach(function(d){ ctx.beginPath(); ctx.ellipse(d.x - ox, d.y - oy, d.r * 0.7, d.r * (1 + Math.min(1.6, d.v / 260)), 0, 0, 6.2832); ctx.fill(); });
+  ctx.fillStyle = L.red ? 'rgba(122,104,128,0.8)' : 'rgba(244,178,204,0.85)'; L.drops.forEach(function(d){ ctx.beginPath(); ctx.ellipse(d.x - ox, d.y - oy, d.r * 0.7, d.r * (1 + Math.min(1.6, d.v / 260)), 0, 0, 6.2832); ctx.fill(); });
   L.shots.forEach(function(s){ if (s.half !== undefined) { ctx.save(); ctx.translate(s.x - ox, s.y - oy); ctx.rotate(t * 7 * s.s + (s.s < 0 ? 3 : 0)); ctx.scale(LB.R, LB.R); lordPut('half' + s.half); ctx.restore(); return; }
     if (s.baby || s.soap) { const x = s.x - ox, y = s.y - oy; drawHalo(x, y, s.r * 2.3, '#ff8ac0', 0.55); ctx.save(); ctx.translate(x, y); if (s.soap) { const b = 1 + 0.06 * Math.sin(t * 5 + s.vx); ctx.scale(LB.R * 0.56 * b, LB.R * 0.56 / b); } else { ctx.rotate(t * 9); ctx.scale(LB.R, LB.R); } lordPut(s.soap ? 'soap' : 'baby'); ctx.restore(); return; }
     if (s.ember) { const x = s.x - ox, y = s.y - oy; drawHalo(x, y, 34, '#ff8a3c', 0.8); if (s.bot >= 0) { ctx.save(); ctx.translate(x, y); ctx.rotate(t * 6 + s.vx); ctx.scale(LB.R * 0.42, LB.R * 0.42); lordPut('bot' + s.bot); ctx.restore(); } lordFlame(x, y + 9, 25, s.vx); return; }
