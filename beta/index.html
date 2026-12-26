@@ -1843,6 +1843,7 @@ function statsEndEvent(R, end) {
   const dur = clamp(Math.round(runTime - R.rt0), 0, Math.min(21600, at - R.at + 5));
   const e = Object.assign({ t: 'run_end', at: at, rid: R.rid }, statsRunInfo(R));
   e.dur = dur; e.end = end;
+  if (end === 'died' && player && STATS_SLUG.test(player.lastBy)) e.by = player.lastBy;
   e.lvl = clamp(runLevel | 0, 0, 500);
   e.kills = clamp(Math.round(runKills - R.k0), 0, Math.min(2000000, dur * 200 + 500));
   e.pearls = clamp(Math.floor(runPearls - R.p0), 0, 40000);
@@ -4157,7 +4158,8 @@ let playerDown = 0, reviveProg = 0, pauseOverlay = false, runSlot = 'solo';   //
 let lateWarned = false, chanceLeft = 0, chanceDown = false, resumeCount = 0;  // Flut-Meldung; Zweite Chance: Bedenkzeit (s), online mit Freunden: als ohnmächtig; Countdown nach dem Neuladen
 let lastTime = 0, rafId = null;
 
-function xpForLevel(level) { return Math.floor(6 + level * 4.6) * (typeof strategyMode !== 'undefined' && strategyMode ? ST_XP_MULT : 1); }   // Strategie: 5× so viel XP pro Level
+const XP_FIRST = [6, 11];   // Stufe 1 und 2 billiger (sonst 10 und 15), damit die ersten Karten früh kommen; nicht in der Strategie
+function xpForLevel(level) { const st = typeof strategyMode !== 'undefined' && strategyMode; return ((!st && XP_FIRST[level - 1]) || Math.floor(6 + level * 4.6)) * (st ? ST_XP_MULT : 1); }   // Strategie: 5× so viel XP pro Level
 // ein Lauf ist zu sehen (auch Pause, Level-Up, Zweite-Chance-Bedenkzeit, Countdown nach dem Neuladen, Spielende)
 const RUN_STATES = { playing: 1, paused: 1, levelup: 1, gameover: 1, chance: 1, resume: 1 };
 function runVisible() { return !!player && !!RUN_STATES[gameState]; }
@@ -5182,6 +5184,7 @@ function vampirHeal(en) {
   spawnBurst(en.x, en.y, CHAMPION_TRAITS.vampir.color, 8);
 }
 
+let actingType = null;   // wer gerade handelt: seine Schüsse, Zonen und Wellen merken sich das (Statistik: woran ein Lauf endet)
 function updateEnemies(dt) {
   const p = player;
   let leaders = null;                     // Anführer-Champions: wer in ihrer Nähe ist, wird schneller und trifft härter
@@ -5189,6 +5192,7 @@ function updateEnemies(dt) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     const en = enemies[i];
     if (en.dead) { enemies.splice(i, 1); continue; }
+    actingType = en.type;
     if (en.hitFlash > 0) en.hitFlash -= dt;
     if (en.orbitHitTimer > 0) en.orbitHitTimer -= dt;
     if (en.slowTimer > 0) en.slowTimer -= dt;
@@ -5302,7 +5306,7 @@ function updateEnemies(dt) {
     if (strategyMode) stratContact(en, dt);           // Gebäude, Truppen, Mauern
     const cd = distXY(en.x, en.y, p.x, p.y);
     if (cd < en.r + p.r && en.contactTimer <= 0 && invulnTimer <= 0 && !en.noContact) {
-      if (damagePlayer(en.dmg * hitMult * (en.contactMul || 1)) && hasTrait(en, 'vampir')) vampirHeal(en);
+      if (damagePlayer(en.dmg * hitMult * (en.contactMul || 1), en.type) && hasTrait(en, 'vampir')) vampirHeal(en);
       if (en.type === 'vulkanschildkroete') { const a = Math.atan2(p.y - en.y, p.x - en.x); p.x += Math.cos(a) * 120; p.y += Math.sin(a) * 120; }   // schwer: stösst dich 120 weg
       en.contactTimer = 0.55;
     }
@@ -5370,7 +5374,7 @@ function updateProjectiles(dt) {
 
     if (!remove && strategyMode && stShotHit(pr)) remove = true;
     if (!remove && distXY(pr.x, pr.y, player.x, player.y) < pr.r + player.r && invulnTimer <= 0) {
-      damagePlayer(pr.remote ? netCapHit(pr.dmg) : pr.dmg);
+      damagePlayer(pr.remote ? netCapHit(pr.dmg) : pr.dmg, pr.by || 'shot');
       if (pr.isInk) player.slowTimer = 2.2;
       if (pr.skin === 'squid' && playerDown <= 0) { player.leech = Math.min(3, (player.leech || 0) + 1); showToast('🦑 Ein Kalmarbaby hängt an dir – schwimm schnell, um es abzuschütteln!'); }
       if (pr.vamp && !pr.remote) enemies.forEach(function(e){ if (e.type === 'vampirkalmar' && e.isBoss && !e.dead) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * VAMP_INK_HEAL); });   // Bluttinte heilt ihn
@@ -5383,7 +5387,7 @@ function updateProjectiles(dt) {
 function shieldRechargeTime(level) { return Math.max(5, 16 - level*2.2); }
 
 // Gibt true zurück, wenn der Treffer Lebenspunkte gekostet hat (false: vom Schutzschild geblockt)
-function damagePlayer(amount) {
+function damagePlayer(amount, by) {
   const p = player;
   if (playerDown > 0 || (Net.on && inHafen(p.x, p.y)) || netRiding() || p.swallow) return false;   // verschluckt: nur der Schlund tut weh (7.2)
     // online: ohnmächtig, im Hafen oder beim Strömungsritt nimmt man keinen Schaden
@@ -5396,6 +5400,7 @@ function damagePlayer(amount) {
     return false;
   }
   const reduced = Math.max(1, amount - p.armor);
+  p.lastBy = by || 'other';
   p.hp -= reduced;
   p.hitFlash = 0.25;
   invulnTimer = 0.5;
@@ -5505,6 +5510,7 @@ function updateDowned(dt) {
 const takenEach = new Set(), pendingEach = new Set();   // genommen / beansprucht (wartet auf die Bestätigung)
 function eachKey(pk) { return (pk.remote ? pk.owner : 'me') + ':' + pk.src + ':' + pk.type; }
 function eachBlocked(pk) { if (!pk.each || pk.src == null) return false; const k = eachKey(pk); return takenEach.has(k) || (pendingEach.has(k) && !pk.claimed); }
+const FIRST_MAGNET = 520;   // Reichweite dieser ersten Perlen
 function updatePickups(dt) {
   const p = player;
   for (let i = pickups.length - 1; i >= 0; i--) {
@@ -5523,8 +5529,9 @@ function updatePickups(dt) {
       }
     }
     if (eachBlocked(pk)) continue;                  // liegt für die anderen da
-    if (d < p.magnet) {
-      const pull = Math.max(120, (p.magnet - d) * 6);
+    // Stufe 1 und 2: die ersten XP-Perlen schwimmen von selbst zu dir, damit die erste Karte früh kommt (sonst erst nach ~40 s, wenn man ihnen nicht nachschwimmt)
+    if (d < p.magnet || (runLevel <= 2 && pk.type === 'xp' && !pk.remote && !strategyMode && d < FIRST_MAGNET)) {
+      const pull = Math.max(d < p.magnet ? 120 : 260, (p.magnet - d) * 6);
       const dx = p.x - pk.x, dy = p.y - pk.y;
       const dd = Math.hypot(dx,dy) || 1;
       pk.x += (dx/dd) * pull * dt;
@@ -5780,7 +5787,7 @@ function update(dt) {
   if (down) { updateDowned(dt); if (gameState !== 'playing') return; } else if (!(ride && netRideUpdate(dt))) updatePlayer(dt);
   const riding = netRiding();
   if (!down && !riding) updateWeapons(dt);
-  updateEnemies(dt);
+  updateEnemies(dt); actingType = null;
   updateProjectiles(dt);
   updateHazards(dt);
   boundTouch(dt);
@@ -6047,9 +6054,9 @@ function bossAbility(en, dt, d) {
 }
 
 // Gegnerschüsse, Zonen und Magmawellen entstehen nur hier: online sieht jeder Mitspieler in der Nähe dieselben (Netz-Teil)
-function pushEnemyShot(pr) { enemyProjectiles.push(pr); if (Net.live) netAnnounce('s', pr); }
-function pushZone(z) { zones.push(z); if (Net.live) netAnnounce('z', z); }
-function pushWave(sw) { shockwaves.push(sw); if (Net.live) netAnnounce('w', sw); }
+function pushEnemyShot(pr) { if (actingType) pr.by = actingType; enemyProjectiles.push(pr); if (Net.live) netAnnounce('s', pr); }
+function pushZone(z) { if (actingType) z.by = actingType; zones.push(z); if (Net.live) netAnnounce('z', z); }
+function pushWave(sw) { if (actingType) sw.by = actingType; shockwaves.push(sw); if (Net.live) netAnnounce('w', sw); }
 // Meeresungeheuer-Sog: zieht deinen Blobi zum Boss (online nur in der Nähe; den Sog eines Mitspieler-Bosses wendet der Netz-Teil an)
 const SOG_RANGE = 900;
 function sogPull(en, dt, dl) {
@@ -6125,10 +6132,10 @@ function proxyStep(pr, dt) {
   const p = player;
   if (distXY(pr.x, pr.y, p.x, p.y) < pr.r + p.r && pr.contactTimer <= 0 && invulnTimer <= 0 && playerDown <= 0) {
     pr.contactTimer = 0.55;
-    if (pr.part === 'twin' && !b.noContact) damagePlayer(b.dmg);
-    else if (pr.part === 'seg' && !b.noContact) damagePlayer(b.dmg * 0.6);
-    else if (pr.part === 'worm' && pr.up) damagePlayer(b.dmg * 0.7);
-    else if (pr.part === 'guard') damagePlayer(b.dmg * 0.4);
+    if (pr.part === 'twin' && !b.noContact) damagePlayer(b.dmg, b.type);
+    else if (pr.part === 'seg' && !b.noContact) damagePlayer(b.dmg * 0.6, b.type);
+    else if (pr.part === 'worm' && pr.up) damagePlayer(b.dmg * 0.7, b.type);
+    else if (pr.part === 'guard') damagePlayer(b.dmg * 0.4, b.type);
     else if (pr.part === 'chest') schatzOpen(b, pr);
   }
 }
@@ -6541,7 +6548,7 @@ const BOSS_SIG = {
 function twinThreadCheck(a, b, dmg) {
   const p = player;
   if (playerDown > 0 || invulnTimer > 0 || (Net.on && inHafen(p.x, p.y))) return;
-  if (segDist(p.x, p.y, a.x, a.y, b.x, b.y) < 12 + p.r * 0.5) damagePlayer(a.remote ? netCapHit(dmg) : dmg);
+  if (segDist(p.x, p.y, a.x, a.y, b.x, b.y) < 12 + p.r * 0.5) damagePlayer(a.remote ? netCapHit(dmg) : dmg, a.type);
 }
 // der Boss ist besiegt: seine Teile (zweiter Zwilling, Truhen) verschwinden mit ihm
 function bossPartsGone(en) {
@@ -6606,7 +6613,7 @@ function playerBossEffects(p, dt) {
   if (gameState !== 'playing') return;
   if (p.rootT > 0) p.rootT -= dt;
   if (p.leech > 0) {                                  // Kalmarbabys: 1 % pro Sekunde je Baby; 1,5 s schnell schwimmen schüttelt sie ab
-    if (invulnTimer <= 0) { p.hp -= p.maxHp * 0.01 * p.leech * dt; if (p.hp <= 0) { p.hp = 0; onPlayerDeath(); return; } }
+    if (invulnTimer <= 0) { p.lastBy = 'kalmarbaby'; p.hp -= p.maxHp * 0.01 * p.leech * dt; if (p.hp <= 0) { p.hp = 0; onPlayerDeath(); return; } }
     const mv = getMoveVector();
     p.shakeT = mv.mag > 0.8 ? (p.shakeT || 0) + dt : 0;
     if (p.shakeT >= 1.5) { p.leech = 0; p.shakeT = 0; spawnBurst(p.x, p.y, '#ff4d6a', 12); showToast('Abgeschüttelt!'); }
@@ -6617,7 +6624,7 @@ function playerBossEffects(p, dt) {
     sw.t += dt;
     if (!en || en.dead || sw.t >= 3 || sw.dealt >= sw.need) { swallowEnd(p, en); return; }
     p.x = en.x; p.y = en.y;
-    if (sw.tick === undefined || (sw.tick -= dt) <= 0) { sw.tick = 0.25; p.hp -= p.maxHp * 0.08 * 0.25; p.hitFlash = 0.15; if (p.hp <= 0) { p.hp = 0; p.swallow = null; onPlayerDeath(); } }
+    if (sw.tick === undefined || (sw.tick -= dt) <= 0) { sw.tick = 0.25; p.lastBy = 'schlinger'; p.hp -= p.maxHp * 0.08 * 0.25; p.hitFlash = 0.15; if (p.hp <= 0) { p.hp = 0; p.swallow = null; onPlayerDeath(); } }
   }
 }
 function swallowEnd(p, en) {
@@ -6656,7 +6663,7 @@ function tetherDrain(p, dt) {
     const en = list[i];
     if (en.type !== 'vampirkalmar' || en.state !== 'tether' || en.dead || en.tg !== p || distXY(en.x, en.y, p.x, p.y) > 420) continue;
     if (invulnTimer > 0 || playerDown > 0 || (Net.on && inHafen(p.x, p.y))) return;
-    p.hp -= p.maxHp * VAMP_DRAIN * dt;
+    p.lastBy = en.type; p.hp -= p.maxHp * VAMP_DRAIN * dt;
     if (p.hp <= 0) { p.hp = 0; onPlayerDeath(); }
     return;
   }
@@ -7517,7 +7524,7 @@ function pctHit(frac) {
   const p = player;
   if (!p || playerDown > 0 || invulnTimer > 0 || p.swallow || (Net.on && inHafen(p.x, p.y))) return;
   if (p.shieldReady) { p.shieldReady = false; p.shieldTimer = shieldRechargeTime(p.passives.schild || 1); spawnBurst(p.x, p.y, '#bfe7ff', 12); return; }
-  p.hp -= p.maxHp * frac; p.hitFlash = 0.3; invulnTimer = Math.max(invulnTimer, 0.5); Sfx.hurt && Sfx.hurt();
+  p.lastBy = (legendBoss() || {}).type || 'legend'; p.hp -= p.maxHp * frac; p.hitFlash = 0.3; invulnTimer = Math.max(invulnTimer, 0.5); Sfx.hurt && Sfx.hurt();
   if (p.hp <= 0) { p.hp = 0; onPlayerDeath(); }
 }
 // Spieler nach id (ich oder ein Mitspieler), Position aus meiner Sicht
@@ -7682,7 +7689,7 @@ function legendZoneHit(z, p) {
   if (z.kind === 'current' && z.v2) {                 // Legenden 2.0: Gezeitenatem in Blickrichtung; schiebt und verletzt, ausser im Windschatten eines Felsens
     if (safe || distXY(z.x, z.y, p.x, p.y) > z.r || legLee(p, z.ga)) return;
     const dt = legFx.dt || 1 / 60; p.x += Math.cos(z.ga) * z.dmg * dt; p.y += Math.sin(z.ga) * z.dmg * dt;
-    if (runTime - (z.hurtAt || -9) > 0.5 && invulnTimer <= 0) { z.hurtAt = runTime; damagePlayer(z.remote ? netCapHit(z.hurt) : z.hurt); }
+    if (runTime - (z.hurtAt || -9) > 0.5 && invulnTimer <= 0) { z.hurtAt = runTime; damagePlayer(z.remote ? netCapHit(z.hurt) : z.hurt, z.by || z.kind); }
   } else if (z.kind === 'current') {                         // Strömung: schiebt 80/s, ausser hinter einem Felsen
     if (safe) return;
     const hid = zones.some(function(s){ return s.kind === 'shelter' && distXY(s.x, s.y, p.x, p.y) < s.r + 30; });
@@ -7705,7 +7712,7 @@ function legendZoneHit(z, p) {
     const m = playerById(z.x2); if (!m || safe) return;
     const dd = distXY(m.x, m.y, p.x, p.y);
     spawnBurst(m.x, m.y, z.sk === 0 ? '#9be36a' : '#ff6a2a', 26);
-    if (z.sk === 0) { if (dd < 200) { p.slowTimer = Math.max(p.slowTimer || 0, 4); invulnTimer <= 0 && damagePlayer(z.dmg); } }
+    if (z.sk === 0) { if (dd < 200) { p.slowTimer = Math.max(p.slowTimer || 0, 4); invulnTimer <= 0 && damagePlayer(z.dmg, z.by || z.kind); } }
     else if (z.sk === 1) { if (m === player) pctHit(0.3); else if (dd < 150) pctHit(z.dmg); }
     else { if (dd < z.r * 1.15) { let n = 1; Net.peers.forEach(function(pe){ if (netPeerActive(pe) && !(pe.fl & NF_DOWN) && distXY(pe.x, pe.y, m.x, m.y) < z.r * 1.15) n++; }); if (m !== player && distXY(player.x, player.y, m.x, m.y) >= z.r * 1.15) n = n; pctHit(z.dmg / n); } }
   } else if (z.kind === 'gaze') {                     // Der Blick: wer zum Auge schaut, verliert 60 % und ist 3 s geblendet
@@ -7724,13 +7731,13 @@ function legendZoneHit(z, p) {
     if (safe) return;
     const inside = z.kind === 'cap' ? segDist(p.x, p.y, z.x, z.y, z.x2, z.y2) < z.r + p.r * 0.5 : (distXY(z.x, z.y, p.x, p.y) < z.r + p.r * 0.5 && (z.gw >= 6.28 || Math.abs(normalizeAngle(Math.atan2(p.y - z.y, p.x - z.x) - z.ga)) < z.gw / 2) && (z.ri == null || distXY(z.x, z.y, p.x, p.y) > z.ri - p.r * 0.5));
     if (!inside) return;
-    if (z.dmg > 0 && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg);
+    if (z.dmg > 0 && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg, z.by || z.kind);
     if (z.root && playerDown <= 0) { p.rootT = Math.max(p.rootT || 0, z.root); showToast('🌱 Wurzeln halten dich fest – ein Freund kann sie kappen!'); }   // Wurzelgriff (Tangmutter)
     if (z.sk === 1) { const dd = distXY(z.x, z.y, p.x, p.y) || 1; p.x += (p.x - z.x) / dd * 110; p.y += (p.y - z.y) / dd * 110; }
   } else if (z.kind === 'floor') {                    // Lavaboden: nur auf einer (oben liegenden) Basaltplatte bist du sicher
     if (safe || distXY(z.x, z.y, p.x, p.y) > z.r) return;
     const onPlate = allEnemies().some(function(e){ return e.vv === 30 && !e.dead && distXY(e.x, e.y, p.x, p.y) < e.r; });
-    if (!onPlate && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg);
+    if (!onPlate && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg, z.by || z.kind);
   }
 }
 // Greifarm einer Legende hält mich: zum Maul gezogen (100/s); am Maul angekommen = ohnmächtig
@@ -7742,7 +7749,7 @@ function legendGrab(p, dt) {
     if (t.dead || !(t.vv >= 100) || (t.vv - 100) !== (Net.id % 800)) continue;
     const b = legendBoss(); if (!b) return;
     const dd = distXY(b.x, b.y, p.x, p.y);
-    if (dd < b.r + 20) { if (playerDown <= 0) { p.hp = 0; onPlayerDeath(); } return; }
+    if (dd < b.r + 20) { if (playerDown <= 0) { p.lastBy = b.type; p.hp = 0; onPlayerDeath(); } return; }
     p.x += (b.x - p.x) / dd * 100 * dt; p.y += (b.y - p.y) / dd * 100 * dt;
     return;
   }
@@ -10399,12 +10406,12 @@ function updateHazards(dt) {
     if (z.t >= z.warn) {
       if (z.kind === 'slam' && !z.hit) {
         z.hit = true; spawnBurst(z.x, z.y, z.sk === 5 ? '#6b8f3a' : '#c98bff', 12);
-        if (z.dmg > 0 && distXY(z.x, z.y, p.x, p.y) < z.r + p.r * 0.5 && invulnTimer <= 0) { damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg); if (z.sk === 5 && playerDown <= 0) p.rootT = 0.8; }   // Wurzeln halten fest
+        if (z.dmg > 0 && distXY(z.x, z.y, p.x, p.y) < z.r + p.r * 0.5 && invulnTimer <= 0) { damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg, z.by || z.kind); if (z.sk === 5 && playerDown <= 0) p.rootT = 0.8; }   // Wurzeln halten fest
       } else if (z.kind === 'burst' && !z.hit) {          // Explosiv-Champion: der Kreis platzt einmal
         z.hit = true; spawnBurst(z.x, z.y, '#ff9a3c', 20); Sfx.crack();
-        if (distXY(z.x, z.y, p.x, p.y) < z.r + p.r * 0.5 && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg);
+        if (distXY(z.x, z.y, p.x, p.y) < z.r + p.r * 0.5 && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg, z.by || z.kind);
       } else if (z.kind === 'lava') {
-        if (distXY(z.x, z.y, p.x, p.y) < z.r && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg);
+        if (distXY(z.x, z.y, p.x, p.y) < z.r && invulnTimer <= 0) damagePlayer(z.remote ? netCapHit(z.dmg) : z.dmg, z.by || z.kind);
         lavaBurnEnemies(z, dt);
       } else if (ZONE_KINDS.indexOf(z.kind) > 2) zoneHit(z, p);   // Boss-Zonen 7.2
     }
@@ -10417,7 +10424,7 @@ function updateHazards(dt) {
     const dd = distXY(sw.x, sw.y, p.x, p.y), gw = sw.gw || 0.33;
     if (!sw.hit && invulnTimer <= 0 && Math.abs(dd - sw.r) < 14 + p.r * 0.5) {
       const a = Math.atan2(p.y - sw.y, p.x - sw.x);
-      if (!sw.gaps.some(function(g){ return Math.abs(normalizeAngle(a - g)) < gw; })) { sw.hit = true; damagePlayer(sw.remote ? netCapHit(sw.dmg) : sw.dmg); }
+      if (!sw.gaps.some(function(g){ return Math.abs(normalizeAngle(a - g)) < gw; })) { sw.hit = true; damagePlayer(sw.remote ? netCapHit(sw.dmg) : sw.dmg, sw.by || 'wave'); }
     }
     if (sw.r > (sw.max || 900)) shockwaves.splice(i, 1);
   }
@@ -10477,16 +10484,16 @@ function zoneHit(z, p) {
     const n = 6; for (let k = 0; k <= n; k++) spawnBurst(z.x + (z.x2 - z.x) * k / n, z.y + (z.y2 - z.y) * k / n, '#d9f4ff', 3);
     const inLane = !safe && segDist(p.x, p.y, z.x, z.y, z.x2, z.y2) < z.r + p.r * 0.5;
     if (inLane && z.sk === 2) { trySwallow(z); return; }                     // Schlund des Schlingers
-    if (z.dmg > 0 && inLane && invulnTimer <= 0) damagePlayer(dmg);
+    if (z.dmg > 0 && inLane && invulnTimer <= 0) damagePlayer(dmg, z.by || z.kind);
     if (inLane && z.sk === 1) { const a = Math.atan2(z.y - p.y, z.x - p.x), dd = Math.min(150, Math.max(0, distXY(z.x, z.y, p.x, p.y) - 70)); p.x += Math.cos(a) * dd; p.y += Math.sin(a) * dd; }   // Greifschere zieht dich heran
   } else if (z.kind === 'sting') {
-    if (!safe && invulnTimer <= 0 && segDist(p.x, p.y, z.x, z.y, z.x2, z.y2) < z.r + p.r * 0.4) damagePlayer(dmg);
+    if (!safe && invulnTimer <= 0 && segDist(p.x, p.y, z.x, z.y, z.x2, z.y2) < z.r + p.r * 0.4) damagePlayer(dmg, z.by || z.kind);
   } else if (z.kind === 'cage') {
     if (z.hit) return;
     z.hit = true; spawnBurst(z.x, z.y, '#ff9f8a', 10);
     for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; spawnBurst(z.x + Math.cos(a) * z.r, z.y + Math.sin(a) * z.r, '#e0796a', 3); }
     Sfx.crack();
-    if (!safe && invulnTimer <= 0 && distXY(z.x, z.y, p.x, p.y) < cageR(z)) damagePlayer(dmg);
+    if (!safe && invulnTimer <= 0 && distXY(z.x, z.y, p.x, p.y) < cageR(z)) damagePlayer(dmg, z.by || z.kind);
   } else if (z.kind === 'gust') {
     if (z.hit) return;
     z.hit = true;
@@ -10494,13 +10501,13 @@ function zoneHit(z, p) {
     if (!safe && dd < z.r) {
       const a = Math.atan2(p.y - z.y, p.x - z.x), push = Math.max(0, Math.min(150, z.r + 40 - dd));
       p.x += Math.cos(a) * push; p.y += Math.sin(a) * push;
-      if (z.dmg > 0 && invulnTimer <= 0) damagePlayer(dmg);
+      if (z.dmg > 0 && invulnTimer <= 0) damagePlayer(dmg, z.by || z.kind);
       for (let k = 0; k < 4; k++) particles.push(makeInkCloudParticle(p.x + (Math.random() - 0.5) * 120, p.y + (Math.random() - 0.5) * 120, 70));
     }
   } else if (z.kind === 'slow') {
     if (!safe && distXY(z.x, z.y, p.x, p.y) < z.r) {
       p.slowTimer = Math.max(p.slowTimer || 0, 0.25);
-      if (z.dmg > 0) { z.tick = (z.tick || 0) - 1 / 60; if (z.tick <= 0 && invulnTimer <= 0) { z.tick = 1; damagePlayer(dmg); } }   // Giftwolke sticht einmal pro Sekunde
+      if (z.dmg > 0) { z.tick = (z.tick || 0) - 1 / 60; if (z.tick <= 0 && invulnTimer <= 0) { z.tick = 1; damagePlayer(dmg, z.by || z.kind); } }   // Giftwolke sticht einmal pro Sekunde
     }
   } else if (z.kind === 'pull') {                    // Köder / Sog: zieht langsam zur Mitte
     const dd = distXY(z.x, z.y, p.x, p.y);
@@ -17784,7 +17791,7 @@ function raidHit(t, dmg) {
   if (t.hp <= 0) { t.hp = 0; t.dead = true; t.raidB.ruin = true; RD.destroyed++; spawnBurst(t.x, t.y, '#ffd76a', 18); Sfx.crack(); if (RD.camp != null && t.raidB.type === 'stash') campSack(RD.camp); }
 }
 function raidFoeHurt(f, dmg) {
-  if (f === player) { if (gameState === 'playing') damagePlayer(dmg * RAID_PLAYER_DMG); }
+  if (f === player) { if (gameState === 'playing') damagePlayer(dmg * RAID_PLAYER_DMG, 'raid'); }
   else if (f && f.type && !f.dead) { f.hp -= dmg; f.hitFlash = 0.15; if (f.hp <= 0) stTroopDie(f); }
 }
 function raidFoes() { const l = []; if (player && player.hp > 0 && playerDown <= 0) l.push(player); for (let i = 0; i < stTroops.length; i++) if (!stTroops[i].dead) l.push(stTroops[i]); return l; }
@@ -20909,7 +20916,7 @@ function campWake(i) {                                 // das Lager ist nah: sei
 }
 function campDrop(i) { if (RD && RD.camp === i) campEnd(true); campFoes = campFoes.filter(function(u){ return u.ci !== i; }); campAct[i] = 0; }
 function campReset() { campEnd(true); campFoes = []; campAct = []; partyClear(); }
-function campHurt(f, dm) { if (f === player) { if (gameState === 'playing') damagePlayer(dm); } else raidFoeHurt(f, dm); }
+function campHurt(f, dm) { if (f === player) { if (gameState === 'playing') damagePlayer(dm, 'camp'); } else raidFoeHurt(f, dm); }
 function campFoeHit(u, dmg, src) {
   if (u.dead) return;
   const d = INK_TYPES[u.ty]; if (d.front && !src && (player.x - u.x) * u.face > 0) dmg *= 1 - d.front;       // Schildträger: -70 % von vorn
@@ -23261,7 +23268,7 @@ function netRemoteUpdate(dt) {
     if (en.dead || en.frozen || gameState !== 'playing') continue;
     const ghost = en.vv === 1 || en.vv >= 3 || en.state === 'dive' || en.state === 'rise' || en.state === 'hide';   // Schatten, vergraben, Truhe: keine Berührung
     if (!ghost && distXY(en.x, en.y, p.x, p.y) < en.r + p.r && en.contactTimer <= 0 && invulnTimer <= 0) {
-      if (damagePlayer(netCapHit(en.dmg)) && hasTrait(en, 'vampir')) vampirHeal(en);
+      if (damagePlayer(netCapHit(en.dmg), en.type) && hasTrait(en, 'vampir')) vampirHeal(en);
       en.contactTimer = 0.55;
     }
     if (en.isBoss && en.state === 'sog' && !netRiding()) sogPull(en, dt, distXY(en.x, en.y, p.x, p.y) || 1);
@@ -23593,7 +23600,7 @@ function netProcessPvp(now) {
     if (from && !netFoe(from)) continue;                          // das eigene Team trifft nie
     if (h.x != null && !netPvpConfirm(h)) continue;               // dort war ich zu der Zeit gar nicht: kein Treffer
     Net.lastPvpBy = h.from; Net.lastPvpAt = now;
-    damagePlayer(Math.min(h.dmg * PVP_DMG, player.maxHp * PVP_HIT_FRAC));
+    damagePlayer(Math.min(h.dmg * PVP_DMG, player.maxHp * PVP_HIT_FRAC), 'pvp');
     if (gameState !== 'playing' || playerDown > 0) break;
   }
 }
