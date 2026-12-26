@@ -1551,7 +1551,7 @@ const LBX = (function(){
   try {
     const q = new URLSearchParams(location.search); if (q.get('lord') !== '1') return null;
     sbxNoNet(); const mv = q.get('move');
-    return { phase: Math.max(1, Math.min(9, parseInt(q.get('phase'), 10) || 1)), god: q.get('god') === '1', enter: q.get('enter') !== '0', kick: q.get('kick') === '1', suit: q.get('suit') === '1', dark: q.get('dark') === '1', lie: q.get('lie') === '1', end: q.get('end') === '1', why: q.get('why') || 'hp', hold: q.get('tap') === '1' || !navigator.webdriver, arm: q.get('arm'), move: ['flop', 'tide', 'gulp', 'arms', 'guard', 'fruit', 'ship', 'tiles', 'night', 'towers', 'ato', 'kelp', 'aby', 'mag'].indexOf(mv) !== -1 ? mv : null, fake: q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
+    return { phase: Math.max(1, Math.min(9, parseInt(q.get('phase'), 10) || 1)), god: q.get('god') === '1', enter: q.get('enter') !== '0', kick: q.get('kick') === '1', suit: q.get('suit') === '1', dark: q.get('dark') === '1', lie: q.get('lie') === '1', end: q.get('end') === '1', why: q.get('why') || 'hp', hold: q.get('tap') === '1' || !navigator.webdriver, arm: q.get('arm'), side: q.get('side'), move: ['flop', 'tide', 'gulp', 'arms', 'guard', 'fruit', 'ship', 'tiles', 'night', 'towers', 'ato', 'kelp', 'aby', 'mag'].indexOf(mv) !== -1 ? mv : null, fake: q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
   } catch (e) { return null; }
 })();
 const TESTBOX = !!(SBX || LBX);
@@ -24962,11 +24962,11 @@ function lordCome(why) {
     hp: 1000, maxHp: 1000, dps: 0, dealt: 0, lost: 0, num: 0, numT: 0, mv: null, mi: 0, gap: 1.2, lanes: [], waves: [], shots: [], scraps: [], drops: [], say: null, tips: {}, dark: 0, black: 0, bars: 0,
     cam: { x: camera.x, y: camera.y }, beat: 0, beatT: 0, best: 0, hide: false,
     md: -1, suit: false, on: false, pow: 0, toot: 0, ai: 0, aim: [2.4, 0.75], kick: [0, 0], marks: [], beams: [], guards: [],
-    red: false, dk: 0, mk: 1, vis: 1, lit: 0, tw: 0, twTo: 0, twT: 1.2, twN: 0, bo: 0, boT: 0, oo: 0, jw: 0, lied: false, rips: [], hulks: [], tiles: [], walls: [], pings: [], pingT: 0, night: 0, nightTo: 0, towers: [], ninja: null, blobi: null, heroes: [], gl: 0, scare: 0, scared: false, bare: false, bareAt: -9, legs: [], shade: 0, endT: -1, proof: lordWhy, hold: false, tap: false, holdT: 0,
+    red: false, dk: 0, mk: 1, vis: 1, lit: 0, tw: 0, twTo: 0, twT: 1.2, twN: 0, bo: 0, boT: 0, oo: 0, jw: 0, lied: false, rips: [], hulks: [], tiles: [], walls: [], pings: [], pingT: 0, night: 0, nightTo: 0, towers: [], ninja: null, blobi: null, plays: [], side: { mv: null, gap: 9, i: 0 }, scare: 0, scared: false, bare: false, bareAt: -9, legs: [], shade: 0, endT: -1, proof: lordWhy, hold: false, tap: false, holdT: 0,
     me: { hp: hp, mh: hp, spd: m.spd * (1 + 0.04 * (p.passives.tempo || 0)), dmg: m.dmg * (1 + 0.08 * (p.passives.schlag || 0)), arm: 1 - 0.05 * (p.passives.panzerung || 0), inv: 0, vx: 0, vy: 0, mx: 0, my: 0, sh: 3, shOn: false, tick: 0, flash: 0 } };
   Lord.en = { lord: true, id: ++enemySeq, type: 'lord', name: 'Lord Blobfisch', x: Lord.x, y: Lord.y, r: LB.hit, hp: 1000, maxHp: 1000, dmg: 0, speed: 0, isBoss: true, untouch: true, noContact: true, hitFlash: 0, slowTimer: 0, orbitHitTimer: 0, phase: 1, color: '#d98296' };
   enemies = crowd.concat([Lord.en]);
-  boundReset(); minionEntities = []; showScreen(null); setHudVisible(true); gameState = 'playing'; lastTime = 0;
+  boundReset(); minionEntities = []; showScreen(null); setHudVisible(true); gameState = 'playing'; lastTime = 0; lordArtLoad();
   if (quick) { Lord.pool = 1; Lord.deep = true; enemies = [Lord.en]; } else lordSfx('hush');
   return true;
 }
@@ -25025,7 +25025,7 @@ function lordRim(p) {
 function lordInSlime(x, y) {
   const a = Lord.lanes;
   for (let i = 0; i < a.length; i++) { const z = a[i]; if (z.t >= z.warn && z.t < z.warn + LB.tide.life && lordOnLane(z, x, y, z.reach)) return true; }
-  for (let i = 0; i < Lord.marks.length; i++) { const z = Lord.marks[i]; if (z.k === 'ink' && z.t >= z.warn && z.t < z.warn + 2.9 && Math.hypot(x - z.x, y - z.y) < z.r) return true; }      // Tinte klebt wie Schleim
+  for (let i = 0; i < Lord.marks.length; i++) { const z = Lord.marks[i]; if (z.k === 'ink' && z.t >= z.warn && z.t < z.warn + (z.slime ? 1.3 : 2.9) && Math.hypot(x - z.x, y - z.y) < z.r) return true; }      // Tinte klebt wie Schleim
   return false;
 }
 function lordOnLane(z, x, y, reach) { const dx = x - z.x, dy = y - z.y, u = dx * z.c + dy * z.s; return u > 70 && u < reach && Math.abs(dy * z.c - dx * z.s) < LB.tide.w / 2 + 6; }
@@ -25045,7 +25045,7 @@ function lordHurt(dmg, fx, fy, push) {                              // eigener S
   if (me.shOn) { me.shOn = false; me.sh = Math.max(6, 16 - 2.2 * (p.passives.schild || 1)); me.inv = 0.5; spawnBurst(p.x, p.y, '#5ef2c0', 16); Sfx.shieldBlock(); return false; }
   me.inv = 0.75; me.flash = 0.25; Sfx.hurt(); spawnBurst(p.x, p.y, '#ff8aa8', 10);
   if (LBX && LBX.god) return true;
-  me.hp -= dmg * me.arm * lordHard();
+  me.hp -= dmg * me.arm * lordHard() * (L.n > 2 ? 0.72 : 1);      // Phase 4: mehr zugleich, dafür trifft jedes Stück schwächer
   if (me.hp <= 0) { me.hp = 0; L.st = 'eat'; L.t = 0; L.say = null; L.mv = null; L.en.untouch = true; L.from = { x: p.x, y: p.y, lx: L.x, ly: L.y }; L.openTo = 1; L.mood = 1; projectiles = []; minionEntities = []; lordSfx('inhale'); }
   return true;
 }
@@ -25059,15 +25059,16 @@ function lordFight(dt, slime) {
   const dx = p.x - L.x, dy = p.y - L.y, d = Math.hypot(dx, dy) || 1;
   if (!L.mv) {
     if (d > 300) lordHeave(Math.min(d - 300, 52 * h), dx / d, dy / d, dt * Math.sqrt(h));
-    if ((L.gap -= dt * h) <= 0) {
-      const O = L.n >= 3 ? LORD_ORDER4 : L.n >= 2 ? LORD_ORDER3 : L.n >= 1 ? LORD_ORDER2 : LORD_ORDER; let k = LBX && LBX.move ? LBX.move : O[L.mi++ % O.length]; if (k === 'guard' && L.guards.length > 1) k = 'arms';
+    if ((L.gap -= dt * h) <= 0 && !(lordNextIsNight() && lordBusy())) {
+      const O = lordOrder(); let k = LBX && LBX.move ? LBX.move : O[L.mi++ % O.length]; if (k === 'guard' && L.guards.length > 1) k = 'arms';
       L.mv = { k: k, t: 0 };
       if (LORD_TIP[k] && !L.tips[k]) { L.tips[k] = 1; lordSay(LORD_TIP[k], 1.6, 0); }
     }
-  } else if (L.mv.k === 'flop') lordFlop(dt, h); else if (L.mv.k === 'tide') lordTide(dt, h); else if (L.mv.k === 'arms') lordArms(dt, h); else if (L.mv.k === 'guard') lordCallGuard(dt); else if (LORD_DARK[L.mv.k]) LORD_DARK[L.mv.k](dt, h); else lordGulp(dt, h);
+  } else lordMove(dt, h);
   if (L.st !== 'fight') return;
   if (L.z < 40 && d < 116) lordHurt(12, L.x, L.y, 420);
-  lordArsenal(dt); lordGuards(dt, h); lordWorlds(dt); lordLegends(dt, h);
+  lordBeside(dt, h); if (L.st !== 'fight') return;
+  lordArsenal(dt); lordGuards(dt, h); lordWorlds(dt); lordPlays(dt, h); lordLegends(dt, h);
   for (let i = L.waves.length - 1; i >= 0; i--) {                   // Ringwelle mit Lücken
     const w = L.waves[i], r0 = w.r; w.r += LB.flop.wave * Math.sqrt(h) * dt;
     const q = Math.hypot(p.x - w.x, p.y - w.y), a = Math.atan2(p.y - w.y, p.x - w.x);
@@ -25087,7 +25088,8 @@ function lordFight(dt, slime) {
     if (s.t > 5) L.shots.splice(i, 1);
   }
 }
-function lordMoveEnd(rest) { const L = Lord; if (L.red && L.mi % 2) { L.boT = 0.42; lordSfx('heart'); } else if (L.red) lordGlimpse(); L.mv = null; L.openTo = 0; L.mood = 0.35; L.flare = 0; L.gap = rest; }
+function lordMove(dt, h) { const k = Lord.mv.k; if (k === 'flop') lordFlop(dt, h); else if (k === 'tide') lordTide(dt, h); else if (k === 'arms') lordArms(dt, h); else if (k === 'guard') lordCallGuard(dt); else if (k === 'rain') lordRain(dt, h); else if (LORD_DARK[k]) LORD_DARK[k](dt, h); else lordGulp(dt, h); }
+function lordMoveEnd(rest) { const L = Lord; if (L.side.run) { L.mv = null; L.side.gap = rest + LORD_PAUSE[Math.min(3, L.n)]; return; } if (L.red && L.mi % 2) { L.boT = 0.42; lordSfx('heart'); } L.mv = null; L.openTo = 0; L.mood = 0.35; L.flare = 0; L.gap = rest; }
 function lordFlop(dt, h) {                                         // Bauchplatscher: springt aus dem Bild, sein Schatten jagt dich, dann der Aufschlag
   const L = Lord, m = L.mv, F = LB.flop, p = player; m.t += dt * (m.s === 'fall' || m.s === 'rest' ? 1 : m.s === 'lock' ? Math.sqrt(h) : h);
   if (!m.s) { m.s = 'crouch'; L.mood = 1; lordSfx('grunt'); }
@@ -25142,7 +25144,7 @@ function lordSuitAt(i) {                            // Lage eines Teils neben se
   const u = Math.min(1, t / LS.up), e = 1 - (1 - u) * (1 - u), q = Math.max(0, Math.min(1, (L.t - c + 0.24) / 0.24)), k = 1 - q * q;
   return [(h[0] + (1 - e) * (h[0] || (i ? 2.7 : 0)) * 0.9) * k, (h[1] + (1 - e) * 3.4 + 0.05 * Math.sin(L.at * 3 + i * 2)) * k, h[2] * k + (1 - e) * 0.8 * k];
 }
-function lordClear() { const L = Lord; L.lanes = []; L.waves = []; L.shots = []; L.marks = []; L.beams = []; L.guards = []; L.salvo = null; L.rips = []; L.hulks = []; L.tiles = []; L.walls = []; L.pings = []; L.nightTo = 0; L.towers = []; L.ninja = null; L.blobi = null; L.heroes = []; L.legs = []; enemies = [L.en]; }
+function lordClear() { const L = Lord; L.lanes = []; L.waves = []; L.shots = []; L.marks = []; L.beams = []; L.guards = []; L.salvo = null; L.rips = []; L.hulks = []; L.tiles = []; L.walls = []; L.pings = []; L.nightTo = 0; L.towers = []; L.ninja = null; L.blobi = null; L.plays = []; L.side = { mv: null, gap: 2, i: L.side.i }; L.legs = []; enemies = [L.en]; }
 function lordStart(n) {                             // die nächste Phase beginnt: ab Phase 2 im Exoskelett (beim ersten Mal steigt es aus dem Wasser), ab Phase 3 als der Dunkle
   const L = Lord; L.n = n; L.t = 0; L.gap = 0.8; L.openTo = 0; L.flare = 0;
   if (n >= 1 && !L.suit && !(LBX && LBX.enter === false && !LBX.suit)) { L.st = 'suit'; L.en.untouch = true; L.mood = 1; lordSfx('rise'); return; }
@@ -25212,8 +25214,8 @@ function lordArsenal(dt) {                          // was seine Waffen im Wasse
   const L = Lord, p = player;
   for (let i = L.marks.length - 1; i >= 0; i--) {
     const z = L.marks[i], was = z.t; z.t += dt;
-    if (was < z.warn && z.t >= z.warn) { lordSfx({ ink: 'splat', fruit: 'slice', bomb: 'boom' }[z.k] || 'stab', 0, z.x); if (z.k === 'fruit') lordHalves(z); else if (z.k === 'bomb') lordQuake(z.x, z.y, 9); spawnBurst(z.x, z.y, z.glue ? '#ffe98a' : z.k === 'ink' ? '#6a3a9a' : '#ffb0a0', 9); if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.r * 0.4) lordHurt(z.dmg, z.x, z.y, 90); }
-    if (z.t > z.warn + (z.k === 'ink' ? 3.4 : 0.55)) L.marks.splice(i, 1);
+    if (was < z.warn && z.t >= z.warn) { lordSfx({ ink: 'splat', fruit: 'slice', bomb: 'boom' }[z.k] || 'stab', 0, z.x); if (z.k === 'fruit') lordHalves(z); else if (z.k === 'bomb') lordQuake(z.x, z.y, 9); spawnBurst(z.x, z.y, z.glue ? '#ffe98a' : z.slime ? '#ff9dc4' : z.k === 'ink' ? '#6a3a9a' : '#ffb0a0', 9); if (Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.r * 0.4) lordHurt(z.dmg, z.x, z.y, 90); }
+    if (z.t > z.warn + (z.slime ? 1.8 : z.k === 'ink' ? 3.4 : 0.55)) L.marks.splice(i, 1);
   }
   for (let i = L.beams.length - 1; i >= 0; i--) {
     const b = L.beams[i], was = b.t; b.t += dt; let end = b.warn + 0.28;
@@ -25391,10 +25393,101 @@ function lordTowerShot(z) {
   else if (z.k === 2) { L.beams.push({ k: 'bolt', P: lordZag({ x: x, y: y - 62 }), t: 0, warn: 0.8, w: 22, dmg: T.bolt }); z.next += 1.8 / z.q; lordSfx('servo', 0, x); }
   else { L.marks.push({ k: 'ink', glue: true, x: p.x + L.me.mx * 50, y: p.y + L.me.my * 50, r: 78, t: 0, warn: 1.05, dmg: T.glue, seed: L.at }); z.next += 1.6 / z.q; lordSfx('toss', 1, x); }
 }
-// Nach jedem zweiten Zug blitzt kurz eine weitere Welt auf (Flappy Blob, Slope, Blobcraft, Wanderung). Ihr Held purzelt heraus und tut nichts
-function lordGlimpse() {
-  const L = Lord, i = L.gl++ % 4, s = player.x < camera.x ? 1 : -1, q = lordInView(camera.x + s * W, camera.y - H * (0.1 + 0.16 * (i % 2)), 132); lordRip(['flappy', 'slope', 'craft', 'walk'][i], q[0], q[1], 108, 1.75);
-  L.heroes.push({ k: i, x: q[0], y: q[1], vx: -s * 62, vy: -190, t: -0.32, s: s, end: q[1] + 165 });
+// ---------- Neben seinem Zug läuft immer ein zweiter Angriff. In Phase 1 und 2 aus seinem eigenen Vorrat, ab Phase 3 spielen die anderen Blobigames mit, ab Phase 4 bis zu zwei davon ----------
+const LORD_BESIDE = [['rain'], ['rain', 'guard', 'tide'], ['flappy', 'slope', 'craft', 'walk', 'towers'], ['craft', 'flappy', 'ship', 'slope', 'walk', 'towers']];
+const LORD_PAUSE = [3.2, 2.2, 1.6, 2.4];               // Ruhe zwischen zwei Nebenangriffen
+const LP = {
+  rain: { n: 5, step: 0.62, r: 66, warn: 1.1, dmg: 7 },
+  flappy: { n: 4, step: 335, v: 205, from: 600, gap: 104, w: 44, half: 760, shift: 120, dmg: 14 },
+  slope: { n: 3, aim: 1.05, step: 1.3, r: 62, v: 780, back: 520, len: 1120, dmg: 18 },
+  craft: { s: 92, wall: 1.05, big: 2.9, stay: 0.5, dmg: 9, bigDmg: 24 },
+  walk: { n: 5, step: 0.86, v: 300, from: 640, to: 560, warn: 0.9, lane: 88, r: 27, dmg: 11 } };
+const LORD_WALKERS = ['camo', 'welder', 'biker', 'radio', 'tiger', 'knight'];
+function lordOrder() { const n = Lord.n; return n >= 3 ? LORD_ORDER4 : n >= 2 ? LORD_ORDER3 : n >= 1 ? LORD_ORDER2 : LORD_ORDER; }
+function lordNextIsNight() { const O = lordOrder(); return (LBX && LBX.move ? LBX.move : O[Lord.mi % O.length]) === 'night'; }
+function lordBusy() { const L = Lord; return L.plays.length + L.towers.length + L.hulks.length > 0 || !!L.side.mv; }
+function lordBeside(dt, h) {
+  const L = Lord, S = L.side, m = L.mv, n = Math.min(3, L.n);
+  if (S.mv) {                                       // ein gewöhnlicher Zug als zweiter: er bekommt seinen eigenen Zustand, Gesicht und Takt gehören dem ersten
+    const keep = [L.gap, L.mood, L.openTo, L.flare]; S.run = true; L.mv = S.mv; lordMove(dt, h); S.mv = L.mv; S.run = false;
+    if (L.st !== 'fight') { S.mv = null; L.mv = null; return; } L.mv = m; L.gap = keep[0]; L.mood = keep[1]; L.openTo = keep[2]; L.flare = keep[3]; return;
+  }
+  if ((S.gap -= dt * Math.sqrt(h)) > 0 || L.plays.length >= (n > 2 && !(m && LX[m.k]) ? 2 : 1)) return;      // neben einer Legende nur ein Spiel
+  const only = LBX && LBX.side; if (only === 'none' || L.nightTo || (m && (m.k === 'gulp' || m.k === 'night')) || lordNextIsNight()) return;      // im Dunkeln und im Sog ist genug los
+  const B = LORD_BESIDE[n], k = only && (LORD_PLAY[only] || LORD_BESIDE.some(function(b){ return b.indexOf(only) >= 0; })) ? only : B[S.i++ % B.length];
+  if ((m && m.k === k) || L.plays.some(function(z){ return z.k === k; }) || (k === 'guard' && L.guards.length > 1) || (k === 'towers' && L.towers.length) || (k === 'craft' && ((m && m.k === 'tiles') || L.tiles.length)) || (k === 'flappy' && Math.abs(L.y + (player.y < L.y ? -330 : 330) - L.cy) > 600)) return;      // die Röhren brauchen Platz zwischen ihm und dem Rand
+  if (LORD_PLAY[k]) { L.plays.push(Object.assign({ k: k, t: 0, i: 0, q: Math.sqrt(h), seed: L.at }, LORD_PLAY[k](h))); S.gap = LORD_PAUSE[n]; } else S.mv = { k: k, t: 0 };
+}
+function lordRain(dt, h) {                          // Phase 1 und 2: Schleim klatscht von oben herunter
+  const L = Lord, m = L.mv, R = LP.rain, p = player; m.t += dt * Math.sqrt(h); m.i = m.i || 0;
+  while (m.i < R.n + L.n && m.t >= m.i * R.step) { const a = m.i * 2.4 + L.at, d = m.i % 2 ? 0 : 90; L.marks.push({ k: 'ink', slime: true, x: p.x + L.me.mx * 60 + Math.cos(a) * d, y: p.y + L.me.my * 60 + Math.sin(a) * d, r: R.r, t: 0, warn: R.warn, dmg: R.dmg, seed: L.at + m.i }); m.i++; }
+  if (m.t > (R.n + L.n) * R.step) lordMoveEnd(1);
+}
+function lordInArena(x, y, m) { const L = Lord, d = Math.hypot(x - L.cx, y - L.cy) || 1, r = Math.min(1, (LB.arena - m) / d); return [L.cx + (x - L.cx) * r, L.cy + (y - L.cy) * r]; }
+function lordHole(k, x, y, s, d) { const q = lordInView(x, y, 100); lordRip(k, q[0], q[1], s, d); return q; }
+const LORD_PLAY = {
+  flappy: function() {                              // Flappy Blob: Röhren kommen von der Seite. Der echte Blob fliegt voraus: wo er flattert, ist die Lücke
+    const F = LP.flappy, L = Lord, p = player, d = p.x > L.cx ? -1 : 1, P = []; let y = p.y, up = p.y < L.y ? -1 : 1;
+    for (let i = 0; i < F.n; i++) { y += up * F.shift * (i ? 0.55 + 0.45 * Math.random() : 0.95); up = Math.random() < 0.75 ? -up : up; if (Math.abs(y - L.cy) > 640) up = y > L.cy ? -1 : 1; if (Math.abs(y - L.y) < 300) { const w = p.y < L.y ? -1 : 1; y = L.y + w * 300; up = w; } P.push({ x: p.x + d * (F.from + i * F.step), y: y, hit: false, by: false }); }
+    const q = lordHole('flappy', p.x + d * W, p.y - 40, 125, 2.2); return { d: d, w: p.y < L.y ? -1 : 1, P: P, bx: q[0], by: q[1], tx: p.x + d * 105, vy: 0 };
+  },
+  slope: function() { return { B: [] }; },
+  craft: function() {                               // Blobcraft: er baut eine Mauer um dich herum. Eine Seite bleibt offen, dann fällt der grosse Block hinein
+    const C = LP.craft, L = Lord, p = player, c = lordInArena(p.x, p.y, 330), D = [[1, 0], [-1, 0], [0, 1], [0, -1]], far = function(v){ const x = c[0] + v[0] * 300, y = c[1] + v[1] * 300; return Math.min(420, Math.hypot(x - L.x, y - L.y)) - Math.max(0, Math.hypot(x - L.cx, y - L.cy) - 850) * 3; }, o = D.reduce(function(a, b){ return far(b) > far(a) ? b : a; }), B = [];
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.max(Math.abs(i), Math.abs(j)) === 2 && !((o[0] && i === o[0] * 2 && Math.abs(j) < 2) || (o[1] && j === o[1] * 2 && Math.abs(i) < 2))) B.push({ x: c[0] + i * C.s, y: c[1] + j * C.s, at: C.wall + 0.3 * bhash(i * 3.3 + j * 7.1 + L.at), on: false });
+    lordHole('craft', c[0] - 330, c[1] - 420, 125, 2.4); return { x: c[0], y: c[1], o: o, B: B };
+  },
+  walk: function() {                                // Wanderung: die ganze Bande rennt die Sandstrasse entlang, in jeder Reihe bleibt eine Spur frei
+    const K = LP.walk, p = player, L = Lord, d = p.x > L.cx ? -1 : 1, a = (Math.random() - 0.5) * 0.5, c = Math.cos(a) * d, s = Math.sin(a) * d, H = []; let f = 1 + (Math.random() * 2 | 0);
+    for (let i = 0; i < K.n; i++) { for (let j = 0; j < 4; j++) if (j !== f) H.push({ u: -K.from - i * K.step * K.v - 26 * bhash(i + j * 3.7), v: (j - 1.5) * K.lane, w: bhash(i * 5.3 + j * 1.9 + L.at) < 0.22 ? 'urchin' : LORD_WALKERS[(i * 3 + j) % 6], hit: false, s: i * 1.7 + j }); f = f === 0 ? 1 : f === 3 ? 2 : f + (Math.random() < 0.5 ? 1 : -1); }
+    lordHole('walk', p.x - c * W, p.y - s * W, 125, 2.2); const o = (Math.random() < 0.5 ? 1 : -1) * K.lane / 2; return { x: p.x - s * o, y: p.y + c * o, c: c, s: s, a: a, d: d, H: H };      // der Blobi steht mitten in einer Spur
+  } };
+function lordPlays(dt, h) {
+  const L = Lord, p = player;
+  for (let n = L.plays.length - 1; n >= 0; n--) {
+    const z = L.plays[n], was = z.t; let gone = false; z.t += dt;
+    if (z.k === 'flappy') {
+      const F = LP.flappy, v = F.v * z.q; let nx = null;
+      z.P.forEach(function(o, i) {
+        o.x -= z.d * v * dt; const dx = (o.x - p.x) * z.d, away = z.w * (o.y - L.y); if (dx > 190 && away < 330) o.y += z.w * Math.min(330 - away, 150 * dt);      // er kriecht nach: die Lücke weicht seinem Körper aus
+        if ((o.x - z.bx) * z.d > -F.w && (!nx || (o.x - nx.x) * z.d < 0)) nx = o;
+        if (!o.hit && Math.abs(dx) < F.w + p.r * 0.5 && Math.abs(p.y - o.y) > F.gap - p.r * 0.45 && Math.abs(p.y - o.y) < F.half) { o.hit = true; lordHurt(F.dmg, p.x + z.d * 20, p.y, 420); lordSfx('clang', 2, p.x); }
+        if (!o.by && dx < -F.w) { o.by = true; if (!o.hit) { lordSfx('ping', 0, p.x); particles.push({ isText: true, text: String(i + 1), color: '#ffffff', x: p.x, y: p.y - 60, vx: 0, vy: -70, life: 0.8, maxLife: 0.8 }); } }
+      });
+      z.bx += (z.tx - z.bx) * Math.min(1, dt * 2.6); const ty = nx ? nx.y : z.by - 200; z.vy += 900 * dt; if (z.by > ty + 12 && z.vy > -60) { z.vy = -250 - Math.min(160, (z.by - ty) * 2.2); z.fl = z.t; } z.by += z.vy * dt;      // er fällt und flattert wie im Original
+      gone = z.P.every(function(o){ return (o.x - p.x) * z.d < -W / 2 - 160 || (o.x - z.tx) * z.d < -900; });
+    } else if (z.k === 'slope') {
+      const O = LP.slope;
+      if (z.i < O.n && z.t >= z.i * O.step / z.q) {
+        const a = (z.i % 2 ? 3.1416 : 0) + z.seed + z.i * 0.9, e = lordInArena(p.x - Math.cos(a) * O.back, p.y - Math.sin(a) * O.back, 40); if (z.i++ < 1) lordHole('slope', e[0], e[1] - 60, 125, 1.8);
+        z.B.push({ x: e[0], y: e[1], a: Math.atan2(p.y - e[1], p.x - e[0]), t: 0, d: 0, hit: false }); lordSfx('grind', 0, e[0]);
+      }
+      z.B.forEach(function(b) {
+        const w = O.aim / z.q, b0 = b.t; b.t += dt; if (b.t < w * 0.45) b.a = Math.atan2(p.y + L.me.my * 45 - b.y, p.x + L.me.mx * 45 - b.x); if (b.t < w) return;
+        if (b0 < w) lordSfx('dash', 0, b.x); if (b.end) return; const d0 = b.d, c = Math.cos(b.a), s = Math.sin(b.a); b.d = Math.min(O.len, b.d + O.v * z.q * dt);
+        if (!b.hit && lordSegDist([[b.x + c * d0, b.y + s * d0], [b.x + c * b.d, b.y + s * b.d]], p.x, p.y) < O.r + p.r * 0.5) { b.hit = true; lordHurt(O.dmg, b.x + c * d0, b.y + s * d0, 420); lordSfx('thud', 0, p.x); }
+        if (b.d >= O.len) { b.end = b.t; const x = b.x + c * O.len, y = b.y + s * O.len; lordSfx('splat', 0, x); lordQuake(x, y, 7); spawnBurst(x, y, '#ff5a50', 16); spawnBurst(x, y, '#ffb0c8', 10); }
+      });
+      z.B = z.B.filter(function(b){ return !b.end || b.t < b.end + 0.9; }); gone = z.i >= O.n && !z.B.length;
+    } else if (z.k === 'craft') {
+      const C = LP.craft, big = C.big / z.q, hs = C.s / 2, r = p.r * 0.55;
+      z.B.forEach(function(b, i) {
+        const at = b.at / z.q, dx = p.x - b.x, dy = p.y - b.y; if (z.t < at) return;
+        if (!b.on) { b.on = true; if (i % 3 === 0) { lordSfx('tile', 0, b.x); lordQuake(b.x, b.y, 3); } spawnBurst(b.x, b.y + 30, '#9a6a3c', 5); if (Math.abs(dx) < hs + r && Math.abs(dy) < hs + r) lordHurt(C.dmg, b.x, b.y, 0); }
+        if (Math.abs(dx) < hs + r && Math.abs(dy) < hs + r) { if (Math.abs(dx) > Math.abs(dy)) p.x = b.x + (dx < 0 ? -1 : 1) * (hs + r); else p.y = b.y + (dy < 0 ? -1 : 1) * (hs + r); }      // die Blöcke sind fest
+      });
+      if (was < big && z.t >= big) {
+        lordSfx('slam', 0, z.x); lordQuake(z.x, z.y, 18); lordSplash(z.x, z.y, 1.1); if (Math.max(Math.abs(p.x - z.x), Math.abs(p.y - z.y)) < C.s * 1.5 + r) lordHurt(C.bigDmg, z.x, z.y, 0);
+      }
+      if (was < big + C.stay && z.t >= big + C.stay) { lordSfx('crack', 0, z.x); z.B.forEach(function(b){ for (let j = 0; j < 4; j++) spawnBurst(b.x, b.y, j % 2 ? '#74c43e' : '#8a5a34', 3); }); z.B = []; }
+      gone = z.t > big + C.stay + 0.7;
+    } else if (z.k === 'walk') {
+      const K = LP.walk; if (z.t < K.warn / z.q) continue; if (z.t > z.i * 0.34 + 1) { z.i++; lordSfx('step', 0, z.x); }
+      z.H.forEach(function(e) { e.u += K.v * z.q * dt; const x = z.x + z.c * e.u - z.s * e.v, y = z.y + z.s * e.u + z.c * e.v; if (!e.hit && Math.hypot(p.x - x, p.y - y) < K.r + p.r * 0.5) { e.hit = true; lordHurt(K.dmg, x, y, 260); } });
+      gone = z.H.every(function(e){ return e.u > K.to + 60; });
+    }
+    if (L.st !== 'fight') return; if (gone) L.plays.splice(n, 1);
+  }
 }
 
 // Five Nights at Blobis: das Licht geht aus, dunkle Mauern wandern auf dich zu. Dein Scanner zeigt die Türen
@@ -25445,7 +25538,6 @@ function lordWorlds(dt) {
     if (z.t >= z.next && z.t < z.warn + E.life - 0.3) lordTowerShot(z);
     if (z.t > z.warn + E.life + 0.6) L.towers.splice(i, 1);
   }
-  for (let i = L.heroes.length - 1; i >= 0; i--) { const e = L.heroes[i]; if ((e.t += dt) < 0) continue; e.vy += 520 * dt; e.x += e.vx * dt; e.y += e.vy * dt; if (e.y > e.end) { spawnBurst(e.x, e.y, '#9fd8ea', 10); lordSfx('drop', 0, e.x); L.heroes.splice(i, 1); } }
   if (L.nightTo && (L.pingT -= dt) <= 0) { L.pingT = N.ping; L.pings.push({ x: p.x, y: p.y, r: 0 }); lordSfx('ping'); lordStalk(); }
   for (let i = L.pings.length - 1; i >= 0; i--) if ((L.pings[i].r += 820 * dt) > 1500) L.pings.splice(i, 1);
 }
@@ -25946,7 +26038,7 @@ let lordAud = null;
 // welcher Satz jetzt gehört wird: in den Auftritten der dazugehörige, auch wenn der Testlink erst in einer späteren Phase zu kämpfen beginnt
 function lordTune(L) { const k = { enter: L.quick ? undefined : 0, suit: 1, dark: 2, end: 2 }[L.st]; return k === undefined ? Math.min(2, L.n) : k; }
 // was jede Phase braucht; die nächste Phase wird während der laufenden vorbereitet
-const LORD_SET = ['hush thud eyes slam rise organ inhale chomp grunt leap gurgle tide breath burp sag ha step quake', 'clang power servo harp zap toot splat stab horn drop', 'die heart roar lights rip toss slice boom fall crash fire glitch tile ping grind crack glass steel dash tower baby soap blobi scare'].map(function(s){ return s.split(' '); });
+const LORD_SET = ['hush thud eyes slam rise organ inhale chomp grunt leap gurgle tide breath burp sag ha step quake splat', 'clang power servo harp zap toot stab horn drop', 'die heart roar lights rip toss slice boom fall crash fire glitch tile ping grind crack glass steel dash tower baby soap blobi scare'].map(function(s){ return s.split(' '); });
 const LORD_VOL = { step: 0.7, quake: 0.8, chomp: 0.9, grunt: 0.75, leap: 0.8, tide: 0.8, ha: 0.75, harp: 0.7, stab: 0.65, splat: 0.6, zap: 0.6, tile: 0.7, hush: 0.7, thud: 0.9, organ: 0.6, roar: 0.95, slam: 1, crash: 1, boom: 0.9, clang: 0.9, heart: 1, glass: 0.75, inhale: 0.6, rise: 0.6, fall: 0.55, grind: 0.55, fire: 0.45, toss: 0.3, servo: 0.3, ping: 0.32, glitch: 0.3, drop: 0.4, toot: 0.4, breath: 0.45, horn: 0.5, scare: 0.9, blobi: 0.6, baby: 0.3, soap: 0.35, tower: 0.6, steel: 0.45 };
 const LORD_RATE = { clang: [1, 1.12, 1.19, 1.06, 1.06, 0.84], toot: [1, 1.122, 1.189, 1.335], ha: [1, 0.94, 1, 0.88, 0.8, 0.7], toss: [1, 1.1, 1.2, 0.92], crack: [1.12, 1, 0.86] }, LORD_DUCK = { step: 0.2, thud: 0.7, chomp: 0.6, clang: 0.45, leap: 0.4, harp: 0.3, tide: 0.5, tile: 0.4, ha: 0.25, quake: 0.6, roar: 2.2, organ: 1, slam: 1.3, crash: 1.7, glass: 0.9, boom: 0.4, scare: 1.2 };
 // Die Musik: aufgenommenes Orchester, fertig abgemischt neben der Seite (lord/1-3.mp3, gebaut mit lite/tools/lord_score). Kommt sie nicht (Datei von der Platte, kein Netz), rechnet der Worker die einfache Fassung
@@ -26009,11 +26101,28 @@ function lordTint(c, g, col, rest) {
   const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'lighter'; g.globalAlpha = rest; g.drawImage(o, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(o, 0, 0);
 }
+// ---------- Die echten Bilder aus den anderen Blobigames (web/lord/games.webp, gebaut von lite/tools/lord_games.js). Geladen erst, wenn er kommt; fehlt die Datei, malt LORD_PAINT sie selbst ----------
+const LORD_ART = { v: '665919d8', at: {hood: [0, 0, 258, 200], party: [260, 0, 179, 190], blob: [441, 0, 353, 190], cowboy: [796, 0, 219, 170], pirate: [1017, 0, 220, 170], wig: [0, 202, 180, 170], coral: [182, 202, 182, 170], bomb: [366, 202, 114, 150], ship: [482, 202, 499, 150], ball0: [983, 202, 150, 150], ball1: [1135, 202, 150, 150], ball2: [0, 374, 150, 150], ball3: [152, 374, 150, 150], ball4: [304, 374, 150, 150], ball5: [456, 374, 150, 150], ball6: [608, 374, 150, 150], ball7: [760, 374, 150, 150], ball8: [912, 374, 150, 150], ball9: [1064, 374, 150, 150], ball10: [1216, 374, 150, 150], ball11: [0, 526, 150, 150], chest: [152, 526, 88, 130], splat: [242, 526, 182, 130], urchin: [426, 526, 128, 130], wheel: [556, 526, 120, 120], welder: [678, 526, 186, 120], biker: [866, 526, 140, 110], radio: [1008, 526, 185, 110], knight: [0, 678, 213, 110], camo: [215, 678, 169, 110], tiger: [386, 678, 167, 110], box: [555, 678, 89, 110], flap0: [646, 678, 205, 110], flap1: [853, 678, 209, 110], flap2: [1064, 678, 203, 110], flap3: [0, 790, 209, 110], gun: [211, 790, 149, 80], knife: [362, 790, 180, 60]} };
+let lordArtImg = null, lordArtAsk = false, lordArtC = {};
+function lordArtLoad() {
+  if (lordArtAsk) return; lordArtAsk = true; const i = new Image();
+  i.onload = function(){ lordArtImg = i; for (const k in lordPics) if (/^(fruit|half|ninja|hull|bot|twr|baby|bomb|rip)/.test(k)) delete lordPics[k]; };
+  i.onerror = function(){ console.warn('Lord-Bilder fehlen'); }; i.src = 'lord/games.webp?' + LORD_ART.v;
+}
+function lordArt(n) {                               // Original mit dunklem Umriss wie alles im Spiel, oben kaltes Licht, unten Schatten
+  if (lordArtC[n]) return lordArtC[n]; const q = lordArtImg && LORD_ART.at[n]; if (!q) return null; const own = /^(ball|splat)/.test(n), P = own ? 2 : 7, mk = function(){ const c = document.createElement('canvas'); c.width = q[2] + 2 * P; c.height = q[3] + 2 * P; return c; }, c = mk(), g = c.getContext('2d'), put = function(o){ o.drawImage(lordArtImg, q[0], q[1], q[2], q[3], P, P, q[2], q[3]); };
+  if (!own) { const t = mk(), o = t.getContext('2d'); put(o); o.globalCompositeOperation = 'source-in'; o.fillStyle = '#1d0a1a'; o.fillRect(0, 0, t.width, t.height); for (let i = 0; i < 14; i++) g.drawImage(t, 4 * Math.cos(i * 0.449), 4 * Math.sin(i * 0.449)); t.width = 0; }
+  put(g); g.globalCompositeOperation = 'source-atop'; const l = g.createLinearGradient(0, P, q[2] * 0.12, q[3] + P); l.addColorStop(0, 'rgba(206,244,255,0.24)'); l.addColorStop(0.36, 'rgba(206,244,255,0)'); l.addColorStop(0.6, 'rgba(40,6,48,0)'); l.addColorStop(1, 'rgba(40,6,48,0.42)'); g.fillStyle = l; g.fillRect(0, 0, c.width, c.height);
+  return lordArtC[n] = { c: c, k: c.height / q[3], w: c.width / q[3], a: q[2] / q[3] };
+}
+function lordArtPut(g, n, x, y, h, flip, rot) {     // Mitte (x, y), Höhe h; flip: spiegeln. false: das Bild ist (noch) nicht da
+  const e = lordArt(n); if (!e) return false; g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (flip) g.scale(-1, 1); g.drawImage(e.c, -e.w * h / 2, -e.k * h / 2, e.w * h, e.k * h); g.restore(); return true;
+}
 function lordPic(name) {                            // [Breite, Höhe, Ursprung x, y] in Einheiten
   const red = name.slice(-1) === 'D', base = red ? name.slice(0, -1) : name;
   const S = { body: [2.9, 3.1, 1.45, 1.3], mantle: [4.4, 3.3, 2.2, 1.95], fin: [1.15, 1.25, 0.1, 0.55], nose: [0.8, 0.86, 0.4, 0.24], crown: [1.7, 1.35, 0.85, 1.12], eye: [0.72, 0.72, 0.36, 0.36], shaft: [2, 6, 1, 0], spike0: [1, 2.3, 0.5, 2.05], spike1: [1, 2.3, 0.5, 2.05], spike2: [1, 2.3, 0.5, 2.05], wreck: [2, 2, 1, 1.75],
     organ: [5.4, 2.6, 2.7, 2.3], upper: [1.5, 1.35, 0.6, 0.9], claw: [1.55, 1.1, 0.3, 0.55], cheek: [0.95, 2.85, -0.68, 1.12], brow: [2.8, 1.95, 1.4, 2.05], harp: [1.55, 0.5, 1.42, 0.25], pet: [0.56, 0.4, 0.3, 0.2], guard: [0.68, 0.8, 0.34, 0.46], trident: [0.94, 0.3, 0.42, 0.15],
-    mask: [2.3, 1.45, 1.15, 0.92], hood: [2.7, 0.75, 1.35, 1.22], visor: [2.6, 1.75, 1.3, 0.15], jaw: [2.1, 0.62, 1.05, 0.2], teeth: [2.1, 1.7, 1.05, 0.6], rip: [2, 2.2, 1, 1.1], hull: [4.2, 1.7, 2.1, 1.1], fruit: [0.8, 0.9, 0.36, 0.56], half: [0.8, 0.72, 0.36, 0.42], ninja: [1.36, 0.86, 0.82, 0.46], bot: [0.84, 0.84, 0.42, 0.42], twr: [1.1, 1.3, 0.56, 0.96], ped: [1.1, 0.86, 0.55, 0.26], baby: [0.42, 0.34, 0.2, 0.17], soap: [0.5, 0.5, 0.25, 0.25], blobi: [2.3, 2.8, 1.15, 2.66], face: [2.6, 2.8, 1.3, 1.4], hero: [0.72, 0.8, 0.36, 0.44], bomb: [0.52, 0.66, 0.26, 0.4] }[base.replace(/^(wreck|harp|brow|rip|fruit|half|teeth|bot|twr|hero)\d/, '$1')];
+    mask: [2.3, 1.45, 1.15, 0.92], hood: [2.7, 0.75, 1.35, 1.22], visor: [2.6, 1.75, 1.3, 0.15], jaw: [2.1, 0.62, 1.05, 0.2], teeth: [2.1, 1.7, 1.05, 0.6], rip: [2, 2.2, 1, 1.1], hull: [4.2, 1.7, 2.1, 1.1], fruit: [0.8, 0.9, 0.36, 0.56], half: [0.8, 0.72, 0.36, 0.42], ninja: [1.36, 0.86, 0.82, 0.46], bot: [0.84, 0.84, 0.42, 0.42], twr: [1.1, 1.3, 0.56, 0.96], ped: [1.1, 0.86, 0.55, 0.26], baby: [0.42, 0.34, 0.2, 0.17], soap: [0.5, 0.5, 0.25, 0.25], blobi: [2.3, 2.8, 1.15, 2.66], face: [2.6, 2.8, 1.3, 1.4], pipe: [0.6, 0.36, 0.3, 0.18], block: [0.66, 0.74, 0.33, 0.38], bomb: [0.52, 0.66, 0.26, 0.4] }[base.replace(/^(wreck|harp|brow|rip|fruit|half|teeth|bot|twr|pipe|block)\d/, '$1')];
   const bk = Math.max(0.5, Math.min(2, Math.round(DPR * ZOOM * (Lord && Lord.scale > 1.2 ? 1.25 : 1) * 4) / 4)) * (base === 'shaft' ? 0.3 : base === 'face' ? 1.8 : 1);
   let e = lordPics[name];
   if (!e || (e.bk < bk && base !== 'shaft')) {
@@ -26054,6 +26163,7 @@ function lordGem(g, x, y, r, rgb) {
 }
 // Die Blobfische aus den anderen Blobigames: ein Körper (halbe Breite r, Blick nach links), viele Verkleidungen
 function lordBlob(g, r, C) {                        // C: hell, mittel, dunkel, Linie, 1 = zerflossen wie der echte
+  if (!C && lordArtPut(g, 'blob', 0.19 * r, 0.02 * r, 1.5 * r, true)) return;
   C = C || ['#ffe3e8', '#f69db6', '#b04a78', '#43112f']; g.save(); g.scale(r, r); g.lineJoin = g.lineCap = 'round';
   const line = function(w){ g.strokeStyle = C[3]; g.lineWidth = w; g.stroke(); }, el = function(x, y, a, b, q, c){ g.beginPath(); g.ellipse(x, y, a, b, q, 0, 6.2832); g.fillStyle = c; g.fill(); };
   g.beginPath(); orgSmooth(g, [[0.74, 0.26], [1.08, 0.04], [1.4, -0.12], [1.3, 0.2], [1.42, 0.5], [1.08, 0.48], [0.76, 0.56]], true); let q = g.createLinearGradient(0.7, 0, 1.4, 0); q.addColorStop(0, C[2]); q.addColorStop(1, C[1]); g.fillStyle = q; g.fill(); line(0.07);
@@ -26069,6 +26179,7 @@ function lordBlob(g, r, C) {                        // C: hell, mittel, dunkel, 
   el(-0.3, 0.08, 0.05, 0.03, -0.5, 'rgba(255,255,255,0.85)'); el(-0.36, -0.6, 0.17, 0.055, -0.42, 'rgba(255,255,255,0.8)'); el(-0.1, -0.68, 0.05, 0.03, -0.1, 'rgba(255,255,255,0.7)'); g.restore();
 }
 function lordClone(g, v) {                          // 0 Partyhut · 1 Cowboy · 2 Pirat · 3 der echte, pflaumengrau · 4 weisse Perücke
+  if (v !== 3 && lordArtPut(g, ['party', 'cowboy', 'pirate', '', 'wig'][v], 0.03, v ? -0.02 : -0.1, [0.78, 0.56, 0.56, 0, 0.66][v])) return;
   g.save(); g.translate(-0.03, 0.08); const r = 0.24, ln = function(w){ g.strokeStyle = '#2a0c1e'; g.lineWidth = w; g.stroke(); }, lin = function(x0, y0, x1, y1, C){ const q = g.createLinearGradient(x0, y0, x1, y1); C.forEach(function(c, i){ q.addColorStop(i / (C.length - 1), c); }); return q; };
   lordBlob(g, r, v === 3 ? ['#e4d2da', '#ac8fa2', '#5c465f', '#261628', 1] : null); g.scale(r, r); g.lineJoin = g.lineCap = 'round';
   if (v === 0) {
@@ -26294,6 +26405,7 @@ const LORD_PAINT = {
       g.fillStyle = lin(-1.1, 0.9, ['#0a4a86', '#1c86b8', '#7fd2dc']); g.fillRect(-1, -1.1, 2, 2.2); bossGloss(g, 0.1, -0.9, 0.9, 0.6, '220,250,255'); g.fillStyle = '#14607c'; g.beginPath(); g.moveTo(-1, 0); g.quadraticCurveTo(-0.5, -0.32, -0.1, 0); g.quadraticCurveTo(0.4, -0.26, 1, 0.02); g.lineTo(1, 1.1); g.lineTo(-1, 1.1); g.fill(); g.fillStyle = '#c9a468'; g.fillRect(-1, 0.3, 2, 0.9); g.beginPath(); g.moveTo(-0.08, 0.0); g.quadraticCurveTo(0.3, 0.3, -0.62, 1.12); g.lineTo(0.66, 1.12); g.quadraticCurveTo(0.6, 0.4, 0.1, 0.0); g.closePath(); g.fillStyle = lin(0, 1.1, ['#d8b67c', '#ffeec0']); g.fill(); orgSpots(g, 8, 26, 0, 0.8, 0.8, 0.3, 0.01, 0.03, '150,108,56', 0.3, 0.6);
       [[-0.66, 0.55, '#ff6a5e', 0.3], [0.76, 0.5, '#ff9a4a', 0.34], [-0.36, 0.2, '#ff8ab8', 0.17], [0.42, 0.16, '#e8566a', 0.16]].forEach(function(c, k){ g.strokeStyle = c[2]; g.lineWidth = c[3] * 0.2; g.beginPath(); for (let i = -2; i < 3; i++) { g.moveTo(c[0], c[1]); g.quadraticCurveTo(c[0] + i * c[3] * 0.12, c[1] - c[3] * 0.6, c[0] + i * c[3] * 0.34, c[1] - c[3] * (1.2 + 0.4 * bhash(i + k * 5))); } g.stroke(); }); g.strokeStyle = '#1f7a52'; g.lineWidth = 0.05; g.beginPath(); for (const x of [-0.9, -0.8, 0.94]) { g.moveTo(x, 0.42); g.bezierCurveTo(x + 0.1, 0.1, x - 0.1, -0.2, x + 0.04, -0.5); } g.stroke();
     }
+    if (v > 2) { if (v === 5) { const e = lordPic('block0'); g.drawImage(e.c, -0.5, 0.06, 1, 1.12); } lordArtPut(g, ['flap0', 'ball0', 'blob', 'camo'][v - 3], [-0.06, 0.04, 0, -0.04][v - 3], [-0.06, 0.36, -0.08, 0.34][v - 3], [0.4, 0.62, 0.56, 0.5][v - 3]); }
     else if (v === 0) {
       g.fillStyle = lin(-1.1, 1.1, ['#4a1238', '#c63a34', '#ff9a3e', '#ffe08a', '#7a2a2a']); g.fillRect(-1, -1.1, 2, 2.2); bossGloss(g, 0, 0.1, 0.8, 0.8, '255,236,170'); g.fillStyle = '#fff3c8'; g.beginPath(); g.arc(0, 0.1, 0.36, 0, 6.2832); g.fill();
       g.fillStyle = '#3a0f2a'; g.beginPath(); g.moveTo(-1, 0.75); g.lineTo(-0.62, 0.42); g.lineTo(-0.4, 0.6); g.lineTo(0.1, 0.66); g.lineTo(0.5, 0.36); g.lineTo(1, 0.7); g.lineTo(1, 1.1); g.lineTo(-1, 1.1); g.fill();
@@ -26312,6 +26424,7 @@ const LORD_PAINT = {
     }
   },
   hull: function(g) {                               // das Schiff aus Blobfisch Destructor: langer grauer Rumpf, runder Bug nach +x, kleiner Turm, hinten blaue Triebwerke
+    if (lordArtPut(g, 'ship', 0, -0.14, 1.2)) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(190,214,226,0.22)'; g.fillRect(-2.1, -1.1, 4.2, 1.7); g.globalCompositeOperation = 'source-over'; return; }
     const steel = function(y0, y1){ const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, '#b9c6cc'); q.addColorStop(0.28, '#6f8088'); q.addColorStop(0.7, '#36424a'); q.addColorStop(1, '#12181e'); return q; }, line = function(w){ g.strokeStyle = '#080a10'; g.lineWidth = w; g.stroke(); };
     for (const y of [-0.14, 0.22]) { bossGloss(g, -1.98, y, 0.34, 0.7, '70,190,255'); g.beginPath(); g.moveTo(-1.55, y - 0.15); g.lineTo(-1.9, y - 0.12); g.lineTo(-1.9, y + 0.12); g.lineTo(-1.55, y + 0.15); g.closePath(); g.fillStyle = '#2a333b'; g.fill(); line(0.04); g.beginPath(); g.ellipse(-1.9, y, 0.05, 0.12, 0, 0, 6.2832); g.fillStyle = '#bdf2ff'; g.fill(); g.strokeStyle = '#2aa8ff'; g.lineWidth = 0.035; g.stroke(); }
     g.beginPath(); g.moveTo(-1.5, -0.3); g.lineTo(-1.72, -0.72); g.lineTo(-1.42, -0.7); g.lineTo(-0.98, -0.36); g.closePath(); g.fillStyle = '#4a5860'; g.fill(); line(0.045);
@@ -26324,6 +26437,7 @@ const LORD_PAINT = {
     g.beginPath(); g.moveTo(-1.4, -0.27); g.quadraticCurveTo(-0.4, -0.37, 0.5, -0.36); g.quadraticCurveTo(1.36, -0.36, 1.7, -0.12); g.strokeStyle = 'rgba(240,250,255,0.6)'; g.lineWidth = 0.028; g.stroke();
   },
   bot: function(g, v) {                             // Roboterteile aus Blobfisch Destructor: 0 Brust · 1 Rad · 2 Gewehr
+    if (lordArtPut(g, ['chest', 'wheel', 'gun'][v], 0, 0, [0.76, 0.7, 0.5][v])) return;
     const ln = function(w){ g.strokeStyle = '#07090e'; g.lineWidth = w; g.stroke(); }, st = function(a, b){ const q = g.createLinearGradient(-0.2, -0.3, 0.2, 0.3); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
     if (v === 0) {
       g.fillStyle = '#20262d'; g.fillRect(-0.08, 0.14, 0.16, 0.24); g.strokeStyle = '#07090e'; g.lineWidth = 0.03; g.strokeRect(-0.08, 0.14, 0.16, 0.24); g.beginPath(); [[-0.3, -0.32], [0.3, -0.32], [0.33, -0.14], [0.18, 0.2], [-0.18, 0.2], [-0.33, -0.14]].forEach(function(p, i){ g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.closePath(); g.fillStyle = st('#98a4ab', '#333c44'); g.fill(); ln(0.04);
@@ -26337,6 +26451,7 @@ const LORD_PAINT = {
     }
   },
   ninja: function(g) {                              // der Held aus Blobfisch Ninja und Destructor: schwarze Haube, rotes Band, Messer nach links
+    if (lordArtPut(g, 'hood', 0.03, 0, 0.68, true)) { lordArtPut(g, 'knife', -0.5, 0.17, 0.14, true); return; }
     const r = 0.36, ln = function(w){ g.strokeStyle = '#05040a'; g.lineWidth = w; g.stroke(); }; lordBlob(g, r); g.scale(r, r);
     const hood = function(){ g.beginPath(); g.moveTo(-0.98, 0.1); g.bezierCurveTo(-1.04, -0.6, -0.56, -0.98, -0.02, -0.94); g.bezierCurveTo(0.6, -0.92, 1.02, -0.4, 1.0, 0.16); g.bezierCurveTo(1.0, 0.56, 0.62, 0.78, 0.1, 0.8); g.bezierCurveTo(-0.6, 0.8, -1.0, 0.6, -0.98, 0.1); g.closePath(); };
     g.beginPath(); g.moveTo(-0.98, 0.1); g.bezierCurveTo(-1.04, -0.6, -0.56, -0.98, -0.02, -0.94); g.bezierCurveTo(0.6, -0.92, 1.02, -0.4, 1.0, 0.16); g.bezierCurveTo(1.0, 0.56, 0.62, 0.78, 0.1, 0.8); g.bezierCurveTo(-0.6, 0.8, -1.0, 0.6, -0.98, 0.1); g.closePath(); g.moveTo(-0.9, -0.2); g.quadraticCurveTo(-0.2, -0.36, 0.44, -0.2); g.quadraticCurveTo(0.52, -0.02, 0.4, 0.1); g.quadraticCurveTo(-0.2, 0.18, -0.86, 0.12); g.quadraticCurveTo(-0.94, -0.04, -0.9, -0.2); g.closePath();
@@ -26404,15 +26519,20 @@ const LORD_PAINT = {
     g.beginPath(); orgSmooth(g, [[-0.05, -0.36], [0.14, -0.04], [0.2, 0.3], [0.02, 0.5], [-0.2, 0.34], [-0.17, -0.02]], true); q = g.createRadialGradient(-0.06, 0.08, 0.04, 0, 0.12, 0.44); q.addColorStop(0, '#fff6f2'); q.addColorStop(0.5, '#cfaab2'); q.addColorStop(1, '#7c5068'); g.fillStyle = q; g.fill(); g.strokeStyle = 'rgba(58,16,44,0.75)'; g.lineWidth = 0.035; g.stroke();
     bossGloss(g, -0.25, -1.02, 0.42, 0.7, '255,255,255'); bossGloss(g, 0.82, 0.24, 0.24, 0.5, '255,255,255'); bossGloss(g, -0.84, 0.3, 0.26, 0.5, '255,255,255'); bossGloss(g, -0.04, 0.1, 0.1, 0.9, '255,255,255'); q = g.createRadialGradient(0, -0.1, 0.7, 0, 0, 1.4); q.addColorStop(0, 'rgba(6,0,8,0)'); q.addColorStop(1, 'rgba(6,0,8,0.85)'); g.fillStyle = q; g.fillRect(-1.3, -1.4, 2.6, 2.8); g.restore();
   },
-  hero: function(g, v) {                            // die Helden der kurzen Blicke: 0 Flappy Blob · 1 Slope · 2 Blobcraft · 3 Wanderung
-    const ln = function(w){ g.strokeStyle = '#1c0a18'; g.lineWidth = w; g.stroke(); };
-    if (v === 0) { lordBlob(g, 0.23); g.beginPath(); g.moveTo(0.0, 0.0); g.quadraticCurveTo(0.06, -0.2, 0.26, -0.22); g.quadraticCurveTo(0.3, -0.06, 0.2, 0.05); g.quadraticCurveTo(0.08, 0.1, 0.0, 0.0); g.closePath(); g.fillStyle = '#fffaf4'; g.fill(); ln(0.022); g.beginPath(); g.moveTo(0.08, -0.03); g.lineTo(0.22, -0.12); g.moveTo(0.1, 0.02); g.lineTo(0.22, -0.02); g.strokeStyle = '#d8b8c0'; g.lineWidth = 0.014; g.stroke(); }
-    else if (v === 1) { bossGloss(g, 0, 0, 0.36, 0.7, '70,255,110'); const q = g.createRadialGradient(-0.08, -0.1, 0.02, 0, 0, 0.27); q.addColorStop(0, '#ffe3e8'); q.addColorStop(0.5, '#f69db6'); q.addColorStop(1, '#a5446e'); g.beginPath(); g.arc(0, 0, 0.25, 0, 6.2832); g.fillStyle = q; g.fill(); ln(0.026); g.fillStyle = '#120610'; for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 0.095, 0, 0.034, 0, 6.2832); g.fill(); g.beginPath(); g.moveTo(s * 0.17, -0.085); g.lineTo(s * 0.045, -0.04); ln(0.026); } g.beginPath(); g.moveTo(-0.09, 0.13); g.quadraticCurveTo(0, 0.05, 0.09, 0.13); g.strokeStyle = '#c2466e'; g.lineWidth = 0.04; g.stroke(); g.beginPath(); g.moveTo(-0.1, -0.15); g.quadraticCurveTo(0, -0.19, 0.1, -0.15); g.strokeStyle = 'rgba(140,50,90,0.7)'; g.lineWidth = 0.016; g.stroke(); }
-    else if (v === 2) {
-      const f = function(P, c){ g.beginPath(); P.forEach(function(p, i){ g[i ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.closePath(); g.fillStyle = c; g.fill(); ln(0.018); }; f([[-0.28, 0.06], [0, 0.18], [0, 0.35], [-0.28, 0.22]], '#8a5a34'); f([[0.28, 0.06], [0, 0.18], [0, 0.35], [0.28, 0.22]], '#5e3a20'); f([[-0.28, 0.06], [0, -0.06], [0.28, 0.06], [0, 0.18]], '#7ccf48'); f([[-0.28, 0.06], [0, 0.18], [0, 0.23], [-0.07, 0.19], [-0.14, 0.18], [-0.21, 0.13], [-0.28, 0.12]], '#5aa632'); f([[0.28, 0.06], [0, 0.18], [0, 0.23], [0.07, 0.21], [0.14, 0.15], [0.21, 0.15], [0.28, 0.1]], '#3f8024'); g.translate(-0.02, -0.1); lordBlob(g, 0.2);
-    } else { g.beginPath(); g.moveTo(-0.27, 0.26); g.lineTo(-0.3, -0.26); g.strokeStyle = '#1c0a18'; g.lineWidth = 0.05; g.stroke(); g.strokeStyle = '#b5824a'; g.lineWidth = 0.028; g.stroke(); g.save(); g.translate(0.18, -0.08); g.rotate(0.3); g.beginPath(); g.rect(-0.1, -0.15, 0.22, 0.26); g.fillStyle = '#2f9a8c'; g.fill(); ln(0.024); g.beginPath(); g.rect(-0.12, -0.2, 0.26, 0.07); g.fillStyle = '#ffb347'; g.fill(); ln(0.02); g.restore(); lordBlob(g, 0.22); }
+  pipe: function(g, v) {                            // Röhre im Pixelraster von Flappy Blob: 0 Rohr (wird gestreckt) · 1 Kopf
+    const n = v ? 28 : 26, u = 0.02, x0 = -n * u / 2, C = ['#33260f', '#e4fd8b', '#9ce659', '#9ce659', '#e4fd8b', '#9ce659', '#9ce659', '#9ce659', '#8bd44c', '#9ce659', '#73bf2e', '#73bf2e', '#73bf2e', '#73bf2e', '#73bf2e', '#73bf2e', '#649f2b', '#73bf2e', '#649f2b', '#558022', '#558022', '#558022', '#4a6f1f', '#558022', '#4a6f1f', '#33260f'], y0 = v ? -0.14 : -0.18, h = v ? 0.28 : 0.36;
+    for (let i = 0; i < n; i++) { g.fillStyle = C[i === n - 1 ? 25 : Math.min(24, Math.round(i * 25 / (n - 1)))]; g.fillRect(x0 + i * u, y0, u * 1.06, h); }
+    if (v) { g.fillStyle = '#33260f'; g.fillRect(x0, y0, n * u, u * 1.4); g.fillRect(x0, y0 + h - u * 1.4, n * u, u * 1.4); g.fillStyle = 'rgba(236,255,170,0.7)'; g.fillRect(x0 + u, y0 + u * 1.4, (n - 2) * u, u); g.fillStyle = 'rgba(40,60,10,0.55)'; g.fillRect(x0 + u, y0 + h - u * 2.8, (n - 2) * u, u * 1.4); }
+  },
+  block: function(g, v) {                           // Blobcraft-Würfel: 16er-Pixel, oben Gras, vorne Erde mit Grasrand · 1 roter Würfel aus Slope
+    if (v) { const a = 0.24, d = 0.12; bossGloss(g, 0, 0, 0.36, 0.7, '255,40,40'); g.fillStyle = '#5c080c'; g.fillRect(-a, -a + d, a * 2 - d, a * 2 - d); g.fillStyle = '#a01418'; g.beginPath(); g.moveTo(-a, -a + d); g.lineTo(-a + d, -a); g.lineTo(a, -a); g.lineTo(a - d, -a + d); g.fill(); g.fillStyle = '#3a0408'; g.beginPath(); g.moveTo(a - d, -a + d); g.lineTo(a, -a); g.lineTo(a, a - d); g.lineTo(a - d, a); g.fill(); g.strokeStyle = '#ff4a42'; g.lineWidth = 0.022; g.beginPath(); g.rect(-a, -a + d, a * 2 - d, a * 2 - d); g.moveTo(-a, -a + d); g.lineTo(-a + d, -a); g.lineTo(a, -a); g.lineTo(a - d, -a + d); g.moveTo(a, -a); g.lineTo(a, a - d); g.lineTo(a - d, a); g.stroke(); return; }
+    const n = 16, u = 0.53 / n, x0 = -0.265, G = ['#79c14a', '#6bb23e', '#5da334', '#86cf56', '#519129'], E = ['#8a5e3c', '#79502f', '#694426', '#9a6c48', '#5a3a20'];
+    for (let j = 0; j < 10; j++) for (let i = 0; i < n; i++) { g.fillStyle = G[bhash(i * 3.1 + j * 17.7) * 5 | 0]; g.fillRect(x0 + i * u, -0.33 + j * u, u * 1.05, u * 1.05); }
+    for (let j = 0; j < 9; j++) for (let i = 0; i < n; i++) { const e = 1.4 + 2.6 * bhash(i * 5.7); g.fillStyle = j < e ? ['#4f9130', '#5ba239', '#447f28'][bhash(i * 2.3 + j) * 3 | 0] : E[bhash(i * 7.3 + j * 11.9) * 5 | 0]; g.fillRect(x0 + i * u, -0.33 + (10 + j) * u, u * 1.05, u * 1.05); }
+    g.fillStyle = 'rgba(255,255,220,0.35)'; g.fillRect(x0, -0.33, 0.53, u * 0.7); const q = g.createLinearGradient(0, 0, 0, 0.3); q.addColorStop(0, 'rgba(10,4,20,0.1)'); q.addColorStop(1, 'rgba(10,4,20,0.5)'); g.fillStyle = q; g.fillRect(x0, 0, 0.53, 0.3); g.strokeStyle = '#1c0f10'; g.lineWidth = 0.026; g.strokeRect(x0, -0.33, 0.53, 0.63);
   },
   bomb: function(g) {
+    if (lordArtPut(g, 'bomb', 0, -0.07, 0.58)) return;
     const q = g.createRadialGradient(-0.08, -0.07, 0.01, 0, 0.02, 0.23); q.addColorStop(0, '#8b93a8'); q.addColorStop(0.35, '#343a4c'); q.addColorStop(1, '#07080e'); g.fillStyle = '#2a2f3e'; g.strokeStyle = '#04040a'; g.lineWidth = 0.028; g.beginPath(); g.rect(-0.06, -0.24, 0.12, 0.08); g.fill(); g.stroke(); g.beginPath(); g.arc(0, 0.02, 0.2, 0, 6.2832); g.fillStyle = q; g.fill(); g.stroke();
     g.beginPath(); g.moveTo(0, -0.24); g.quadraticCurveTo(0.03, -0.34, 0.13, -0.33); g.strokeStyle = '#c9a26a'; g.lineWidth = 0.032; g.stroke(); g.fillStyle = '#e8303a'; g.beginPath(); for (let i = 0; i < 2; i++) { g.save(); g.translate(0, 0.03); g.rotate(i ? 0.785 : -0.785); g.fillRect(-0.12, -0.022, 0.24, 0.044); g.restore(); } g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(-0.09, -0.07, 0.045, 0.022, -0.7, 0, 6.2832); g.fill();
   },
@@ -26542,9 +26662,9 @@ function drawLordArsenal(L, ox, oy) {               // Warnungen und Einschläge
     const x = z.x - ox, y = z.y - oy, k = Math.min(1, z.t / z.warn), on = z.t >= z.warn; if (x < -200 || x > W + 200 || y < -500 || y > H + 200) return; ctx.save();
     if (!on) {
       ctx.fillStyle = 'rgba(255,70,110,' + (0.1 + 0.16 * k) + ')'; ctx.strokeStyle = 'rgba(255,84,120,' + (0.5 + 0.45 * k) + ')'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, z.r, 0, 6.2832); ctx.fill(); ctx.stroke(); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, z.r * k, 0, 6.2832); ctx.stroke();
-      const f = z.k === 'ink' || z.k === 'spear' ? Math.max(0, (k - 0.55) / 0.45) : 0; if (f > 0) { if (z.k === 'ink') { const r = 15 + 9 * f; ctx.fillStyle = z.glue ? '#c9b23a' : '#2a0f45'; ctx.strokeStyle = z.glue ? '#fff3a8' : '#b07be0'; ctx.lineWidth = 3; orgBlob(ctx, x, y - 620 * (1 - f), r, r * 1.25, 10, 0.1, z.seed, t * 6, 0.08); ctx.fill(); ctx.stroke(); } else { ctx.translate(x, y - 760 * (1 - f)); ctx.rotate(1.5708); ctx.scale(LB.R * 0.8, LB.R * 0.8); lordPut('harp1'); } }
+      const f = z.k === 'ink' || z.k === 'spear' ? Math.max(0, (k - 0.55) / 0.45) : 0; if (f > 0) { if (z.k === 'ink') { const r = 15 + 9 * f; ctx.fillStyle = z.glue ? '#c9b23a' : z.slime ? '#e0709f' : '#2a0f45'; ctx.strokeStyle = z.glue ? '#fff3a8' : z.slime ? '#5a1c48' : '#b07be0'; ctx.lineWidth = 3; orgBlob(ctx, x, y - 620 * (1 - f), r, r * 1.25, 10, 0.1, z.seed, t * 6, 0.08); ctx.fill(); ctx.stroke(); } else { ctx.translate(x, y - 760 * (1 - f)); ctx.rotate(1.5708); ctx.scale(LB.R * 0.8, LB.R * 0.8); lordPut('harp1'); } }
     } else if (z.k === 'ink') {
-      const o = Math.max(0, z.t - z.warn - 2.7) / 0.7, g = Math.min(1, (z.t - z.warn) * 6); ctx.globalAlpha = 0.92 * (1 - Math.min(1, o)); ctx.lineJoin = 'round'; orgBlob(ctx, x, y, z.r * 1.04 * g, z.r * 0.98 * g, 18, 0.09, z.seed, t * 1.4, 0.04); const q = ctx.createRadialGradient(x, y - 10, 8, x, y, z.r * 1.1); (z.glue ? ['#e8d868', '#b09a2c', '#5e4e12'] : ['#4a2374', '#250d40', '#12051f']).forEach(function(c, i){ q.addColorStop([0, 0.7, 1][i], c); }); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = z.glue ? '#fff0a0' : '#a56ad8'; ctx.lineWidth = 4; ctx.stroke();
+      const o = Math.max(0, z.t - z.warn - (z.slime ? 1.1 : 2.7)) / 0.7, g = Math.min(1, (z.t - z.warn) * 6); ctx.globalAlpha = 0.92 * (1 - Math.min(1, o)); ctx.lineJoin = 'round'; orgBlob(ctx, x, y, z.r * 1.04 * g, z.r * 0.98 * g, 18, 0.09, z.seed, t * 1.4, 0.04); const q = ctx.createRadialGradient(x, y - 10, 8, x, y, z.r * 1.1); (z.glue ? ['#e8d868', '#b09a2c', '#5e4e12'] : z.slime ? ['#f3a6c4', '#b34d86', '#5a1c58'] : ['#4a2374', '#250d40', '#12051f']).forEach(function(c, i){ q.addColorStop([0, 0.7, 1][i], c); }); ctx.fillStyle = q; ctx.fill(); ctx.strokeStyle = z.glue ? '#fff0a0' : z.slime ? '#37103a' : '#a56ad8'; ctx.lineWidth = 4; ctx.stroke();
       ctx.fillStyle = 'rgba(210,170,255,0.4)'; for (let i = 0; i < 6; i++) { const u = (t * 0.6 + bhash(i + z.seed)) % 1; ctx.beginPath(); ctx.arc(x + (bhash(i * 3 + z.seed) - 0.5) * z.r * 1.3, y + (bhash(i * 7 + z.seed) - 0.5) * z.r * 1.1, 2 + 7 * u, 0, 6.2832); ctx.globalAlpha *= 0.97; ctx.fill(); }
     } else if (z.k !== 'spear') lordBlast(z, x, y, t);
     else { const o = (z.t - z.warn) / 0.55; ctx.globalAlpha = 1 - o * o; ctx.strokeStyle = 'rgba(255,220,210,0.9)'; ctx.lineWidth = 6 * (1 - o); ctx.beginPath(); ctx.arc(x, y, z.r * (0.6 + 0.6 * o), 0, 6.2832); ctx.stroke(); ctx.beginPath(); ctx.rect(x - 200, y - 400, 400, 412); ctx.clip(); ctx.translate(x, y + 34 + 60 * o * o); ctx.rotate(1.5708 + 0.03 * Math.sin(z.t * 60) * (1 - o)); ctx.scale(LB.R * 0.8, LB.R * 0.8); lordPut('harp1'); }
@@ -26815,6 +26935,66 @@ function drawLordWorlds(L, ox, oy) {                // am Boden: fehlende Platte
     ctx.restore();
   });
 }
+function lordBlock(x, y, s, n) { const e = lordPic('block' + (n || 0)), k = s / 0.53; ctx.drawImage(e.c, x - e.ox * k, y - e.oy * k, e.w * k, e.h * k); }
+function drawLordPlays(L, ox, oy, front) {          // die anderen Spiele: erst Boden und alles hinter dem Blobi, dann alles davor
+  const t = L.at, py = player.y;
+  L.plays.forEach(function(z) {
+    ctx.save();
+    if (z.k === 'flappy' && front) {
+      const F = LP.flappy, up = Math.min(1, z.t / 0.7), out = 1 - (1 - up) * (1 - up), P0 = lordPic('pipe0'), P1 = lordPic('pipe1'), w = 0.6 * F.w * 2 / 0.52, top = -60, bot = H + 60;
+      z.P.forEach(function(o) {
+        const x = o.x - ox; if (x < -120 || x > W + 120) return; const g0 = o.y - oy - F.gap - (1 - out) * 500, g1 = o.y - oy + F.gap + (1 - out) * 500, y0 = Math.max(top, o.y - oy - F.half), y1 = Math.min(bot, o.y - oy + F.half);
+        if (g0 > y0) { ctx.drawImage(P0.c, x - w / 2, y0, w, g0 - y0); ctx.drawImage(P1.c, x - w / 2, g0 - w * 0.6, w, w * 0.6); } if (g1 < y1) { ctx.drawImage(P0.c, x - w / 2, g1, w, y1 - g1); ctx.drawImage(P1.c, x - w / 2, g1, w, w * 0.6); }
+        if (GFX.ql < 4) { const q = ctx.createLinearGradient(0, y0, 0, y1), a = Math.max(0, Math.min(0.5, (o.y - oy - y0) / (y1 - y0))); q.addColorStop(0, 'rgba(10,2,22,0.72)'); q.addColorStop(a, 'rgba(10,2,22,0)'); q.addColorStop(1, 'rgba(10,2,22,0.72)'); ctx.fillStyle = q; if (g0 > y0) ctx.fillRect(x - F.w, y0, F.w * 2, g0 - y0); if (g1 < y1) ctx.fillRect(x - F.w, g1, F.w * 2, y1 - g1); }
+        ctx.strokeStyle = 'rgba(120,255,214,' + (0.35 + 0.25 * Math.sin(t * 6)) * out + ')'; ctx.lineWidth = 4; ctx.setLineDash([10, 10]); ctx.beginPath(); ctx.moveTo(x, g0 + 12); ctx.lineTo(x, g1 - 12); ctx.stroke(); ctx.setLineDash([]);
+      });
+      const f = z.t - (z.fl || 0), x = z.bx - ox, y = z.by - oy; drawHalo(x, y, 70, '#8affd8', 0.6); lordArtPut(ctx, 'flap' + (Math.floor(t * (f < 0.3 ? 18 : 7)) % 4), x, y, 58, z.d < 0, Math.max(-0.45, Math.min(0.9, z.vy / 420)) * z.d);
+    } else if (z.k === 'slope') {
+      const O = LP.slope;
+      z.B.forEach(function(b) {
+        const aim = O.aim / z.q, k = Math.min(1, b.t / aim), lock = k >= 0.45, a = b.end ? 1 - (b.t - b.end) / 0.9 : Math.min(1, b.t * 5), x = b.x - ox, y = b.y - oy, len = O.len + 60, r = O.r; ctx.save(); ctx.translate(x, y); ctx.rotate(b.a);
+        if (!front) {                               // die Bahn: schwarz mit grünem Neongitter, am Ende der rote Würfel
+          ctx.globalAlpha = a; ctx.fillStyle = 'rgba(0,8,3,0.78)'; ctx.fillRect(0, -r, len, r * 2); ctx.beginPath(); const n = 60, m = (t * 170) % n; for (let i = m; i < len; i += n) { ctx.moveTo(i, -r); ctx.lineTo(i, r); } for (const j of [-0.34, 0.34]) { ctx.moveTo(0, r * j); ctx.lineTo(len, r * j); } ctx.strokeStyle = 'rgba(60,255,96,' + (lock ? 0.55 : 0.28) + ')'; ctx.lineWidth = 2; ctx.stroke();
+          for (const s of [[13, 0.22], [4, 1]]) { ctx.strokeStyle = 'rgba(70,255,110,' + s[1] * (lock ? 1 : 0.55) + ')'; ctx.lineWidth = s[0]; ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(len, -r); ctx.moveTo(0, r); ctx.lineTo(len, r); ctx.stroke(); }
+          if (!b.end && lock) { ctx.fillStyle = 'rgba(255,70,90,' + (0.16 + 0.1 * Math.sin(t * 16)) + ')'; ctx.fillRect(b.d, -r, len - b.d, r * 2); }
+          ctx.restore(); ctx.save(); ctx.globalAlpha = a; ctx.translate(x + Math.cos(b.a) * (O.len + 78), y + Math.sin(b.a) * (O.len + 78)); const e = lordPic('block1'); ctx.scale(290, 290); ctx.drawImage(e.c, -e.ox, -e.oy, e.w, e.h);
+        } else {
+          ctx.globalAlpha = Math.min(1, a * 1.4); ctx.translate(b.d, 0);
+          if (b.end) { ctx.rotate(-b.a); drawHalo(0, 0, 90 * a, '#70ff8a', a); lordArtPut(ctx, 'splat', 0, -10, 118); }
+          else { const v = b.t < aim ? 6 * Math.sin(t * 40) * k : 0; drawHalo(0, 0, 105, '#50ff78', 0.75); if (b.d > 30) { const q = ctx.createLinearGradient(-190, 0, 0, 0); q.addColorStop(0, 'rgba(90,255,130,0)'); q.addColorStop(1, 'rgba(190,255,200,0.55)'); ctx.fillStyle = q; ctx.fillRect(-190, -r * 0.8, 190, r * 1.6); } ctx.rotate(1.5708); if (!lordArtPut(ctx, 'ball' + (Math.floor((b.d + (b.t < aim ? b.t * 160 : 0)) / 33) % 12), v, 0, r * 2.15)) { ctx.scale(LB.R * 1.6, LB.R * 1.6); lordPut('baby'); } }
+        }
+        ctx.restore();
+      });
+    } else if (z.k === 'craft') {
+      const C = LP.craft, big = C.big / z.q, x = z.x - ox, y = z.y - oy, s = C.s, k = Math.min(1, z.t / big), u = z.t - big;
+      if (!front) {                                 // das Baufeld: rot wird getroffen, der helle Streifen ist der Ausgang
+        const a = u < 0 ? 1 : Math.max(0, 1 - u * 2); ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,70,110,' + (0.08 + 0.2 * k) + ')'; ctx.strokeStyle = 'rgba(255,84,120,' + (0.45 + 0.5 * k) + ')'; ctx.lineWidth = 4; ctx.fillRect(x - s * 1.5, y - s * 1.5, s * 3, s * 3); ctx.strokeRect(x - s * 1.5, y - s * 1.5, s * 3, s * 3); ctx.lineWidth = 3; ctx.strokeRect(x - s * 1.5 * k, y - s * 1.5 * k, s * 3 * k, s * 3 * k);
+        const gx = x + z.o[0] * s * 2, gy = y + z.o[1] * s * 2, gw = z.o[0] ? s : s * 3, gh = z.o[0] ? s * 3 : s; ctx.fillStyle = 'rgba(120,255,214,' + (0.28 + 0.14 * Math.sin(t * 8)) + ')'; ctx.fillRect(gx - gw / 2, gy - gh / 2, gw, gh); ctx.save(); ctx.translate(gx + z.o[0] * 8 * Math.sin(t * 8), gy + z.o[1] * 8 * Math.sin(t * 8)); ctx.rotate(Math.atan2(z.o[1], z.o[0])); ctx.fillStyle = 'rgba(214,255,240,0.95)'; ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(-10, -26); ctx.lineTo(-10, 26); ctx.fill(); ctx.restore();
+        z.B.forEach(function(b){ const j = z.t / (b.at / z.q); if (j < 1) { ctx.fillStyle = 'rgba(10,2,8,' + 0.6 * j + ')'; ctx.fillRect(b.x - ox - s / 2, b.y - oy - s / 2, s, s); ctx.strokeStyle = 'rgba(255,190,120,' + 0.8 * j + ')'; ctx.lineWidth = 3; ctx.strokeRect(b.x - ox - s * 0.46, b.y - oy - s * 0.46, s * 0.92, s * 0.92); } });
+      }
+      z.B.forEach(function(b) {                     // von oben nach unten gelegt, darum stehen die vorderen vor den hinteren
+        if ((b.y > py) !== front) return; const j = z.t / (b.at / z.q), e = Math.min(1, j * j), f = Math.max(0, z.t - b.at / z.q), sq = f < 0.16 ? Math.sin(f / 0.16 * 3.14) * 7 : 0; if (j < 0.35) return; lordBlock(b.x - ox, b.y - oy - 14 + sq - (1 - e) * 620, s);
+      });
+      if (front && k > 0.72 && u < 0.7) {           // der grosse Block, obendrauf der Blobfisch vom Blobcraft-Bild
+        const e = Math.min(1, (k - 0.72) / 0.28), f = Math.max(0, u), sq = f && f < 0.2 ? Math.sin(f / 0.2 * 3.14) * 16 : 0, Y = y - 20 + sq - (1 - e * e) * 900; ctx.globalAlpha = f > 0.45 ? Math.max(0, 1 - (f - 0.45) * 4) : 1; lordBlock(x, Y, s * 3); lordArtPut(ctx, 'blob', x + 10, Y - s * 1.62 - sq * 0.8, s * 2 * (1 - sq * 0.012), false, 0.03 * Math.sin(t * 5));
+      }
+    } else if (z.k === 'walk') {
+      const K = LP.walk, a = Math.min(1, z.t * 2.5) * Math.max(0, Math.min(1, ((K.n - 1) * K.step + (K.from + K.to) / K.v + K.warn - z.t * z.q) * 1.5)), w = K.lane * 2.1;
+      if (!front) {
+        ctx.save(); ctx.globalAlpha = a; ctx.translate(z.x - ox, z.y + 22 - oy); ctx.rotate(z.a); const l = K.from + 200, q = ctx.createLinearGradient(-l, 0, l, 0); [[0, 0], [0.16, 0.92], [0.84, 0.92], [1, 0]].forEach(function(e){ q.addColorStop(e[0], 'rgba(203,176,122,' + e[1] + ')'); }); ctx.fillStyle = q; ctx.fillRect(-l, -w, l * 2, w * 2);
+        for (let i = -9; i < 9; i++) { const X = i * 88, f = Math.max(0, 1 - Math.pow(Math.abs(X + 44) / l, 4)); ctx.fillStyle = 'rgba(150,120,72,' + 0.28 * f + ')'; if (i & 1) ctx.fillRect(X, -w, 88, w * 2); for (const s of [-1, 1]) { ctx.fillStyle = (i & 1 ? 'rgba(255,122,61,' : 'rgba(255,246,232,') + f + ')'; ctx.fillRect(X, s * w - (s > 0 ? 0 : 14), 88, 14); } }      // Rand in Orange und Weiss wie im Rennen
+        ctx.strokeStyle = 'rgba(255,250,235,0.5)'; ctx.lineWidth = 4; ctx.setLineDash([34, 30]); ctx.lineDashOffset = -t * 160 * z.d; ctx.beginPath(); for (const j of [-1, 0, 1]) { ctx.moveTo(-l * 0.8, j * K.lane); ctx.lineTo(l * 0.8, j * K.lane); } ctx.stroke(); ctx.setLineDash([]); ctx.restore();
+        ctx.globalAlpha = a; for (let i = 0; i < 6; i++) { const X = (i % 3 - 1) * 330 + 60, Y = (i < 3 ? -1 : 1) * (w + 34), c = Math.cos(z.a), s = Math.sin(z.a); lordArtPut(ctx, 'coral', z.x - ox + X * c - Y * s, z.y - oy + X * s + Y * c - 30, 112, i % 2 > 0, 0.04 * Math.sin(t * 1.6 + i)); }
+        if (z.t < K.warn / z.q + 1) { ctx.fillStyle = 'rgba(255,84,120,' + (0.6 + 0.4 * Math.sin(t * 14)) + ')'; for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(z.x - ox - z.c * (330 - i * 60), z.y - oy - z.s * (330 - i * 60)); ctx.rotate(Math.atan2(z.s, z.c)); ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(-8, -34); ctx.lineTo(2, 0); ctx.lineTo(-8, 34); ctx.fill(); ctx.restore(); } }
+      }
+      z.H.forEach(function(e) {
+        if (e.u < -K.from || e.u > K.to) return; const x = z.x + z.c * e.u - z.s * e.v, y = z.y + z.s * e.u + z.c * e.v; if ((y > py) !== front) return; const o = Math.min(1, (e.u + K.from) / 90, (K.to - e.u) / 90), b = Math.abs(Math.sin(t * 9 + e.s)), X = x - ox, Y = y - oy;
+        ctx.globalAlpha = 0.6 * o; ctx.drawImage(stGlowImg('0,0,4', 0.9), X - 44, Y + 10, 88, 34); ctx.globalAlpha = o; if (e.w === 'urchin') lordArtPut(ctx, 'urchin', X, Y, 78, false, z.d * t * 5); else if (!lordArtPut(ctx, e.w, X, Y - 6 - 13 * b, 72 - 5 * b, z.d < 0, 0.1 * Math.sin(t * 9 + e.s))) { ctx.save(); ctx.translate(X, Y); ctx.scale(LB.R * 1.4, LB.R * 1.4); lordPut('baby'); ctx.restore(); }
+      });
+    }
+    ctx.restore();
+  });
+}
 function drawLordTowers(L, ox, oy, front) {         // was vor dem Blobi steht, wird nach ihm gemalt
   const t = L.at, T = LW.tower;
   L.towers.forEach(function(z) {
@@ -26871,7 +27051,6 @@ function drawLordThrown(L, ox, oy) {                // was gerade durch die Luft
     if (z.k === 'bomb') { ctx.save(); if (k < 1) { ctx.translate(x, y); ctx.rotate(t * 5 + z.seed); } else ctx.translate(x, y); drawHalo(0.13 * s, -0.33 * s, 20 + 6 * Math.sin(t * 30), '#ffd27a', 1); ctx.restore(); }
   });
   if (L.ninja && L.st === 'fight') drawLordNinja(L, ox, oy);
-  L.heroes.forEach(function(e){ if (e.t < 0) return; const b = Math.min(1, e.t * 5); ctx.save(); ctx.translate(e.x - ox, e.y - oy); ctx.rotate(-e.s * e.t * 3.2); ctx.scale(LB.R * b, LB.R * b); lordPut('hero' + e.k); ctx.restore(); });
   L.hulks.forEach(function(z) {                     // das Schiff fällt aus dem Loch auf die Stelle zu
     if (z.t >= z.warn) return; const k = Math.max(0, (z.t / z.warn - 0.16) / 0.84), q = k * k, x = z.fx + (z.x - z.fx) * q - ox, y = z.fy + (z.y - 30 - z.fy) * q - oy, s = LB.R * (0.12 + 0.86 * q); if (k <= 0) return;
     ctx.save(); ctx.translate(x, y); for (let i = 0; i < 9; i++) { const u = (i + 1) / 9, b = 0.5 * s * (0.6 + u); ctx.globalAlpha = 0.5 * (1 - u); ctx.drawImage(stGlowImg(i < 3 ? '255,150,50' : '46,30,40', 0.5), -z.f * u * 2.6 * s - b + Math.sin(t * 6 + i) * 5, -u * 2.4 * s - b, b * 2, b * 2); } ctx.globalAlpha = 1;
@@ -27087,7 +27266,7 @@ function lordFloorRed(L) {                          // derselbe Grund in rotem L
 }
 function lordWarmSuit(L) {                          // während des falschen Todes: das Exoskelett, beim zweiten Mal alles für den Dunklen
   const N = ['organ', 'upper', 'claw', 'cheek', 'brow', 'guard', 'trident', 'harp0', 'harp1', 'pet'], i = L.warm2 || 0, more = L.st === 'dark' || (L.st === 'fake' && L.n >= 1);
-  if (more) { N.push('floor', 'mask', 'teeth0', 'teeth1', 'rip0', 'rip1', 'rip2', 'hull', 'bomb'); for (const k in LORD_RED) N.push(k + 'D'); for (let j = 0; j < 5; j++) N.push('fruit' + j, 'half' + j, 'half' + (j + 5)); for (let j = 0; j < 4; j++) N.push('rip' + (j + 3), 'twr' + j, 'hero' + j); N.push('ninja', 'bot0', 'bot1', 'bot2', 'ped', 'baby', 'soap', 'blobi', 'face'); }
+  if (more) { N.push('floor', 'mask', 'teeth0', 'teeth1', 'rip0', 'rip1', 'rip2', 'hull', 'bomb'); for (const k in LORD_RED) N.push(k + 'D'); for (let j = 0; j < 5; j++) N.push('fruit' + j, 'half' + j, 'half' + (j + 5)); for (let j = 0; j < 4; j++) N.push('rip' + (j + 3), 'twr' + j); N.push('pipe0', 'pipe1', 'block0', 'block1', 'ninja', 'bot0', 'bot1', 'bot2', 'ped', 'baby', 'soap', 'blobi', 'face'); }
   if (L.n >= 3 || (L.n === 2 && L.st === 'fake')) N.push.apply(N, LORD_LEG_ALL);
   if (i < N.length) { if (N[i] === 'floor') lordFloorRed(L); else if (N[i].length === 2 && typeof N[i] !== 'string') lordLeg(N[i][0], N[i][1]); else lordPic(N[i]); L.warm2 = i + 1; }
 }
@@ -27194,7 +27373,7 @@ function drawLordGround() {
     ctx.restore();
   }
   if (m && m.k === 'gulp' && m.s !== 'close') lordSuck(L, m, ox, oy, t);
-  drawLordLegsGround(L, ox, oy); drawLordWorlds(L, ox, oy); drawLordTowers(L, ox, oy, false); drawLordArsenal(L, ox, oy); drawLordRips(L, ox, oy);
+  drawLordLegsGround(L, ox, oy); drawLordWorlds(L, ox, oy); drawLordPlays(L, ox, oy, false); drawLordTowers(L, ox, oy, false); drawLordArsenal(L, ox, oy); drawLordRips(L, ox, oy);
 }
 function lordWaves(L, ox, oy) {
   const F = LB.flop;
@@ -27236,7 +27415,7 @@ function drawLordOver() {
     if (s.baby || s.soap) { const x = s.x - ox, y = s.y - oy; drawHalo(x, y, s.r * 2.3, '#ff8ac0', 0.55); ctx.save(); ctx.translate(x, y); if (s.soap) { const b = 1 + 0.06 * Math.sin(t * 5 + s.vx); ctx.scale(LB.R * 0.56 * b, LB.R * 0.56 / b); } else { ctx.rotate(t * 9); ctx.scale(LB.R, LB.R); } lordPut(s.soap ? 'soap' : 'baby'); ctx.restore(); return; }
     if (s.ember) { const x = s.x - ox, y = s.y - oy; drawHalo(x, y, 34, '#ff8a3c', 0.8); if (s.bot >= 0) { ctx.save(); ctx.translate(x, y); ctx.rotate(t * 6 + s.vx); ctx.scale(LB.R * 0.42, LB.R * 0.42); lordPut('bot' + s.bot); ctx.restore(); } lordFlame(x, y + 9, 25, s.vx); return; }
     if (s.fish) { const f = s.vx < 0 ? -1 : 1; ctx.save(); ctx.translate(s.x - ox, s.y - oy); ctx.rotate(Math.atan2(s.vy, s.vx) + (f < 0 ? Math.PI : 0)); ctx.scale(LB.R * f, LB.R * (1 + 0.05 * Math.sin(t * 14))); lordPut('pet'); ctx.restore(); return; } const x = s.x - ox, y = s.y - oy, r = s.r * (1 + 0.07 * Math.sin(t * 9 + s.vx)); drawHalo(x, y, r * 2.4, '#ff8ac0', 0.6); ctx.fillStyle = 'rgba(150,40,110,0.8)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); ctx.strokeStyle = '#ffd0e6'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.4, r * 0.25, r * 0.16, -0.6, 0, 6.2832); ctx.fill(); });
-  drawLordTowers(L, ox, oy, true); drawLordLegs(L, ox, oy); drawLord(true); lordWaves(L, ox, oy); lordWeaponSign(L, ox, oy); drawLordThrown(L, ox, oy); drawLordNight(L, ox, oy);
+  drawLordPlays(L, ox, oy, true); drawLordTowers(L, ox, oy, true); drawLordLegs(L, ox, oy); drawLord(true); lordWaves(L, ox, oy); lordWeaponSign(L, ox, oy); drawLordThrown(L, ox, oy); drawLordNight(L, ox, oy);
   if (L.st === 'eat' && !L.hide) { ctx.save(); const x = player.x - ox, y = player.y - oy; drawPlayerSprite(x, y, player.r * L.shrink, { wobble: player.bob, angle: player.angle, glow: 16 }); ctx.restore(); }
   if (L.scraps.length) { ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; L.scraps.forEach(function(s){ const e = s.t * s.t * (3 - 2 * s.t), b = Math.sin(s.t * Math.PI) * 120, x = s.x + (L.x - s.x) * e + Math.cos(s.a) * b - ox, y = s.y + (L.y - 20 - s.y) * e + Math.sin(s.a) * b - oy, z = (1.15 - 0.7 * e) * (s.big || 1); drawHalo(x, y, 34 * z, s.c, 0.8); ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(s.a + s.t * 5) * 0.5); ctx.scale(z, z); ctx.font = '800 25px "Baloo 2", sans-serif'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(4,10,24,0.85)'; ctx.strokeText(s.s, 0, 0); ctx.fillStyle = s.c; ctx.fillText(s.s, 0, 0); ctx.restore(); }); ctx.restore(); }
   if (L.deep || L.pool > 0.6) {
