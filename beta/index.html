@@ -2023,7 +2023,7 @@ const BOSS_TYPES = {
   glutqualle:       { name: 'Glutqualle',           hp: 2800, speed: 60, dmg: 30, r: 52, color: '#ff7a3c', xp: 340, accessory: 'tentacles', minion: 'qualle', area: 'vulkan' },
   schlotwurm:       { name: 'Schlotwurm-Kolonie',   hp: 3750, speed: 0,  dmg: 32, r: 40, color: '#d82a2a', xp: 350, accessory: 'fin',    minion: 'tinte',    area: 'vulkan' },
   feuerfisch:       { name: 'Feuerfisch-Fürst',     hp: 3100, speed: 75, dmg: 35, r: 50, color: '#e8742a', xp: 350, accessory: 'crown',  minion: 'muraene',  area: 'vulkan' },
-  // Legenden-Bosse (7.2): nur in COOP-Räumen mit mindestens 6 aktiven Spielern (HP: LEG_BASE)
+  // Legenden-Bosse (7.2): nur in COOP-Räumen mit mindestens 2 aktiven Spielern (HP: LEG_BASE)
   atollon:    { name: 'Atollon, der Riffkoloss',     hp: 18000, speed: 22, dmg: 28, r: 120, color: '#5a6a4a', xp: 1500, accessory: 'crown', minion: 'kleinhai', area: 'riff',   legend: true, adds: ['kleinhai', 'krebs', 'piranha'] },
   tangmutter: { name: 'Die Tangmutter',              hp: 24000, speed: 0,  dmg: 32, r: 110, color: '#4f7a34', xp: 2000, accessory: 'fin',   minion: 'seeigel',  area: 'kelp',   legend: true, adds: ['seeigel', 'muraene', 'tinte'] },
   abyssos:    { name: 'Abyssos, das Auge der Tiefe', hp: 30000, speed: 18, dmg: 36, r: 125, color: '#1f2a48', xp: 2600, accessory: 'fin',   minion: 'angler',   area: 'graben', legend: true, adds: ['angler', 'tinte'] },
@@ -2170,7 +2170,7 @@ const ACHIEVEMENTS = [
   { id: 'album_graben',   name: 'Graben-Album komplett', desc: 'Besiege alle sechs Bosse im Tiefsee-Graben.' },
   { id: 'album_vulkan',   name: 'Vulkan-Album komplett', desc: 'Besiege alle sechs Bosse in der Vulkanschlucht.' },
   { id: 'bestiarium',     name: 'Bestiarium',            desc: 'Besiege alle 24 Bosse.' },
-  { id: 'legend_1',       name: 'Legendenjäger',         desc: 'Besiege eine Legende (online, ab 6 Spielern).' },
+  { id: 'legend_1',       name: 'Legendenjäger',         desc: 'Besiege eine Legende (online, ab 2 Spielern).' },
   { id: 'legend_all',     name: 'Legendär',              desc: 'Besiege alle vier Legenden.' }
 ];
 
@@ -2824,11 +2824,9 @@ const I18N_DATA = [["Lord Blobfisch","Lord Blobfish","Лорд Блобфіш"],
 ["🏴 Tintenbande-Trupp {}: abgewehrt", "🏴 Ink Gang war party {}: repelled", "🏴 Загін Чорнильної банди {}: відбито"],
 ["🏴 Tintenbande-Trupp {}: geraubt −{} 🪸 · −{} 💎 (im Lager zurückholen)", "🏴 Ink Gang war party {}: looted −{} 🪸 · −{} 💎 (take it back at the camp)", "🏴 Загін Чорнильної банди {}: вкрадено −{} 🪸 · −{} 💎 (поверни в таборі)"],
 ["🔎 Das sind nur Späher: sie nehmen höchstens 20 🪸. Ab Muschelburg 3 kommen richtige Kriegstrupps – bau früh Türme!", "🔎 These are only scouts: they take 20 🪸 at most. From Shell Castle 3 real war parties come – build towers early!", "🔎 Це лише розвідники: вони забирають щонайбільше 20 🪸. Від Мушлевого замку 3 приходять справжні загони – будуй вежі завчасно!"],
-["⏳ Im Strudel müssen mindestens 3 Spieler sein, sonst schläft die Legende.", "⏳ At least 3 players must be in the Maelstrom, otherwise the legend sleeps.", "⏳ У вирі має бути щонайменше 3 гравці, інакше легенда спить."],
 ["🏆 Belohnung vom Großen Strudel: {} 💎 und {} XP.", "🏆 Reward from the Great Maelstrom: {} 💎 and {} XP.", "🏆 Нагорода з Великого виру: {} 💎 і {} XP."],
 ["Das Lager ist voll – nicht alle Kristalle passen hinein.", "The storehouse is full – not all the crystals fit.", "Склад повний – не всі кристали влізли."],
 ["🌟 {} erwacht im Großen Strudel in {} s", "🌟 {} awakens in the Great Maelstrom in {} s", "🌟 {} прокинеться у Великому вирі за {} с"],
-["⚔ {} im Großen Strudel: mindestens 3 Spieler nötig (jetzt {})", "⚔ {} in the Great Maelstrom: at least 3 players needed (now {})", "⚔ {} у Великому вирі: потрібно щонайменше 3 гравці (зараз {})"],
 ["⚔ {} im Großen Strudel: {} % Leben übrig, {} Spieler drin", "⚔ {} in the Great Maelstrom: {} % health left, {} players inside", "⚔ {} у Великому вирі: лишилось {} % здоров'я, {} гравців усередині"],
 ["Höchste Stufe für jetzt.", "Highest level for now.", "Найвищий рівень наразі."],
 ["Der Perlentresor ist voll – baue ihn aus.", "The Pearl Vault is full – upgrade it.", "Перлове сховище повне – покращ його."],
@@ -3000,7 +2998,7 @@ const I18N_DATA = [["Lord Blobfisch","Lord Blobfish","Лорд Блобфіш"],
 ["🌟 Eine Legende erwacht: {} s", "🌟 A legend awakens: {} s", "🌟 Прокидається легенда: {} с"],
 ["Legendenjäger", "Legend hunter", "Мисливець на легенди"],
 ["Legendär", "Legendary", "Легендарний"],
-["Besiege eine Legende (online, ab 6 Spielern).", "Defeat a legend (online, 6+ players).", "Перемож легенду (онлайн, від 6 гравців)."],
+["Besiege eine Legende (online, ab 2 Spielern).", "Defeat a legend (online, 2+ players).", "Перемож легенду (онлайн, від 2 гравців)."],
 ["Besiege alle vier Legenden.", "Defeat all four legends.", "Перемож усі чотири легенди."],
 ["Vulkanschildkröte", "Volcano Turtle", "Вулканічна черепаха"],
 ["Schwefel-Rochen", "Sulfur Ray", "Сірчаний скат"],
@@ -7380,13 +7378,13 @@ function lionRebirth(en) {
 }
 
 /* ============================================================
-   LEGENDEN-BOSSE (7.2): Raid-Bosse für COOP-Räume mit mindestens 6 aktiven Spielern
+   LEGENDEN-BOSSE (7.2): Raid-Bosse für COOP-Räume mit mindestens 2 aktiven Spielern
    ============================================================ */
 // Der Anker des Raums ruft statt eines Weltbosses eine Legende (frühestens nach 12:00 Raum-Aktivität, höchstens alle 25 min):
 // 60 s Warnung mit Markierung, dann eine Arena (r 1'000) um die Mitte der aktiven Spieler. Drinnen kommen keine normalen Gegner.
 // HP = Gebiets-Grundwert × (1 + 0,85 × (Teilnehmer − 1)) × Level-Faktor (Durchschnitt). Wut bei 10:00: das Gebiet flutet die Arena,
 // nach 20 s taucht die Legende ab. Belohnung für alle Teilnehmer (mind. die halbe Zeit in der Arena oder 2 % ihrer HP).
-const LEG_MIN_PLAYERS = 6, LEG_FIRST = 720, LEG_GAP = 1500, LEG_WARN = 60, LEG_R = 1000, LEG_ENRAGE = 600, LEG_LEAVE = 20;
+const LEG_MIN_PLAYERS = 2, LEG_FIRST = 720, LEG_GAP = 1500, LEG_WARN = 60, LEG_R = 1000, LEG_ENRAGE = 600, LEG_LEAVE = 20;
 const LEG_BASE = { riff: 18000, kelp: 24000, graben: 30000, vulkan: 40000 };
 const LEG_TYPE = { riff: 'atollon', kelp: 'tangmutter', graben: 'abyssos', vulkan: 'magmaros' };
 const LEG_BADGE = { riff: '🪸', kelp: '🍃', graben: '👁️', vulkan: '🔥' };
@@ -17635,7 +17633,7 @@ function drawStratPeers() {
   });
 }
 /* ---------- Grosser Strudel (7.15, Protokoll 12): eine Legende ruft in die Mitte der Karte ----------
-   Der Server (LG in room-core.js) hält die gemeinsamen Lebenspunkte als Bruchteil f, zählt die Spieler im Strudel (Radius ST_LG_R um die Mitte, mindestens 3 zum Kämpfen)
+   Der Server (LG in room-core.js) hält die gemeinsamen Lebenspunkte als Bruchteil f, zählt die Spieler im Strudel (Radius ST_LG_R um die Mitte, mindestens 1 zum Kämpfen)
    und verteilt die Belohnung nach Schaden. Die Mechanik rechnet jeder Browser selbst: wer in den Strudel schwimmt, bekommt seine eigene Kopie der Legende (LEG_BASE Lebenspunkte,
    Phasen nach dem gemeinsamen f), meldet seinen Schaden ('hit') und bekommt f zurück. Sie fällt erst, wenn der Server 'end' mit win schickt. */
 const ST_LG_R = 1800;
@@ -17686,7 +17684,7 @@ function stLgSpawn(lg) {
   const c = stLgCenter(), area = BOSS_TYPES[lg.ty].area;
   Legend = { seq: lg.id, st: 2, x: c.x, y: c.y, t: 0, area: area, inT: 0, fightT: 0, dealt: 0, maxHp: LEG_BASE[area] };
   const en = spawnLegend(area, c.x, c.y);
-  en.hp = en.maxHp = LEG_BASE[area]; en.stLegend = true; en.untouch = lg.n < 3;       // der Schaden zählt in Lebenspunkten der Legende bei einem Spieler (der Server rechnet mit der Zahl der Spieler)
+  en.hp = en.maxHp = LEG_BASE[area]; en.stLegend = true; en.untouch = lg.n < 1;       // der Schaden zählt in Lebenspunkten der Legende bei einem Spieler (der Server rechnet mit der Zahl der Spieler)
   stLgBoss = en; stLgLast = en.hp; stLgPend = 0; stLgSendAt = 0; lg.fresh = true; lg.warned = false;
   stLgSg = 0; stLgParts = {}; LGN.mvq = []; LGN.uq = []; LGN.us = null; LGN.bd = null; LGN.bdT = 0;
   if (en.net) { if (lg.s < 468) en.enterT = 0; if (lg.m) legNetSt(en, lg.m); }                // N1: wer mitten im Kampf dazukommt, ueberspringt den Auftritt
@@ -17701,7 +17699,6 @@ function stLegendText() {                  // die Zeile für das Banner ('' = ke
   if (!lg || RD || !strategyMode) return '';
   const left = Math.max(0, Math.ceil(lg.s - (performance.now() - lg.at) / 1000)), name = BOSS_TYPES[lg.ty].name;
   return lg.st === 'call' ? '🌟 ' + name + ' erwacht im Großen Strudel in ' + left + ' s'
-    : lg.n < 3 ? '⚔ ' + name + ' im Großen Strudel: mindestens 3 Spieler nötig (jetzt ' + lg.n + ')'
     : '⚔ ' + name + ' im Großen Strudel: ' + Math.round(lg.f * 100) + ' % Leben übrig, ' + lg.n + ' Spieler drin';
 }
 function stLegendBanner() {
@@ -17720,7 +17717,7 @@ function stLegendUpdate(dt) {
   const en = stLgBoss; if (!en) return;
   const d = stLgLast - en.hp; if (d > 0) stLgPend += d;
   if (en.hp < 1) en.hp = 1;
-  if (lg.fresh) { lg.fresh = false; if (en.net && lg.m) legNetSt(en, lg.m); en.hp = Math.max(1, en.maxHp * lg.f - stLgPend); en.untouch = lg.n < 3; if (lg.n < 3 && !lg.warned) { lg.warned = true; showToast('⏳ Im Strudel müssen mindestens 3 Spieler sein, sonst schläft die Legende.'); } }
+  if (lg.fresh) { lg.fresh = false; if (en.net && lg.m) legNetSt(en, lg.m); en.hp = Math.max(1, en.maxHp * lg.f - stLgPend); en.untouch = lg.n < 1; }
   stLgLast = en.hp;
   stLgSendAt -= dt;
   if (stLgSendAt <= 0 && (stLgPend >= 1 || (en.net && (stLgSg >= 1 || Object.keys(stLgParts).length)))) {
