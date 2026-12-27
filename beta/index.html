@@ -2024,10 +2024,10 @@ const BOSS_TYPES = {
   schlotwurm:       { name: 'Schlotwurm-Kolonie',   hp: 3750, speed: 0,  dmg: 32, r: 40, color: '#d82a2a', xp: 350, accessory: 'fin',    minion: 'tinte',    area: 'vulkan' },
   feuerfisch:       { name: 'Feuerfisch-Fürst',     hp: 3100, speed: 75, dmg: 35, r: 50, color: '#e8742a', xp: 350, accessory: 'crown',  minion: 'muraene',  area: 'vulkan' },
   // Legenden-Bosse (7.2): nur in COOP-Räumen mit mindestens 2 aktiven Spielern (HP: LEG_BASE)
-  atollon:    { name: 'Atollon, der Riffkoloss',     hp: 18000, speed: 22, dmg: 28, r: 120, color: '#5a6a4a', xp: 1500, accessory: 'crown', minion: 'kleinhai', area: 'riff',   legend: true, adds: ['kleinhai', 'krebs', 'piranha'] },
-  tangmutter: { name: 'Die Tangmutter',              hp: 24000, speed: 0,  dmg: 32, r: 110, color: '#4f7a34', xp: 2000, accessory: 'fin',   minion: 'seeigel',  area: 'kelp',   legend: true, adds: ['seeigel', 'muraene', 'tinte'] },
-  abyssos:    { name: 'Abyssos, das Auge der Tiefe', hp: 30000, speed: 18, dmg: 36, r: 125, color: '#1f2a48', xp: 2600, accessory: 'fin',   minion: 'angler',   area: 'graben', legend: true, adds: ['angler', 'tinte'] },
-  magmaros:   { name: 'Magmaros, der Herz-Vulkan',   hp: 40000, speed: 0,  dmg: 40, r: 130, color: '#4a4048', xp: 3400, accessory: 'spikes', minion: 'krebs',   area: 'vulkan', legend: true, adds: ['krebs', 'riesenkrebs', 'qualle'] }
+  atollon:    { name: 'Atollon, der Riffkoloss',     hp: 32000, speed: 22, dmg: 28, r: 120, color: '#5a6a4a', xp: 1500, accessory: 'crown', minion: 'kleinhai', area: 'riff',   legend: true, adds: ['kleinhai', 'krebs', 'piranha'] },
+  tangmutter: { name: 'Die Tangmutter',              hp: 42000, speed: 0,  dmg: 32, r: 110, color: '#4f7a34', xp: 2000, accessory: 'fin',   minion: 'seeigel',  area: 'kelp',   legend: true, adds: ['seeigel', 'muraene', 'tinte'] },
+  abyssos:    { name: 'Abyssos, das Auge der Tiefe', hp: 46000, speed: 18, dmg: 36, r: 125, color: '#1f2a48', xp: 2600, accessory: 'fin',   minion: 'angler',   area: 'graben', legend: true, adds: ['angler', 'tinte'] },
+  magmaros:   { name: 'Magmaros, der Herz-Vulkan',   hp: 50000, speed: 0,  dmg: 40, r: 130, color: '#4a4048', xp: 3400, accessory: 'spikes', minion: 'krebs',   area: 'vulkan', legend: true, adds: ['krebs', 'riesenkrebs', 'qualle'] }
 };
 // Boss-Pool je Gebiet (7.2): e = die drei "Einstieg"-Bosse (der erste Boss eines Laufs ist einer davon), all = alle sechs
 const BOSS_POOL = {
@@ -7388,7 +7388,7 @@ function lionRebirth(en) {
 // HP = Gebiets-Grundwert × (1 + 0,85 × (Teilnehmer − 1)) × Level-Faktor (Durchschnitt). Wut bei 10:00: das Gebiet flutet die Arena,
 // nach 20 s taucht die Legende ab. Belohnung für alle Teilnehmer (mind. die halbe Zeit in der Arena oder 2 % ihrer HP).
 const LEG_MIN_PLAYERS = 2, LEG_FIRST = 720, LEG_GAP = 1500, LEG_WARN = 60, LEG_R = 1000, LEG_ENRAGE = 600, LEG_LEAVE = 20;
-const LEG_BASE = { riff: 18000, kelp: 24000, graben: 30000, vulkan: 40000 };
+const LEG_BASE = { riff: 32000, kelp: 42000, graben: 46000, vulkan: 50000 };
 const LEG_TYPE = { riff: 'atollon', kelp: 'tangmutter', graben: 'abyssos', vulkan: 'magmaros' };
 const LEG_BADGE = { riff: '🪸', kelp: '🍃', graben: '👁️', vulkan: '🔥' };
 let Legend = null;          // { st: 1 Warnung | 2 Kampf, x, y, t (Sekunden), area, inT, fightT, dealt, maxHp, seenP4 }
@@ -10038,7 +10038,7 @@ function magPt(en, a, rho) { return { x: en.x + Math.cos(a) * rho, y: en.y + Mat
 // Der Boden schlaegt mit zurueck (MOVES.md): Risse der Faust, Furche des Zugs, Saeulenkaefig
 const MAG_MV = { fist: 130, crackN: 5, crackL: 520, crackR: 32, crackT: 1.05, furrowR: 100, furrowT: 1.0, cageR: 260, colR: 32, cageGap: 0.9, cageT: 1.4 };
 function magSideHand(en, mv) { const pref = mv.ax < en.x ? 'hl' : 'hr', h = en.hands.find(function(o) { return o.k === pref; });
-  if (h && h.down <= 0 && !h.cover) return pref; const o = en.hands.find(function(q) { return q.down <= 0 && !q.cover; }); return o ? o.k : null; }
+  if (h && h.down <= 0 && !h.cover) return pref; const o = en.hands.find(function(q) { return q.down <= 0 && !q.cover; }); return o ? o.k : pref; }   // beide unten: ein Gast spielt den Zug trotzdem nach (sonst Absturz)
 function magFreeHand(en) { return en.hands.some(function(h) { return h.down <= 0 && !h.cover; }); }
 function magWall(z, p) {   // die Saeulen sind Waende, vom Aufsteigen bis kurz nach dem Ausbruch (jede Kopie schiebt ihren eigenen Blobi)
   if (z.t < z.warn - MAG_MV.cageT || z.t > z.warn + 0.45 || playerDown > 0 || (Net.on && inHafen(p.x, p.y))) return;
@@ -10053,7 +10053,7 @@ function magCols(z) {   // Saeulen des Kaefigs: zwei Boegen, dazwischen zwei Lue
 LEG_MOVES.magmaros = {
   // Faustschlag: die Hand ihres Spielers hebt sich 1,2 s (Lava tropft), hängt über ihm, friert 1,5 s vor dem Schlag ein (1,5 s x 122 px/s = 183 px >= 150 + 30); Krater r 150, x1,4, Lavapfütze 6 s, die Faust steckt 1,8 s fest, Knöchel glühen
   fist: { who: 'hand', range: 800, w: 2.0, c: 1.5, s: 0.15, r: 2.6, mul: 1.4, wt: 4, cd: 1.5, gap: [0.5, 1.1],
-    limb: function(en) { return en.mvHand ? en.mvHand.k : null; },
+    limb: function(en) { return en.mvHand ? en.mvHand.k : 'hl'; },
     start: function(en, mv) { magH(en, mv).nextAt = runTime; mv.a0 = legRand(en) * 1.2566; LEG_SFX.growl(); },
     shape: function(en, mv) { return { kind: 'arc', x: mv.ax, y: mv.ay, r: MAG_MV.fist, ga: 0, gw: 6.2832 }; },
     pose: function(en, mv, t) { const L = en.rig.limbs[mv.limb], h = magH(en, mv);
