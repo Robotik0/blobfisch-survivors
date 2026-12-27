@@ -4631,12 +4631,13 @@ function findNearestEnemy(x, y, maxRange, exclude) {
 const NET_HIT_SLOW = 2, NET_HIT_VAMPIR = 4, NET_HIT_WEAK = 8;   // WEAK: Schwachpunkt einer v2-Legende (Co-op)
 // src: Spieler-Nummer eines Mitspielers, dessen Treffer hier ankommt (online); sonst dein eigener Treffer
 // src: 'lava' = Umgebung (zählt für niemanden als Treffer; allein bekommst du trotzdem die Beute)
+let inkHitX = null;     // woher der Treffer kommt (Schuss, Truppe, Turm); null = vom Blobi
 function applyDamageToEnemy(en, dmg, flags, src) {
   if (en.dead || en.predDead) return;
   if (en.lord) { lordHit(en, dmg); return; }
   if (en.raidB) { raidHit(en, dmg); return; }
   if (en.inkG) { campFoeHit(en, dmg, src); return; }
-  if (en.front && !src && (player.x - en.x) * en.face > 0) dmg *= 1 - en.front;                 // 8.0 (F3): Schildträger eines Trupps: -70 % von vorn (zum Blobi hin)                                          // 8.0 (F2): Wache oder Streife eines Lagers
+  if (en.front && !src && ((inkHitX == null ? player.x : inkHitX) - en.x) * en.face > 0) dmg *= 1 - en.front;                 // 8.0 (F3): Schildträger eines Trupps: -70 % von vorn (zum Blobi hin)                                          // 8.0 (F2): Wache oder Streife eines Lagers
   if (en.raidG) { raidGuardHit(en, dmg); return; }                                      // Strategie-Überfall: ein Gebäude der überfallenen Basis
   if (!src && Net.sgMult !== 1) dmg *= Net.sgMult;                               // Schwarmgeist: +15 % auf deine eigenen Treffer
   if (en.isPlayer) { netQueuePvp(en, dmg, flags || 0); en.hitFlash = 0.12; Sfx.hit(); return; }   // PvP: ein Mitspieler (sein Spiel zieht die HP ab)
@@ -5332,7 +5333,7 @@ function updateProjectiles(dt) {
       if (pr.target && en !== pr.target) continue;      // Korallenspeer: alle anderen durchfliegen
       if (pr.hitSet && pr.hitSet.has(en)) continue;
       if (distXY(pr.x, pr.y, en.x, en.y) < pr.r + en.r) {
-        applyDamageToEnemy(en, pr.dmg);
+        inkHitX = en.x - (pr.vx || 0); applyDamageToEnemy(en, pr.dmg); inkHitX = null;
         spawnBurst(pr.x, pr.y, pr.color, 3);
         if (pr.hitSet) {
           pr.hitSet.add(en);
@@ -17956,7 +17957,7 @@ function raidBegin(m) {
 function raidHit(t, dmg) {
   if (t.dead || !RD) return;
   t.hp -= dmg; t.hitFlash = 0.12; t.raidB.hp = Math.max(0, t.hp); t.raidB.hitT = runTime; Sfx.hit();
-  if (RD.camp != null) campC(RD.camp).a = 0;                          // 8.0 (F2): ein Treffer hält das Lager klein
+  if (RD.camp != null) campBHit(campC(RD.camp), Math.min(dmg, t.hp) / t.maxHp);                          // 8.0 (F2): ein Treffer hält das Lager klein
   if (t.isMB) { if (t.hp <= 1) { t.hp = 1; t.raidB.hp = 1; t.dead = true; RD.beaten = true; showToast('🏰 Die Muschelburg ist gefallen!'); Sfx.boss(); spawnBurst(t.x, t.y, '#ffd76a', 30); } return; }
   if (t.hp <= 0) { t.hp = 0; t.dead = true; t.raidB.ruin = true; RD.destroyed++; spawnBurst(t.x, t.y, '#ffd76a', 18); Sfx.crack(); if (RD.camp != null && t.raidB.type === 'stash') campSack(RD.camp); }
 }
@@ -18527,6 +18528,7 @@ function stTgScore0(en, t) {
 }
 function stratTargetOf(en) {
   if (en.party && (en.pm || en.rt)) return en.pm || en.rt;           // 8.0 (F3): Trupp der Tintenbande: Marschpunkt oder Rückweg zum Lager
+  if (en.party && en.type === 'shieldbearer') { const s = inkScreen(en); if (s) return s; }
   const cur = en.stTg && stTgOk(en.stTg) ? en.stTg : null;
   if (cur && en.stTgT > runTime) { if (cur.building) { const w = stWorld(cur.building); cur.x = w.x; cur.y = w.y; } return cur; }
   let best = player, bd = stTgScore(en, player);
@@ -18566,7 +18568,7 @@ function stratContact(en, dt) {
   const tg = en.tg;
   if (tg && tg !== player && en.contactTimer <= 0 && distXY(en.x, en.y, tg.x, tg.y) < en.r + (tg.r || 12) + 4) {
     en.contactTimer = 0.8;
-    if (tg.building) stHurt(tg.building, en.dmg);
+    if (tg.building) stHurt(tg.building, en.dmg * inkWallMul(en, tg.building));
     else if (tg.troop) { tg.hp -= en.dmg; tg.hitFlash = 0.15; if (tg.hp <= 0) stTroopDie(tg); }
   }
   if (!Base) return;
@@ -18577,7 +18579,7 @@ function stratContact(en, dt) {
       const sl = (en.speed || 60) * 0.7 * (en.contactTimer > 0 ? 1 : 0.5) * dt;       // 7.23: an der Mauer entlang zum Ziel gleiten (findet Lücken), statt nur dagegen zu drücken
       if (Math.abs(dx) > Math.abs(dy)) { en.x = w.x + Math.sign(dx || 1) * lim; if (tg && tg.building !== b) en.y += Math.max(-sl, Math.min(sl, tg.y - en.y)); }
       else { en.y = w.y + Math.sign(dy || 1) * lim; if (tg && tg.building !== b) en.x += Math.max(-sl, Math.min(sl, tg.x - en.x)); }
-      if (en.contactTimer <= 0) { en.contactTimer = 0.8; stHurt(b, en.dmg); }
+      if (en.contactTimer <= 0) { en.contactTimer = 0.8; stHurt(b, en.dmg * inkWallMul(en, b)); }
     }
   }
 }
@@ -18642,12 +18644,12 @@ function stTroopsUpdate(dt) {
       if (go && t.type === 'kugelfisch' && !(foe.isBoss || foe.champ) && t.wait < 2) { let nb = 0; for (let k = 0; k < list.length; k++) { const o = list[k]; if (!o.dead && !o.isPlayer && distXY(o.x, o.y, t.x, t.y) < 110) nb++; } go = nb >= 3; }      // 7.23: platzt erst bei 3+ Gegnern (oder einem Boss, oder nach 2 s)
       if (go) {
         if (t.type === 'kugelfisch') {                // platzt: Flächenschaden, der Kugelfisch ist weg
-          for (let j = 0; j < list.length; j++) { const e = list[j]; if (!e.dead && !e.isPlayer && distXY(e.x, e.y, t.x, t.y) < 110) applyDamageToEnemy(e, stTroopDmg(t.type)); }
+          for (let j = 0; j < list.length; j++) { const e = list[j]; if (!e.dead && !e.isPlayer && distXY(e.x, e.y, t.x, t.y) < 110) { inkHitX = t.x; applyDamageToEnemy(e, stTroopDmg(t.type)); inkHitX = null; } }
           spawnBurst(t.x, t.y, '#ffd76a', 22); Sfx.crack(); stTroopDie(t); continue;
         }
         t.cd = d.every;
         if (d.range) projectiles.push({ x: t.x, y: t.y, vx: (foe.x - t.x) / fd * 360, vy: (foe.y - t.y) / fd * 360, r: 5, dmg: stTroopDmg(t.type), life: 1, color: d.col });
-        else { applyDamageToEnemy(foe, stTroopDmg(t.type)); spawnBurst(foe.x, foe.y, d.col, 3); }
+        else { inkHitX = t.x; applyDamageToEnemy(foe, stTroopDmg(t.type)); inkHitX = null; spawnBurst(foe.x, foe.y, d.col, 3); }
       }
     } else if (home) {                                // Formation um den Blobi / den Punkt
       const k = i / Math.max(1, stTroops.length) * 6.283 + runTime * 0.3, rr = 60 + (i % 3) * 22, fc = stCmd === 'follow' ? stAnchor : home;   // beim Folgen: um einen Punkt, der dem Blobi sanft hinterherschwimmt
@@ -18727,7 +18729,7 @@ function stDefenses(dt) {
       projectiles.push({ x: w.x, y: w.y, vx: Math.cos(la) * sp, vy: Math.sin(la) * sp, r: 7, dmg: 18 * (1 + 0.3 * (lv - 1)), life: (R + 100) / sp, color: '#bfe7ff', pierce: 3, hitSet: new Set() });
     } else if (b.type === 'blasenkanone' && b.cd <= 0) {  // Fläche
       const R = (160 + 10 * lv) * ST_REACH, te = stNearest(list, w, R); if (!te) return; b.cd = 1.4; const fx = stFxOf(b); fx.aim = Math.atan2(te.y - w.y, te.x - w.x); fx.fire = runTime;
-      list.forEach(function(e){ if (!e.dead && distXY(e.x, e.y, w.x, w.y) < R) applyDamageToEnemy(e, 10 * (1 + 0.3 * (lv - 1))); });
+      list.forEach(function(e){ if (!e.dead && distXY(e.x, e.y, w.x, w.y) < R) { inkHitX = w.x; applyDamageToEnemy(e, 10 * (1 + 0.3 * (lv - 1))); inkHitX = null; } });
       particles.push({ x: w.x, y: w.y, isRing: true, life: 0.5, maxLife: 0.5, r: 20, grow: R * 2, color: '126,224,255' });
     } else if (b.type === 'elektroaal' && b.cd <= 0) {    // Kette
       let e = stNearest(list, w, (260 + 20 * lv) * ST_REACH), from = w, hit = []; if (!e) return; b.cd = 1.3;
@@ -18739,7 +18741,7 @@ function stDefenses(dt) {
     } else if (b.type === 'korallenspeer' && b.cd <= 0) {  // 7.15: ein Wurf auf den stärksten Gegner in Reichweite (Antwort auf Bosse)
       const e = stStrongest(list, w, (380 + 25 * lv) * ST_REACH); if (!e) return;
       b.cd = 2.2; const fx = stFxOf(b); fx.aim = Math.atan2(e.y - w.y, e.x - w.x); fx.fire = runTime;
-      applyDamageToEnemy(e, 60 * (1 + 0.3 * (lv - 1))); stSpearShot(w, e); spawnBurst(e.x, e.y, '#ffb38a', 6);
+      inkHitX = w.x; applyDamageToEnemy(e, 60 * (1 + 0.3 * (lv - 1))); inkHitX = null; stSpearShot(w, e); spawnBurst(e.x, e.y, '#ffb38a', 6);
     } else if (b.type === 'leuchtturm') {                 // 7.31: Scheinwerfer: wen einer der zwei Strahlen streift, der ist 4 s angeleuchtet und nimmt mehr Schaden
       const L = stLightSrc(b), R = stLightReach(lv), a = runTime * ST_LIGHT_SPIN, bon = stLightBonus(lv);
       list.forEach(function(e){
@@ -20049,10 +20051,18 @@ const INK_KEYS = Object.keys(INK_TYPES), SF_INK = 1000;      // N2: gemeinsame E
 const INK_ORDER = ['looter', 'shieldbearer', 'inkspitter', 'rammer', 'drummer', 'chieftain'];
 // Ziele je Aufgabe (plan 4.1): pick = Gebäudetypen, zu denen die Einheit zieht (Abzug in Kacheln vom Abstand), shun = Zuschlag für Truppen und den Blobi
 const INK_JOBS = {
-  loot:   { pick: ['lager', 'korallenfarm', 'kristallbohrer'], pull: -3, shun: 3 },
+  loot:   { pick: ['lager', 'korallenfarm', 'kristallbohrer', 'muschelburg'], pull: -3, shun: 3 },
   ram:    { pick: ['korallenmauer'], pull: -4 },                      // hebt den Zuschlag +2,5 Kacheln auf, den Mauern sonst haben
   blind:  { pick: ['harpunenturm', 'blasenkanone', 'elektroaal', 'korallenspeer', 'tintenwerfer', 'leuchtturm'], pull: -2 }
 };
+function inkWallMul(en, b) { return en.ink && b.type === 'korallenmauer' && INK_TYPES[en.type] && INK_TYPES[en.type].wallMul || 1; }
+function inkScreen(en) {                        // Punkt 40 px vor dem nächsten Plünderer / Rammer des Trupps; nah am Ziel kämpft er selbst
+  let u = null, bd = 500;
+  for (let i = 0; i < enemies.length; i++) { const e = enemies[i]; if (!e.party || e.dead || e.rt || (e.type !== 'looter' && e.type !== 'rammer') || !e.stTg) continue; const d = distXY(en.x, en.y, e.x, e.y); if (d < bd) { bd = d; u = e; } }
+  if (!u || distXY(en.x, en.y, u.stTg.x, u.stTg.y) < 120) return null;
+  const dx = u.stTg.x - u.x, dy = u.stTg.y - u.y, d = Math.hypot(dx, dy) || 1;
+  return { x: u.x + dx / d * 40, y: u.y + dy / d * 40, r: 4, speed: 0, mv: { x: 0, y: 0, mag: 0 } };
+}
 function inkJobBias(en, t) {                     // wird nur für Einheiten der Tintenbande (en.ink) in stTgScore aufgerufen
   const d = INK_TYPES[en.type], J = d && INK_JOBS[d.job]; if (!J) return 0;
   if (t.building && J.pick && J.pick.indexOf(t.building.type) >= 0) return J.pull * ST_TILE;
@@ -21052,6 +21062,8 @@ function campMissing(c, role) {                        // die erste Art, die in 
 }
 function campAdd(c, role) { const t = campMissing(c, role); if (t) c[role].push(t); if (!campMissing(c, role)) delete c[role]; }
 function campKill(c, role, ty) { const L = c[role] || (c[role] = campFull(c, role).slice()), ix = L.indexOf(ty); if (ix >= 0) L.splice(ix, 1); }
+function campBHit(c, frac) { c.hd = (c.hd || 0) + frac; if (c.hd >= campDef(c).set.length * CAMP_RAIDED) { c.a = 0; delete c.hd; } }   // ein Piks hält das Lager nicht klein
+const CAMP_RAIDED = 0.05;
 function campClock(secs, net) {                             // Wachstum (Plan: Vorposten -> Kriegslager nach 30 min ungestört, -> Festung nach 60 min mehr), Wiederaufbau nach 25 min, Heilung, Rückkehr der Wachen
   for (let i = 0; i < STRAT_CAMPS.length; i++) campC(i);
   const cs = Base.camps;
@@ -21059,7 +21071,7 @@ function campClock(secs, net) {                             // Wachstum (Plan: V
     const c = cs[k];
     if (net) { if (c.d > 0) continue; }      // N1: Wachstum, Wiederaufbau und Heilung rechnet der Server; nur die Rueckkehr der Wachen bleibt hier
     else if (c.d > 0) { c.d -= secs; if (c.d > 0) continue; c.a = -c.d; c.d = 0; } else c.a += secs;
-    while (!net && c.s < 2 && c.a >= campDef(c).up) { c.a -= campDef(c).up; c.s++; delete c.q; delete c.g; delete c.p; delete c.gt; delete c.pt; }     // ein grösseres Lager steht neu und heil da
+    while (!net && c.s < 2 && c.a >= campDef(c).up) { c.a -= campDef(c).up; c.s++; delete c.q; delete c.g; delete c.p; delete c.gt; delete c.pt; delete c.hd; }     // ein grösseres Lager steht neu und heil da
     if (c.q && !net) { let all = true; for (let j = 0; j < c.q.length; j++) { if (c.q[j] > 0 && c.q[j] < 1) c.q[j] = Math.min(1, c.q[j] + secs / 600); if (c.q[j] < 1) all = false; } if (all) delete c.q; }       // Ruinen bleiben, Beschädigtes heilt in 10 min
     if (c.g) {
       const set = campDef(c).set, shell = set.some(function(e, j){ return e[0] === 'shell' && (!c.q || c.q[j] > 0); }), per = shell ? 40 : 150;      // Schlafmuschel: alle 40 s kehrt eine Wache zurück
@@ -21092,9 +21104,9 @@ function campReset() { campEnd(true); campFoes = []; campAct = []; partyClear();
 function campHurt(f, dm) { if (f === player) { if (gameState === 'playing') damagePlayer(dm, 'camp'); } else raidFoeHurt(f, dm); }
 function campFoeHit(u, dmg, src) {
   if (u.dead) return;
-  const d = INK_TYPES[u.ty]; if (d.front && !src && (player.x - u.x) * u.face > 0) dmg *= 1 - d.front;       // Schildträger: -70 % von vorn
-  u.hp -= dmg; u.hitFlash = 0.12; Sfx.hit(); campC(u.ci).a = 0;
-  if (u.hp <= 0) { u.dead = true; spawnBurst(u.x, u.y, d.skin, 12); inkBurst(u.x, u.y, u.r); spawnXpOrb(u.x, u.y, d.xp * 2); campKill(campC(u.ci), u.role, u.ty); if (SN.on) snSend({ t: 'camp', op: 'kill', i: u.ci, by: u.sfBy || SN.id }); }      // Protokoll 18: auch wer die Wachen fernhält, hat Anteil an der Beute
+  const d = INK_TYPES[u.ty]; if (d.front && !src && ((inkHitX == null ? player.x : inkHitX) - u.x) * u.face > 0) dmg *= 1 - d.front;       // Schildträger: -70 % von vorn
+  u.hp -= dmg; u.hitFlash = 0.12; Sfx.hit();
+  if (u.hp <= 0) { campC(u.ci).a = 0; u.dead = true; spawnBurst(u.x, u.y, d.skin, 12); inkBurst(u.x, u.y, u.r); spawnXpOrb(u.x, u.y, d.xp * 2); campKill(campC(u.ci), u.role, u.ty); if (SN.on) snSend({ t: 'camp', op: 'kill', i: u.ci, by: u.sfBy || SN.id }); }      // Protokoll 18: auch wer die Wachen fernhält, hat Anteil an der Beute
 }
 function campUnits(dt) {
   const foes = raidFoes(); let drums = null;
@@ -21241,7 +21253,7 @@ function campMissingUnit(c, role, i) {                 // welche Art fehlt unter
 // 8.0 (F3) Kriegstrupps der Tintenbande: ein Lager schickt alle 9-13 min einen Trupp gegen deine Basis (Plan 4.3 / 4.4)
 // Die Einheiten sind echte Gegner (enemies, e.party): Türme, Truppen und der Blobi treffen sie wie jeden Gegner. Beute wird erst im Lager gebucht (Party.stolen -> Lager.st): ein getöteter Plünderer verliert sie nur im Kopf.
 // Zustand für den Server (N1): c.w (s bis zum nächsten Trupp), c.st (geraubte Güter), Base.pcd (Pause nach einem Trupp); der Trupp selbst gehört dem Spiel des Ziels und wird nicht gespeichert.
-const PARTY = { clock: [540, 780], cool: 540, warn: 60, warnL: 90, reach: 4600, stay: 150, size: 0.9, sf: [0.7, 1, 1.4], cap: 0.04, scoutCap: 20, scoutMb: 3, ptk: [0.8, 0.65, 0.5], max: 40, lead: 5, leadDm: 1.5 };
+const PARTY = { drum: 1.2, split: 20, late: 15, clock: [540, 780], cool: 540, warn: 60, warnL: 90, reach: 4600, stay: 150, size: 0.9, sf: [0.7, 1, 1.4], cap: 0.04, scoutCap: 20, scoutMb: 3, ptk: [0.8, 0.65, 0.5], max: 40, lead: 5, leadDm: 1.5 };
 const ST_WAVE_GAP_F = 210, ST_WAVE_SIZE_F = 0.8, ST_BOSS_EVERY_F = 5;        // Plan 4.4: mit Lagern seltener und kleiner (8,6 x 0,8 W statt 12 x 1,0 W je 30 min); Boss alle 5 Wellen = 17,5 min
 function stWaveCut() { return campsOn() && Base.mb >= 3; }        // Spieltest 12-05: der Anfang (Muschelburg 0-2) bekommt die alten Wellen, sonst kommt 1 Gegner je Welle und es gibt kaum Korallen
 function stWaveGap() { return stWaveCut() ? ST_WAVE_GAP_F : ST_WAVE_GAP; }
@@ -21257,7 +21269,7 @@ const PARTY_TXT = {
   W: ['⚔ Die Tintenbande greift an! Ein Trupp kommt aus dem Westen.', '🔎 Späher der Tintenbande! Sie kommen vom Lager im Westen.', '⚔ Tintenbande aus dem Westen – Ankunft in ', '🔎 Späher aus dem Westen – Ankunft in ']
 };
 function partyList(c) {                               // Einheiten nach Punkten: 0,9 x Wellengrösse von heute (ohne den Abschlag) x Lagergrösse, reihum aus der Wachenliste des Lagers (ohne Trommler)
-  const S = stStrength(), pts = (4 + S * 1.2) * ST_RING[stArea()].f * PARTY.size * PARTY.sf[c.s] * PARTY.ptk[c.s], roster = CAMP_GUARDS[CAMP_SZ[c.s]].filter(function(t){ return t !== 'drummer'; });
+  const S = stStrength(), pts = (4 + S * 1.2) * ST_RING[stArea()].f * PARTY.size * PARTY.sf[c.s] * PARTY.ptk[c.s] * (campDef(c).set.some(function(e, j){ return e[0] === 'drum' && (!c.q || c.q[j] > 0); }) ? PARTY.drum : 1), roster = CAMP_GUARDS[CAMP_SZ[c.s]].filter(function(t){ return t !== 'drummer'; });
   const L = []; let left = pts - (c.s === 2 ? INK_TYPES.drummer.pts : 0), spent = 0;
   for (let k = 0; left > 0 && L.length < PARTY.max; k++) { const t = roster[k % roster.length]; L.push(t); left -= INK_TYPES[t].pts; spent += INK_TYPES[t].pts; }
   L.boost = left > 0 ? 1 + left / Math.max(1, spent) : 1;        // mehr Punkte als Platz (hohe Ringe): die Einheiten sind zäher, nicht zahlreicher
@@ -21282,6 +21294,7 @@ function partyLaunch(i, rs) {
   list.forEach(function(ty, n){
     const a = n * 2.4, e = partyUnit(ty, m, p.x - dir.x * 60 + Math.cos(a) * 90, p.y - dir.y * 60 + Math.sin(a) * 90, c.s === 2 && n === 0 && !scout, Party);
     e.speed = v;
+    if (list.length > PARTY.split && n > list.length / 2) { const co = Math.cos(0.6), si = Math.sin(0.6), jx = e.pm.x - wp.x, jy = e.pm.y - wp.y; e.pm.x = wp.x * co - wp.y * si + jx; e.pm.y = wp.x * si + wp.y * co + jy; e.hold = PARTY.late; }
   });
   if (rs) { Party.stay = Math.max(30, rs.s); raidBanner(); return; }            // nach dem Laden: derselbe Trupp am Lagertor (Uhr, Pause und Ansage gab es schon)
   c.w = PARTY.clock[0] + Math.random() * (PARTY.clock[1] - PARTY.clock[0]); Base.pcd = PARTY.cool;
@@ -21327,14 +21340,15 @@ function partyStep(dt) {
   const P = Party, cp = campPos(P.ci); let alive = 0;
   if (P.left > 0) { P.left -= dt; if (P.left <= 0) Sfx.warDrum(); } else P.stay -= dt;
   if (!P.net) Base.pty = { i: P.ci, l: Math.max(0, Math.round(P.left)), s: Math.round(P.stay) };
-  const go = P.left <= 0;
+  const go = P.left <= 0, drums = enemies.filter(function(e){ return e.party && !e.dead && e.type === 'drummer'; });
   for (let i = 0; i < enemies.length; i++) {
     const u = enemies[i]; if (!u.party || u.dead) continue;
     alive++;
-    if (u.pm && go) { u.pm = null; u.speed = u.v0; }
+    if (u.pm && go) { if (u.hold > 0) u.hold -= dt; else { u.pm = null; u.speed = u.v0; } }
+    if (!u.pm) u.speed = u.v0 * (u.carry ? 1.1 : 1) * (u.type !== 'drummer' && drums.some(function(d){ return distXY(d.x, d.y, u.x, u.y) < INK_TYPES.drummer.auraR; }) ? 1 + INK_TYPES.drummer.aura : 1);
     if (u.pvx !== undefined && Math.abs(u.pvx) > 6) u.face = u.pvx >= 0 ? 1 : -1;
     if (!u.pm && !u.rt && P.stay <= 0) u.rt = { x: cp.x, y: cp.y, r: 40 };
-    if (u.type === 'looter' && !u.carry && !u.rt && !u.pm && u.tg && u.tg.building && (P.cap.k || P.cap.c) && distXY(u.x, u.y, u.tg.x, u.tg.y) < u.r + (u.tg.r || 12) + 14) {
+    if (u.type === 'looter' && !u.carry && !u.rt && !u.pm && u.tg && u.tg.building && INK_JOBS.loot.pick.indexOf(u.tg.building.type) >= 0 && (P.cap.k || P.cap.c) && distXY(u.x, u.y, u.tg.x, u.tg.y) < u.r + (u.tg.r || 12) + 14) {
       u.carry = { k: Math.floor(P.cap.k / P.looters), c: Math.floor(P.cap.c / P.looters) }; u.rt = { x: cp.x, y: cp.y, r: 40 }; u.speed = u.v0 * 1.1;
       particles.push({ x: u.x, y: u.y - 14, vx: 0, vy: -40, life: 1.2, maxLife: 1.2, isText: true, text: '🪸', color: '#ffd0a0' });
     }
