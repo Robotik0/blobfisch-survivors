@@ -4209,7 +4209,7 @@ function plainCopy(o, skip) {
 }
 const SNAP_SKIP_EN = { artKey: 1, artFrame: 1, netSig: 1, netMask: 1, tagW: 1, tagName: 1, faceS: 1, dead: 1, hitByMe: 1, remote: 1, busy: 1, untouch: 1, wallEnd: 1 };
 const SNAP_SKIP_PK = { gone: 1, claimed: 1 };
-function snapEnemies() { return enemies.filter(function(e){ return !e.dead && !e.proxyOf; }).map(function(e){ return plainCopy(e, SNAP_SKIP_EN); }); }
+function snapEnemies() { return enemies.filter(function(e){ return !e.dead && !e.proxyOf && !e.led; }).map(function(e){ return plainCopy(e, SNAP_SKIP_EN); }); }
 function snapPickups() { return pickups.filter(function(p){ return !p.remote && !p.gone && !p.claimed; }).map(function(p){ return plainCopy(p, SNAP_SKIP_PK); }); }
 function saveRunSnapshot() {
   if (strategyMode) { stSave(); return; }             // Strategie: die Basis ist der Spielstand
@@ -4318,6 +4318,7 @@ function restoreScene(snap) {
       const en = Object.assign({ hitFlash: 0, orbitHitTimer: 0, contactTimer: 0, slowTimer: 0, wobble: 0 }, e);
       enemies.push(en);
       if (en.isBoss && (en.id === snap.bossId || !bossEntity)) bossEntity = en;
+      if (en.v2 && en.legend) legRevive(en);                          // Co-op-Legende nach dem Neuladen
     });
     (snap.pickups || []).forEach(function(pk){ pickups.push(Object.assign({}, pk)); });
     enemySeq = Math.max(enemySeq, snap.enemySeq || 0); pickSeq = Math.max(pickSeq, snap.pickSeq || 0);
@@ -4627,7 +4628,7 @@ function findNearestEnemy(x, y, maxRange, exclude) {
 }
 
 // Treffer-Merkmale (auch für Treffer an Gegnern anderer Spieler): Verlangsamung (Tintenwolke), Vampir-Heilung
-const NET_HIT_SLOW = 2, NET_HIT_VAMPIR = 4;
+const NET_HIT_SLOW = 2, NET_HIT_VAMPIR = 4, NET_HIT_WEAK = 8;   // WEAK: Schwachpunkt einer v2-Legende (Co-op)
 // src: Spieler-Nummer eines Mitspielers, dessen Treffer hier ankommt (online); sonst dein eigener Treffer
 // src: 'lava' = Umgebung (zählt für niemanden als Treffer; allein bekommst du trotzdem die Beute)
 function applyDamageToEnemy(en, dmg, flags, src) {
@@ -4641,6 +4642,7 @@ function applyDamageToEnemy(en, dmg, flags, src) {
   if (en.isPlayer) { netQueuePvp(en, dmg, flags || 0); en.hitFlash = 0.12; Sfx.hit(); return; }   // PvP: ein Mitspieler (sein Spiel zieht die HP ab)
   if (!src && player && player.swallow) dmg = swallowBonus(en, dmg);              // verschluckt: deine Treffer zählen dreifach
   if (!src && Legend && isLegend(en)) { Legend.dealt += dmg; Legend.maxHp = en.maxHp; }   // Legende: dein Anteil zählt für die Belohnung
+  if (LC && !LC.host && (en === LC.en || en.proxyOf === LC.en) && LC.en.led) { legCoopHit(en, dmg, flags || 0, src); return; }   // Kopie der Legende eines Mitspielers: der Gastgeber rechnet
   if (en.sf) { sfQueueHit(en, dmg); en.hitFlash = 0.12; if (!src) Sfx.hit(); netPredictHit(en, dmg); if (en.predDead && !en.xpPaid) sfKillShare(en); return; }   // N2: gemeinsamer Gegner der Strategiekarte: der Besitzer zieht die HP ab
   if (en.remote) {                                                                // Gegner eines Mitspielers: sein Spiel zieht die HP ab …
     netQueueHit(en, dmg, flags || 0); en.hitFlash = 0.12; if (!src) Sfx.hit();
@@ -6052,9 +6054,9 @@ function bossAbility(en, dt, d) {
 }
 
 // Gegnerschüsse, Zonen und Magmawellen entstehen nur hier: online sieht jeder Mitspieler in der Nähe dieselben (Netz-Teil)
-function pushEnemyShot(pr) { if (actingType) pr.by = actingType; enemyProjectiles.push(pr); if (Net.live) netAnnounce('s', pr); }
-function pushZone(z) { if (actingType) z.by = actingType; zones.push(z); if (Net.live) netAnnounce('z', z); }
-function pushWave(sw) { if (actingType) sw.by = actingType; shockwaves.push(sw); if (Net.live) netAnnounce('w', sw); }
+function pushEnemyShot(pr) { if (actingType) pr.by = actingType; enemyProjectiles.push(pr); if (Net.live && !legMute()) netAnnounce('s', pr); }
+function pushZone(z) { if (actingType) z.by = actingType; zones.push(z); if (Net.live && !legMute()) netAnnounce('z', z); }
+function pushWave(sw) { if (actingType) sw.by = actingType; shockwaves.push(sw); if (Net.live && !legMute()) netAnnounce('w', sw); }
 // Meeresungeheuer-Sog: zieht deinen Blobi zum Boss (online nur in der Nähe; den Sog eines Mitspieler-Bosses wendet der Netz-Teil an)
 const SOG_RANGE = 900;
 function sogPull(en, dt, dl) {
@@ -7445,7 +7447,7 @@ function legendSync(dt) {
   if (lg.st === 2 && lg.host === Net.id && Net.doneL !== lg.seq && player && gameState === 'playing') { Net.doneL = lg.seq; spawnLegend(area, lg.x, lg.y); }
   if (Legend.st === 2 && player && gameState === 'playing') { Legend.fightT += dt; if (inArena(player.x, player.y)) Legend.inT += dt; }
 }
-function spawnLegend(area, x, y) {
+function spawnLegend(area, x, y, guest) {   // guest: Co-op, meine Kopie der Legende eines Mitspielers (LC)
   const type = LEG_TYPE[area], def = BOSS_TYPES[type], ps = arenaPlayers(), n = Math.max(1, ps.length);
   const avg = ps.length ? ps.reduce(function(a, q){ return a + q.lv; }, 0) / ps.length : runLevel;
   const hp = LEG_BASE[area] * (1 + 0.85 * (n - 1)) * levelFactor(avg);
@@ -7453,7 +7455,7 @@ function spawnLegend(area, x, y) {
     accessory: def.accessory, xp: def.xp, behavior: 'chase', hitFlash: 0, orbitHitTimer: 0, contactTimer: 0, slowTimer: 0, specialTimer: 1e9, heavyTimer: 1e9, abil: 4, state: 'walk', stT: 0,
     ang: 0, wobble: 0, phase: 1, tier: 3, waveLeft: 0, waveT: 0, waveIdx: 0, gap: 0, dashLeft: 0, grp: 1, nearN: n - 1, born: runTime, anim: 0, busy: true, legend: true, parts0: n, lgT: 0, addT: 12 };
   enemies.push(en); bossEntity = en; en.r0 = en.r;
-  if (legV2On(type)) { en.net = lgNetOn() && !LEG_V2[type]; en.pc = 0; en.hd = ps.length ? Math.atan2(ps[0].y - y, ps[0].x - x) : Math.PI / 2; legV2Init(en); }
+  if (legV2On(type)) { if (Net.on) legCoopLink(en, guest || { host: true }); else { LC = null; en.net = en.led = lgNetOn() && !LEG_V2[type]; } if (en.net && Legend) en.rs = (Math.imul(Legend.seq | 0, 2654435761) >>> 0) || 1; en.pc = 0; en.hd = ps.length ? Math.atan2(ps[0].y - y, ps[0].x - x) : Math.PI / 2; legV2Init(en); }
   bossMet(type);
   Sfx.boss();
   return en;
@@ -7461,13 +7463,14 @@ function spawnLegend(area, x, y) {
 // pro Bild: Phase (bei 75 / 50 / 25 %), HP für neue Teilnehmer, Verstärkung, Wut, dann die eigene Mechanik
 function legendPhaseOf(en) { const f = en.hp / en.maxHp; return f > 0.75 ? 1 : f > 0.5 ? 2 : f > 0.25 ? 3 : 4; }
 function legendUpdate(en, dt, d) {
+  if (en.v2 && !Legend && !strategyMode && !Lord) { en.orph = (en.orph || 0) + dt; if (en.orph > 20) { legendLeave(en); return { mx: 0, my: 0 }; } } else en.orph = 0;   // Verbindung weg: nach 20 s taucht sie ab
   en.lgT += dt; en.busy = true; en.tier = 3;
   const ph = legendPhaseOf(en);
   if (ph > en.phase) {
     en.phase = ph; spawnBurst(en.x, en.y, '#ffd76a', 40); Sfx.boss();
     showToast('🌟 ' + en.name + ' – Phase ' + ph + '!');
     const n = arenaPlayers().length;
-    if (n > en.parts0 && !en.stLegend) { const add = LEG_BASE[BOSS_TYPES[en.type].area] * 0.85 * (n - en.parts0) * (en.maxHp / (LEG_BASE[BOSS_TYPES[en.type].area] * (1 + 0.85 * (en.parts0 - 1)))); en.maxHp += add; en.hp += add; en.parts0 = n; }
+    if (n > en.parts0 && !en.stLegend && !en.led) { const add = LEG_BASE[BOSS_TYPES[en.type].area] * 0.85 * (n - en.parts0) * (en.maxHp / (LEG_BASE[BOSS_TYPES[en.type].area] * (1 + 0.85 * (en.parts0 - 1)))); en.maxHp += add; en.hp += add; en.parts0 = n; }
     if (!en.v2 && LEGEND_SIG[en.type].phase) LEGEND_SIG[en.type].phase(en, ph);
     if (en.v2) legPhaseV2(en, ph);
   }
@@ -7478,7 +7481,7 @@ function legendUpdate(en, dt, d) {
     en.leaveT -= dt;
     if (Math.random() < dt * 4) { const a = Math.random() * 6.283, r = Math.random() * legendR(), x = en.x + Math.cos(a) * r, y = en.y + Math.sin(a) * r, area = BOSS_TYPES[en.type].area;
       pushZone({ x: x, y: y, r: 80, t: 0, warn: 1, life: area === 'vulkan' ? 4 : 0.35, kind: area === 'vulkan' ? 'lava' : 'slam', dmg: en.dmg * (area === 'vulkan' ? 0.4 : 1.2), hit: false }); }
-    if (en.leaveT <= 0) { legendLeave(en); return { mx: 0, my: 0 }; }
+    if (en.leaveT <= 0 && !en.led) { legendLeave(en); return { mx: 0, my: 0 }; }
   }
   if (en.v2) return legV2Step(en, dt);
   return LEGEND_SIG[en.type].step(en, dt, d, ph);
@@ -7619,7 +7622,7 @@ const LEGEND_SIG = {
 };
 function nearestArenaPlayer(o) { let b = null, bd = 1e9; arenaPlayers().forEach(function(q){ const d = distXY(q.x, q.y, o.x, o.y); if (d < bd) { bd = d; b = q; } }); return b; }
 function atollonTowers(en) {
-  const n = Math.max(2, Math.min(6, Math.floor((en.net && SN.lg ? SN.lg.n : arenaPlayers().length) / 3))), R = legendR() * 0.85;
+  const n = Math.max(2, Math.min(6, Math.floor(lgN(en) / 3))), R = legendR() * 0.85;
   (en.towers || []).forEach(function(t){ t.dead = true; });
   en.towers = [];
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + 0.4, t = makeProxy(en, 'tower', en.x + Math.cos(a) * R, en.y + Math.sin(a) * R, 40, 20); t.thp = en.maxHp * 0.08; en.towers.push(t); }
@@ -7658,7 +7661,7 @@ function magmaCracks(en) {
 }
 // Treffer an Teilen einer Legende
 function legendPartHit(pr, b, dmg, src) {
-  if (b.net && pr.pid && !pr.dead) { const k = b.v2 && pr.h && pr.h.stuck > 0 ? 2 : 1, hk = legPartHk(pr); stLgParts[pr.pid] = (stLgParts[pr.pid] || 0) + dmg * k; if (hk) dmg = Math.min(dmg, Math.max(0, pr[hk] - 1) / k); }   // N1: ob ein Teil faellt, sagt der Server ('pd')
+  if (b.led && pr.pid && !pr.dead) { const k = b.v2 && pr.h && pr.h.stuck > 0 ? 2 : 1, hk = legPartHk(pr); stLgParts[pr.pid] = (stLgParts[pr.pid] || 0) + dmg * k; if (hk) dmg = Math.min(dmg, Math.max(0, pr[hk] - 1) / k); }   // N1: ob ein Teil faellt, sagt der Server ('pd')
   if (pr.part === 'tower') { pr.thp -= dmg; if (pr.thp <= 0) { pr.dead = true; spawnBurst(pr.x, pr.y, '#ff9f8a', 24); } return true; }
   if (pr.part === 'head' && b.v2) return tangHeadHit(pr, b, dmg, src);
   if (pr.part === 'root') { if (b.enterT > 0 || pr.dead) return true; pr.rhp -= dmg; if (pr.rhp <= 0) { pr.dead = true; spawnBurst(pr.x, pr.y, '#8a6a3a', 16); if (player && distXY(player.x, player.y, pr.x, pr.y) < 140) player.rootT = 0; LEG_SFX.cut(); } return true; }
@@ -7763,10 +7766,109 @@ const LGN = { off: -1e15, ts: 0, mvq: [], uq: [], us: null, bdT: 0, sn: null, st
 const LEG_NET_ACT = { actSnap: 'snap', actSpit: 'spit', actPod: 'pod' };   // N2b: Kopf-Handlungen der Tangmutter laufen als Einheiten-Zuege (u = Kopf % 7 + 1, sd = Kopfnummer)
 function legNetUnit(i) { const u = LGN.us && LGN.us[i]; return u && performance.now() - u.at < 2500 ? u : null; }
 function lgNetOn() { return typeof strategyMode !== 'undefined' && strategyMode && SN.on && SN.lgNet === true; }
-function legV2On(type) { if (Net.on) return false; return !!LEG_V2[type] || (LEG_NET[type] === true && lgNetOn()); }      // N1c: im Co-op der Ueberleben-Runde (Net.on) gibt es noch keine v2-Wiederholung auf den Gaesten (kein Bosssatz mit Zug-Feldern): dort bleiben die alten Legenden
+function legV2On(type) { if (Net.on) return LEG_NET[type] === true && Net.mode === 'coop' && Net.ver >= LC_V; return !!LEG_V2[type] || (LEG_NET[type] === true && lgNetOn()); }      // Protokoll 19: auch im Co-op der Ueberleben-Runde (LC); aeltere Raeume behalten dort die alten Legenden
 function srvNow() { return performance.now() + LGN.off; }
 function lgSelf() { return lgNetOn() ? SN.id : Net.id; }
-function lgCd() { return lgNetOn() && SN.lgCd === SN.id; }
+function lgCd() { return LC ? LC.host : lgNetOn() && SN.lgCd === SN.id; }
+function lgLive() { return !!LC || !!SN.lg; }
+function lgO() { return LC ? LC_O : snOrigin(); }
+function lgN(en) { return LC && !LC.host ? LC.m.n : en.net && !LC && SN.lg && SN.lg.n ? SN.lg.n : arenaPlayers().length; }   // Spielerzahl: bei allen Kopien dieselbe
+function lgSend(o) { if (LC) legCoopSend(o); else if (SN.lg) snSend(Object.assign({ t: 'lg', id: SN.lg.id }, o)); }
+function legNetReset() { LGN.mvq = []; LGN.uq = []; LGN.us = null; LGN.bd = null; LGN.bdT = 0; LGN.stepAt = 1e15; LGN.sn = null; }
+// ---------- v2-Legenden im Co-op (Protokoll 19, HANDOFF 0.92) ----------
+// Der Boss-Gastgeber ist Dirigent UND Buchhalter: er rechnet HP, Stagger und Teile wie allein und schickt die Meldungen des Strudels (mv, bd, st, col, pd, snap) als Ereignis 'lv'.
+// Jeder Gast hat eine eigene Kopie in enemies (en.led: ein anderer zaehlt), die den Zuegen folgt; seine Treffer gehen an den Gastgeber. Der Gegnereintrag (ex.v2) traegt Ort und HP und wird nie gezeichnet.
+const LC_V = 19, LC_O = { x: 0, y: 0 }, LC_ST = 0.4, LC_GONE = 2.5;
+let LC = null;   // { host, en, stT, sig } beim Gastgeber, { host: false, en, pe, rid, m, ids, gone } beim Gast
+function legMute() { return !!LC && !!LC.en && actingType === LC.en.type; }   // Zonen und Schuesse der Legende macht jede Kopie selbst
+function legCoopLink(en, lc) { LC = lc; LC.en = en; LC.stT = 0; en.net = true; en.led = !LC.host; legNetReset(); if (LC.host) LGN.off = 0; }
+function legCoopSend(o) {
+  if (o.op === 'mv') legNetMsg(LC.en, o);                                   // der eigene Zug laeuft durch dieselbe Schlange
+  if (!Net.on || !Net.peers.size) return;
+  Net.fxOut.push(['lv', performance.now(), o]);
+  if (!LC.host) Net.toOut.add(LC.pe.id);
+  if (o.op !== 'bd' && o.op !== 'st') Net.lastSend = 0;
+}
+function legCoopParts(en) {   // Gastgeber: [Nummer, Anteil, wer die Hand am meisten trifft, Gegnernummer]
+  const out = [];
+  for (const pid in (en.pm || {})) { const pr = en.pm[pid], hk = legPartHk(pr); if (pr.dead || !hk || !(pr[hk] > 0)) continue;
+    let at = 0, bv = 0; if (pr.hand) for (const id in pr.hand.att) if (pr.hand.att[id] > bv) { bv = pr.hand.att[id]; at = +id; }
+    out.push([pid, Math.max(0.001, Math.round(pr[hk] / (pr.hp0 || pr[hk]) * 1000) / 1000), at, pr.id]); }
+  return out;
+}
+function legCoopFrame(dt) {   // jedes Bild aus netFrame
+  if (!LC) return;
+  const en = LC.en;
+  if (en.dead || enemies.indexOf(en) === -1) { LC = null; if (bossEntity === en) bossEntity = null; legNetReset(); return; }
+  if (LC.host) {
+    for (const pid in (en.pm || {})) { const pr = en.pm[pid], hk = legPartHk(pr); if (!hk || !pr.hp0) continue; if (!(pr[hk] > 0)) { delete en.pm[pid]; lgSend({ op: 'pd', pt: pid }); } else if (pr.dead) delete en.pm[pid]; }
+    LC.stT -= dt; const pf = legCoopParts(en), sig = pf.map(function(r) { return r[0]; }).join() + '|' + (en.dying > 0);
+    if (LC.stT <= 0 || sig !== LC.sig) { LC.stT = LC_ST; LC.sig = sig; lgSend({ op: 'st', n: arenaPlayers().length, sl: en.slots || 0, e: netR2(Math.max(0, en.enterT)), d: netR2(Math.max(0, en.dying)), lt: netR1(en.lgT), sg: netR2(en.stag / en.stagMax), nc: en.nCollapse || 0, pf: pf }); }
+    return;
+  }
+  const pe = LC.pe, rec = Net.peers.get(pe.id) === pe && !pe.asleep ? pe.enemies.get(LC.rid) : null;
+  if (rec && !rec.dead) { LC.gone = 0; en.maxHp = rec.maxHp; en.hp = Math.max(1, rec.hp); return; }
+  let nw = null; Net.peers.forEach(function(q) { const r = legCoopRec(q); if (r && !q.asleep && r.type === en.type) nw = { pe: q, rid: r.rid }; });
+  if (nw) { LC.pe = nw.pe; LC.rid = nw.rid; LC.ids = {}; LC.gone = 0; legNetReset(); en.mvPend = 0; LGN.sn = { t: 0, n: 0 }; return; }   // neuer Gastgeber: seinen Stand erfragen
+  LC.gone += dt; if (LC.gone > LC_GONE) legCoopDrop(false);
+}
+function legCoopRec(pe) { let r = null; pe.enemies.forEach(function(e) { if (e.lg2 && !e.dead) r = e; }); return r; }
+function legCoopDrop(win) {   // Gast: die Kopie verschwindet (besiegt, abgetaucht, ausser Reichweite)
+  const en = LC.en; LC = null; en.dead = true; bossPartsGone(en); if (bossEntity === en) bossEntity = null; legNetReset();
+  spawnBurst(en.x, en.y, win ? '#ffd76a' : '#bfe7ff', 40); if (win) Sfx.bigKill();
+}
+function legCoopMsg(pe, o) {   // 'lv' eines Mitspielers
+  if (!o || typeof o !== 'object') return;
+  if (o.op === 'snq') { const now = performance.now(); if (LC && LC.host && !(LC.en.dying > 0) && now - (pe.snqAt || -1e9) > 900) { pe.snqAt = now; legSnap(LC.en, pe.id); } return; }
+  if (LC && LC.host) return;
+  const rec = legCoopRec(pe); if (!rec) return;
+  if (o.op === 'st') {
+    if (![o.n, o.sl, o.e, o.d, o.lt, o.sg, o.nc].every(Number.isFinite) || !Array.isArray(o.pf)) return;
+    o.n = Math.max(1, Math.min(30, o.n | 0)); o.pf = o.pf.slice(0, 40).filter(Array.isArray);
+    if (!LC) {
+      if (!Legend || Legend.st !== 2 || !player || !runActive() || gameState === 'gameover' || !legV2On(rec.type)) return;
+      const en = spawnLegend(BOSS_TYPES[rec.type].area, rec.x, rec.y, { host: false, pe: pe, rid: rec.rid, m: o, ids: {}, gone: 0 });
+      en.hp = Math.max(1, rec.hp); en.maxHp = rec.maxHp; en.phase = legendPhaseOf(en); en.srvDm = true;
+      en.enterT = Math.max(0, Math.min(LEG_FEEL.enter, o.e)); if (!(en.enterT > 0)) LGN.sn = { t: 0, n: 0 };
+    }
+    if (LC.pe !== pe) return;
+    const en = LC.en; LC.m = o; LGN.off = pe.off == null ? 0 : -pe.off; en.lgT = Math.max(0, o.lt); LC.ids = {};
+    if (!LGN.sn) o.pf.forEach(function(r) { LC.ids[String(r[0])] = r[3] | 0; });
+    legNetSt(en, o); if (o.d > 0 && !(en.dying > 0)) legDeathStart(en);
+    return;
+  }
+  if (!LC || LC.pe !== pe) return;
+  if (o.op === 'snap') { if (o.to === Net.id) legSnapIn(LC.en, o.sn); }
+  else legNetMsg(LC.en, o);
+}
+function legCoopHit(en, dmg, fl, src) {   // mein Treffer auf die Kopie: der Gastgeber zieht ihn ab (Teile, Schwachpunkt, Aufmerksamkeit)
+  const b = LC.en; if (b.enterT > 0 || b.dying > 0 || !(dmg > 0)) return;
+  const weak = en !== b && en.part === 'weak', id = en === b || weak ? LC.rid : LC.ids[en.pid]; if (!id) return;
+  if (id === LC.rid && !weak && b.untouch) return;
+  if (weak) fl |= NET_HIT_WEAK;
+  const key = LC.pe.id + ':' + id + (weak ? 'w' : ''), h = Net.hitsOut.get(key);
+  if (h) { h[2] += dmg; h[3] |= fl; } else Net.hitsOut.set(key, [LC.pe.id, id, dmg, fl]);
+  Net.toOut.add(LC.pe.id); en.hitFlash = 0.12; if (!src) Sfx.hit();
+  const rec = LC.pe.enemies.get(LC.rid); if (rec && id === LC.rid) netPredictHit(rec, dmg * (b.collapse > 0 ? LEG_FEEL.collapseTake : 1) * (b.takeMul || 1) * (b.exposed || 1));
+}
+function legRevive(en) {   // aus einer Kopie ohne Skelett (Uebergabe, Neuladen) wieder eine ganze Legende machen; ich bin der Gastgeber
+  const st = { stag: en.stag, stagMax: en.stagMax }; ['heads', 'hands', 'stumps', 'roots', 'bonds', 'towers', 'rocks', 'pm', 'mv', 'core', 'plates', 'cracks', 'attn', 'cd', 'force', 'focus'].forEach(function(k) { delete en[k]; });
+  legCoopLink(en, { host: true }); en.pc = 0; en.mvPend = 0; en.srvDm = false; en.phase = legendPhaseOf(en); legV2Init(en); en.enterT = 0;
+  if (st.stagMax > 0) { en.stagMax = st.stagMax; en.stag = Math.min(st.stag || 0, st.stagMax * 0.95); }
+  if (en.phase >= 4) legPhaseV2(en, 4);
+}
+function legCoopAdopt(r) {   // 'ho': ich uebernehme die Legende. Habe ich schon eine Kopie, wird sie zum Original
+  const num = function(k, d) { return Number.isFinite(r[k]) ? r[k] : d; }, maxHp = Math.max(1, netClamp(r.maxHp, 1e9)), hp = Math.max(1, Math.min(maxHp, netClamp(r.hp, 1e9)));
+  let en = LC && !LC.host && LC.en.type === r.type && !LC.en.dead ? LC.en : null;
+  const v = { hp: hp, maxHp: maxHp, stag: Math.max(0, num('stag', 0)), stagMax: Math.max(1, num('stagMax', maxHp * LEG_FEEL.stagFrac)), nCollapse: num('nCollapse', 0), lgT: Math.max(0, num('lgT', 0)), enraged: r.enraged === true, leaveT: num('leaveT', LEG_LEAVE), parts0: Math.max(1, num('parts0', 1)), nearN: Math.max(0, num('nearN', 0)), bigT: Math.max(0, num('bigT', 0)) };
+  if (en) { Object.assign(en, v); legCoopLink(en, { host: true }); en.srvDm = false; en.mvPend = 0; en.netFocus = null; en.attn = {}; }
+  else { if (LC) return null;
+    const def = BOSS_TYPES[r.type]; en = { id: ++enemySeq, isBoss: true, type: r.type, name: def.name, encounterNumber: 1, x: num('x', 0), y: num('y', 0), r: def.r, r0: def.r, speed: def.speed, dmg: def.dmg, color: def.color, accessory: def.accessory, xp: def.xp, behavior: 'chase', hitFlash: 0, orbitHitTimer: 0, contactTimer: 0, slowTimer: 0, specialTimer: 1e9, heavyTimer: 1e9, abil: 4, state: 'walk', stT: 0, ang: 0, wobble: 0, tier: 3, waveLeft: 0, waveT: 0, waveIdx: 0, gap: 0, dashLeft: 0, grp: 1, born: runTime, anim: 0, busy: true, legend: true, addT: 12, adopted: true, hd: num('hd', 0), rs: num('rs', 1) >>> 0 };
+    Object.assign(en, v); enemies.push(en); legRevive(en); }
+  if (r.dying > 0 && !(en.dying > 0)) legDeathStart(en);
+  if (!bossEntity) bossEntity = en;
+  return en;
+}
 const LEG_FEEL = {   // ⚖ alles Schätzwerte; das "schwere Gefühl" lebt in dieser einen Tabelle
   turn: 0.436,            // Drehtempo des Körpers (rad/s, 25°/s): hinter ihm stehen geht
   freeze: 0.7,            // so lange vor dem Treffer friert das Ziel ein: man kann ausweichen, es folgt nicht
@@ -7907,14 +8009,14 @@ function legV2Hit(en, dmg, src) {   // aus applyDamageToEnemy: Aufmerksamkeit, S
   if (en.enterT > 0 || en.dying > 0) return 0;   // Auftritt und Tod: unverwundbar
   if (typeof src !== 'string' && !en.srvDm) legAttnAdd(en, src == null ? lgSelf() : src, dmg);   // Protokoll 18: online nennt der Server den frischen Schaden aller (legNetSt)
   const k = en.v2w || en.open ? LEG_FEEL.weakMul : (en.mv && en.mv.ph === 'rec' ? LEG_FEEL.recMul : 1);   // offener Stamm (keine Köpfe) zählt wie ein Schwachpunkt
-  if (en.net) { if (!(en.collapse > 0)) stLgSg += dmg * k; }   // N1: der Server zaehlt den Balken und ruft den Einbruch fuer alle aus
+  if (en.led) { if (!(en.collapse > 0)) stLgSg += dmg * k; }   // N1: der Server zaehlt den Balken und ruft den Einbruch fuer alle aus
   else if (!(en.collapse > 0)) { en.stag += dmg * k; if (en.stag >= en.stagMax) legCollapse(en); }
   const cv = en.type === 'magmaros' ? magCover(en, dmg, src) : 1;   // Herzschlag: die Hand deckt die Seite mit dem meisten Schaden
-  if (cv < 1) { if (!en.net) en.stag = Math.max(0, en.stag - dmg * k * (1 - cv)); else if (!(en.collapse > 0)) stLgSg = Math.max(0, stLgSg - dmg * k * (1 - cv)); }
+  if (cv < 1) { if (!en.led) en.stag = Math.max(0, en.stag - dmg * k * (1 - cv)); else if (!(en.collapse > 0)) stLgSg = Math.max(0, stLgSg - dmg * k * (1 - cv)); }
   return (en.collapse > 0 ? dmg * LEG_FEEL.collapseTake : dmg) * cv;
 }
 function legCollapse(en) {
-  en.collapse = LEG_FEEL.collapse; en.stag = 0; en.stagMax *= LEG_FEEL.stagGrow; en.nCollapse = (en.nCollapse || 0) + 1; LGN.mvq = []; en.mvPend = 0;
+  en.collapse = LEG_FEEL.collapse; en.stag = 0; en.stagMax *= LEG_FEEL.stagGrow; en.nCollapse = (en.nCollapse || 0) + 1; LGN.mvq = []; en.mvPend = 0; if (LC && LC.host && en === LC.en) lgSend({ op: 'col', n: en.nCollapse });
   legMoveEnd(en, true);
   Object.keys(en.rig.limbs).forEach(function(k) { const L = en.rig.limbs[k]; L.go = null; if (L.k === 'ik2') L.pw = { x: L.s.x, y: L.s.y }; });
   spawnBurst(en.x, en.y, '#ffd76a', 30); Sfx.boss(); LEG_SFX.stagger(); legShake(en.x, en.y, LEG_FEEL.shake * 0.6); showToast('💥 ' + en.name + ' bricht ein!');
@@ -7985,8 +8087,8 @@ function legMoveStart(en, name, ps) {
   const tg = en.tgOv || (md.who === 'self' ? { id: null, x: en.x, y: en.y } : legPick(en, md.who, ps || arenaPlayers(), md.range)); if (!tg) return false;
   if (en.net && !en.netGo) {   // N1: nur der Dirigent waehlt; der Zug beginnt bei allen, wenn das Echo des Servers da ist
     if (!lgCd()) return false;
-    const o = snOrigin(); en.mvPend = runTime + 2; en.cd = en.cd || {}; en.cd[name] = runTime + md.cd;
-    snSend({ t: 'lg', op: 'mv', id: SN.lg.id, n: name, at: Math.round(srvNow() + 250), tid: tg.id, ax: Math.round(tg.x + o.x), ay: Math.round(tg.y + o.y), sd: en.rs >>> 0, u: md.who === 'hand' && en.mvHand ? en.mvHand.i + 1 : 0 }); return true;
+    const o = lgO(); en.mvPend = runTime + 2; en.cd = en.cd || {}; en.cd[name] = runTime + md.cd;
+    lgSend({ op: 'mv', n: name, at: Math.round(srvNow() + 250), tid: tg.id, ax: Math.round(tg.x + o.x), ay: Math.round(tg.y + o.y), sd: en.rs >>> 0, u: md.who === 'hand' && en.mvHand ? en.mvHand.i + 1 : 0 }); return true;
   }
   const tp = legTempo(en), ang = md.who === 'self' ? en.hd : Math.atan2(tg.y - en.y, tg.x - en.x);
   const mv = en.mv = { name: name, md: md, t: 0, ph: 'wind', tid: tg.id, ax: tg.x, ay: tg.y, ang: ang, w: md.w / tp, c: md.c / tp, s: md.s / tp, r: md.r / tp, z: null, hit: false, frozen: false, weak: null, seed: en.rs, at: runTime };
@@ -8063,27 +8165,27 @@ function legNetStep(en, dt, ps) {          // Folger: Fokus vom Dirigenten; Diri
   for (const pid in (en.pm || {})) { const pr = en.pm[pid], hk = legPartHk(pr); if (!pr.hp0 && hk && pr[hk] > 0) pr.hp0 = pr[hk]; }
   if (LGN.sn) {   // Protokoll 18: beim Erscheinen den Stand der Koepfe / Haende / Tuerme erfragen (4 Versuche)
     if (lgCd() || LGN.sn.n >= 4) LGN.sn = null;
-    else if (SN.lg && runTime >= LGN.sn.t) { LGN.sn.t = runTime + 1.2; LGN.sn.n++; snSend({ t: 'lg', op: 'snq', id: SN.lg.id }); }
+    else if (lgLive() && runTime >= LGN.sn.t) { LGN.sn.t = runTime + 1.2; LGN.sn.n++; lgSend({ op: 'snq' }); }
   }
   const nw = performance.now();
   if (nw - LGN.stepAt > 2000 && !lgCd() && !LGN.sn) { LGN.sn = { t: 0, n: 0 }; LGN.mvq = []; LGN.uq = []; }   // die eigene Seite stand still (Karte, Pause, Tab verdeckt): der Kampf lief ohne sie weiter
   LGN.stepAt = nw;
   if (!lgCd()) { if (en.netFocus != null) en.focus = en.netFocus; return; }
-  if (!SN.lg) return;
+  if (LC || !SN.lg) return;                          // Co-op: der Gastgeber zaehlt die Teile selbst
   for (const pid in (en.pm || {})) { const pr = en.pm[pid], hk = legPartHk(pr); if (pr.reg || pr.dead || !hk || !(pr[hk] > 0)) continue; pr.reg = 1; snSend({ t: 'lg', op: 'pn', id: SN.lg.id, pt: pid, hp: Math.round(pr[hk]) }); }
 }
 function legPid(en, pr, pid) { if (en.pm) delete en.pm[pr.pid]; pr.pid = pid; (en.pm || (en.pm = {}))[pid] = pr; pr.hp0 = 0; }   // ein Teil bekommt seine Server-Nummer
-function legNetKill(en, pr) { const hk = legPartHk(pr); en.net = false; if (hk) pr[hk] = 0.0001; legendPartHit(pr, en, 1, null); en.net = true; }   // der Server sagt: dieses Teil ist gefallen
+function legNetKill(en, pr) { const hk = legPartHk(pr); en.net = en.led = false; if (hk) pr[hk] = 0.0001; legendPartHit(pr, en, 1, null); en.net = en.led = true; }   // der Server sagt: dieses Teil ist gefallen
 function legSnap(en, to) {   // Dirigent: Momentaufnahme fuer einen, der spaeter kommt (nur Zahlen; der Server prueft sie). shortcut: Wurzeln, Rankenband, Greifarme und Risse (<= 12 s) fehlen, nur ihre Nummern zaehlen mit (pc)
-  const o = snOrigin(), s = { pc: en.pc, fl: (en.heart ? 1 : 0) | (en.broken ? 2 : 0) | (en.wildAt != null ? 4 : 0), h: [] };
+  const o = lgO(), s = { pc: en.pc, fl: (en.heart ? 1 : 0) | (en.broken ? 2 : 0) | (en.wildAt != null ? 4 : 0), h: [] };
   if (en.type === 'tangmutter') { s.sl = en.slots; s.rg = en.regrow; s.h = en.heads.map(function(h) { return [h.k, h.slot, h.a, h.grow, Math.max(0, h.stuck), +h.pr.pid.slice(1), h.own || 0]; }); s.s = en.stumps.map(function(q) { return [q.slot, q.a, q.t, q.n]; }); }
   else if (en.type === 'magmaros') { s.b = [en.gap, en.beatT]; s.h = en.hands.map(function(h) { return [h.i, h.gen || 0, Math.max(0, h.down), h.dx + o.x, h.dy + o.y]; }); }
   else if (en.type === 'atollon') s.h = (en.towers || []).filter(function(t) { return !t.dead; }).map(function(t) { return [+t.pid.slice(1), t.x + o.x, t.y + o.y]; });
-  snSend({ t: 'lg', op: 'snap', id: SN.lg.id, to: to, sn: s });
+  lgSend({ op: 'snap', to: to, sn: s });
 }
 function legSnapIn(en, s) {   // Folger: den Stand des Dirigenten uebernehmen
   if (!LGN.sn || !s || !Array.isArray(s.h)) return;
-  LGN.sn = null; const o = snOrigin(), fl = s.fl | 0, rows = s.h.filter(function(r) { return Array.isArray(r) && r.every(isFinite); });
+  LGN.sn = null; const o = lgO(), fl = s.fl | 0, rows = s.h.filter(function(r) { return Array.isArray(r) && r.every(isFinite); });
   if (en.mv) legMoveEnd(en, true);
   en.force = null; en.pc = 1e6;   // neue Proxys bekommen erst eine freie Nummer, dann ihre echte
   if (en.type === 'tangmutter') {
@@ -8094,7 +8196,7 @@ function legSnapIn(en, s) {   // Folger: den Stand des Dirigenten uebernehmen
       const k = r[0] | 0; if (k < 0 || k >= TANG.pool || en.heads.some(function(h) { return h.k === k; })) return;
       const h = tangHeadAdd(en, r[1], r[2] - r[1] * 6.2832 / en.slots - 0.35, k); h.grow = Math.max(0, Math.min(1, r[3])); h.stuck = Math.max(0, Math.min(2, r[4])); h.own = r[6] || null; legPid(en, h.pr, 'p' + (r[5] | 0)); h.pr.reg = 1;
     });
-    en.stumps = (Array.isArray(s.s) ? s.s : []).filter(function(r) { return Array.isArray(r) && r.every(isFinite); }).map(function(r) { return { slot: r[0], a: r[1], t: Math.max(0.1, Math.min(TANG.regrow, r[2])), n: r[3] === 1 ? 1 : 2 }; });
+    en.stumps = (Array.isArray(s.s) ? s.s.slice(0, TANG.pool) : []).filter(function(r) { return Array.isArray(r) && r.every(isFinite); }).map(function(r) { return { slot: r[0], a: r[1], t: Math.max(0.1, Math.min(TANG.regrow, r[2])), n: r[3] === 1 ? 1 : 2 }; });
     if (fl & 4) en.wildAt = runTime;
   } else if (en.type === 'magmaros') {
     rows.forEach(function(r) { const h = en.hands[r[0]]; if (!h) return; h.gen = r[1] | 0; if (h.gen > 0) legPid(en, h.pr, 'h' + h.i + 'g' + h.gen); h.pr.reg = 1; h.down = Math.max(0, Math.min(15, r[2])); if (h.down > 0) { h.crust = 0; h.dx = r[3] - o.x; h.dy = r[4] - o.y; } });
@@ -8109,7 +8211,7 @@ function legSnapIn(en, s) {   // Folger: den Stand des Dirigenten uebernehmen
 function legPartHk(pr) { return pr.thp != null ? 'thp' : pr.hhp != null ? 'hhp' : pr.rhp != null ? 'rhp' : pr.chp != null ? 'chp' : null; }
 function legNetMove(en, ps) {              // ein vom Dirigenten gewaehlter Zug beginnt bei allen zur selben Serverzeit
   if (!LGN.mvq.length || en.mv || !(srvNow() >= LGN.mvq[0].at)) return;
-  const q = LGN.mvq.shift(), o = snOrigin(); en.rs = q.sd >>> 0 || 1; en.tgOv = { id: q.tid, x: q.ax - o.x, y: q.ay - o.y }; en.netGo = 1; en.mvPend = 0; if (q.u && en.hands) en.mvHand = en.hands[q.u - 1] || null;
+  const q = LGN.mvq.shift(), o = lgO(); en.rs = q.sd >>> 0 || 1; en.tgOv = { id: q.tid, x: q.ax - o.x, y: q.ay - o.y }; en.netGo = 1; en.mvPend = 0; if (q.u && en.hands) en.mvHand = en.hands[q.u - 1] || null;
   const ok = legMoveStart(en, q.n, ps); en.netGo = 0; en.tgOv = null;
   if (ok) { (en.tidLog || (en.tidLog = [])).push(q.tid); (en.mvLog || (en.mvLog = [])).push(q.n); if (en.mvLog.length > 40) en.mvLog.shift(); }
   if (ok && en.force === q.n) en.force = null;   // der Phasenzug ist gelaufen: wer spaeter Dirigent wird, macht ihn nicht noch einmal
@@ -8122,7 +8224,7 @@ function legNetUnits(en, o) {   // N2b: Koepfe (Spitze, Nummer, steckt fest) ode
   return undefined;
 }
 function legNetBody(en, dt) {              // Dirigent meldet den Koerper (alle 0,5 s); Folger ziehen weich nach
-  if (lgCd()) { LGN.bdT -= dt; if (LGN.bdT <= 0 && SN.lg) { LGN.bdT = 0.5; const o = snOrigin(); snSend({ t: 'lg', op: 'bd', id: SN.lg.id, x: Math.round(en.x + o.x), y: Math.round(en.y + o.y), hd: en.hd, fo: en.focus == null ? null : en.focus, ca: en.cova == null ? undefined : en.cova, us: legNetUnits(en, o) }); } return; }
+  if (lgCd()) { LGN.bdT -= dt; if (LGN.bdT <= 0 && lgLive()) { LGN.bdT = 0.5; const o = lgO(); lgSend({ op: 'bd', x: Math.round(en.x + o.x), y: Math.round(en.y + o.y), hd: en.hd, fo: en.focus == null ? null : en.focus, ca: en.cova == null ? undefined : en.cova, us: legNetUnits(en, o) }); } return; }
   const b = LGN.bd; if (!b) return;
   if (!b.used) { b.used = 1; en.x = b.x; en.y = b.y; en.hd = b.hd; }
   const k = Math.min(1, dt * 4); en.x += (b.x - en.x) * k; en.y += (b.y - en.y) * k; en.hd += normalizeAngle(b.hd - en.hd) * k;
@@ -8138,7 +8240,7 @@ function legV2Step(en, dt) {   // statt LEGEND_SIG[typ].step: Aufmerksamkeit →
     legPre(en, dt, ps); legRigStep(en, dt); legStringsStep(en, dt); en.spd = 0; return { mx: 0, my: 0 };
   }
   if (en.hold > 0) { en.hold -= dt; en.spd = 0; return { mx: 0, my: 0 }; }   // Aufprall: die Legende steht 70 ms
-  if (!en.net) en.stag = Math.max(0, en.stag - en.stagMax * LEG_FEEL.stagDrain * dt * (en.stag > 0 ? 0.1 : 0));
+  if (!en.led) en.stag = Math.max(0, en.stag - en.stagMax * LEG_FEEL.stagDrain * dt * (en.stag > 0 ? 0.1 : 0));
   en.bigT = Math.max(0, (en.bigT || 0) - dt); en.flare = Math.max(0, (en.flare || 0) - dt);
   const bk = ps.filter(function(q) { return Math.abs(normalizeAngle(Math.atan2(q.y - en.y, q.x - en.x) - en.hd)) > 1.9 && distXY(q.x, q.y, en.x, en.y) < 600; }).length;
   en.behindT = bk >= 2 ? en.behindT + dt : 0;
@@ -8253,6 +8355,7 @@ function legDeathStep(en, dt) {   // langsamer Zusammenbruch, dann die Belohnung
   if (Math.floor(en.dyingT * 1.5) !== Math.floor((en.dyingT - dt) * 1.5)) { legFxDecal(en.x + (Math.random() - 0.5) * en.r * 2, en.y + (Math.random() - 0.5) * en.r * 2, Math.random() * 6.28, 110); legShake(en.x, en.y, LEG_FEEL.shake * 0.5); }
   legSpring(en.shs || (en.shs = { x: 0, y: 0, vx: 0, vy: 0 }), 0, 0, dt, 4, 40); en.shx = en.shs.x; en.shy = en.shs.y;
   legPre(en, dt, arenaPlayers()); legRigStep(en, dt); legStringsStep(en, dt);
+  if (en.dying <= 0 && en.led) { en.dying = 0.01; return { mx: 0, my: 0 }; }   // Kopie: der Sieg kommt vom Gastgeber
   if (en.dying <= 0) { en.dyingDone = true; en.hp = 0; en.dead = true; killEnemy(en); }
   return { mx: 0, my: 0 };
 }
@@ -8787,7 +8890,7 @@ for (let i = 0; i < TANG.pool; i++) LEG_RIG.tangmutter.limbs['h' + i] = { k: 'ch
 LEG_PARTS.tangmutter = ['trunk', 'maw', 'jaw0', 'jaw1', 'jaw2', 'skull0', 'skull1', 'skull2', 'frond0', 'frond1', 'frond2'];   // A3: 11 Bilder, je 3 Schadensstufen (0 heil, 1 Phase 3 kränkelnd, 2 Phase 4 wild); ein Kopf = Schlund + zwei Kieferlappen + Schädel
 function tangInit(en) {
   en.fixed = true; en.heads = []; en.stumps = []; en.roots = []; en.bonds = []; en.vel = {}; en.quiet = 0; en.bloom = 0; en.open = false; en.rebT = 0; en.regrow = 0; en.cutN = 0;
-  const n = Math.max(3, Math.min(7, en.net && SN.lg && SN.lg.n ? SN.lg.n : arenaPlayers().length)); en.slots = n;   // N2b: online zaehlt der Server (alle Kopien haben gleich viele Koepfe)
+  const n = Math.max(3, Math.min(7, LC && !LC.host && LC.m.sl > 0 ? LC.m.sl : lgN(en))); en.slots = n;   // N2b: online zaehlt der Server (alle Kopien haben gleich viele Koepfe)
   for (let i = 0; i < n; i++) tangHeadAdd(en, i, 0);
 }
 function tangHeadAdd(en, slot, off, k) {
@@ -8877,7 +8980,7 @@ function tangStep(en, dt, ps) {   // vor legRigStep: Stümpfe, Bindungen, Wurzel
     h.grow += Math.max(-dt * 1.2, Math.min(dt * 1.2, gt - h.grow));
     if (h.stuck > 0) { h.stuck -= dt; if (h.stuck <= 0) h.back = TANG.back; } else if (h.back > 0) h.back -= dt;
     if (!h.act && !(en.mv && (en.mv.hA === h || en.mv.hB === h))) h.lift = Math.max(0, h.lift - dt * 3);
-    if (h.act) tangActStep(en, h, dt, ps); else if (allow && (!en.net || lgCd())) { const q = tangReady(en, h, ps); if (q && !tangBusy(en, q.id)) { if (!en.net) tangActStart(en, h, q, tangPickAct(en)); else if (SN.lg) { const o = snOrigin(); h.nextAt = runTime + 1.5; snSend({ t: 'lg', op: 'mv', id: SN.lg.id, n: 'act' + tangPickAct(en).replace(/^./, function(c) { return c.toUpperCase(); }), at: Math.round(srvNow() + 250), tid: q.id, ax: Math.round(q.x + o.x), ay: Math.round(q.y + o.y), sd: h.k, u: h.k % 7 + 1 }); } } }
+    if (h.act) tangActStep(en, h, dt, ps); else if (allow && (!en.net || lgCd())) { const q = tangReady(en, h, ps); if (q && !tangBusy(en, q.id)) { if (!en.net) tangActStart(en, h, q, tangPickAct(en)); else if (lgLive()) { const o = lgO(); h.nextAt = runTime + 1.5; lgSend({ op: 'mv', n: 'act' + tangPickAct(en).replace(/^./, function(c) { return c.toUpperCase(); }), at: Math.round(srvNow() + 250), tid: q.id, ax: Math.round(q.x + o.x), ay: Math.round(q.y + o.y), sd: h.k, u: h.k % 7 + 1 }); } } }
     const dvT = h.act && h.act.kind === 'snap' && !calm ? 1 : 0; h.dive += Math.max(-dt * 4, Math.min(dt * 4, dvT - h.dive));
     if (!(L.go && !L.go.own)) {   // ein Zug führt diesen Kopf nicht: eigenes Ziel
       const q = h.tgt != null ? ps.find(function(p) { return p.id === h.tgt; }) : null, bq = h.bond ? ps.find(function(p) { return p.id === h.bond; }) : null;
@@ -9479,7 +9582,7 @@ function abyStep(en, dt, ps) {   // vor dem Skelettschritt: Nebenaugen, Lid, Pup
   Object.keys(en.rig.limbs).forEach(function(k) { const L = en.rig.limbs[k]; if (L.gb && !used[k]) { L.gb = false; L.go = null; } });
   // wer am meisten Schaden macht, wird beantwortet (Blinzeln): 6 s lang mindestens halber Anteil
   let tot = 0, top = 0; ps.forEach(function(q) { const a = en.attn[q.id]; if (a) { tot += a.dmg; top = Math.max(top, a.dmg); } });
-  if (en.net) { const t0 = SN.lg && SN.lg.tp ? SN.lg.tp[0] : null; if (t0 != null && t0 === en.topId && ps.length >= 2) en.topT += dt; else { en.topId = t0; en.topT = 0; } }   // N2b: online nennt der Server den, der am meisten Schaden macht (tp); 6 s lang derselbe
+  if (en.led) { const t0 = SN.lg && SN.lg.tp ? SN.lg.tp[0] : null; if (t0 != null && t0 === en.topId && ps.length >= 2) en.topT += dt; else { en.topId = t0; en.topT = 0; } }   // N2b: online nennt der Server den, der am meisten Schaden macht (tp); 6 s lang derselbe
   else en.topT = tot > en.maxHp * 0.004 && top >= tot * 0.5 ? en.topT + dt : Math.max(0, en.topT - dt);
   for (let i = en.motes.length - 1; i >= 0; i--) { en.motes[i].t += dt; if (en.motes[i].t > 1.4) en.motes.splice(i, 1); }
 }
@@ -9852,7 +9955,7 @@ function magCover(en, dmg, src) {   // Phase 4: die Hand deckt das Herz auf der 
 }
 function magPlates(en, warn) {   // Basaltplatten: Stücke seiner Kruste (n >= 3 Plattformen), Boden wird nach `warn` s zu Lava
   (en.plates || []).forEach(function(p) { p.dead = true; });
-  const n = Math.max(3, Math.min(6, Math.ceil(arenaPlayers().length / 2))), RR = legendR() * 0.5, a0 = legRand(en) * 6.2832; en.plates = [];
+  const n = Math.max(3, Math.min(6, Math.ceil(lgN(en) / 2))), RR = legendR() * 0.5, a0 = legRand(en) * 6.2832; en.plates = [];
   for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832, pl = makeProxy(en, 'platform', en.x + Math.cos(a) * RR, en.y + Math.sin(a) * RR, 130, 30); pl.untouch = true; en.plates.push(pl); spawnBurst(pl.x, pl.y, '#8a8494', 10); }
   pushZone({ x: en.x, y: en.y, r: legendR(), t: 0, warn: warn, life: 8, kind: 'floor', dmg: en.dmg * 0.35, hit: false }); en.floorEnd = runTime + warn + 8.5; en.floorOn = runTime + warn;
 }
@@ -17695,6 +17798,14 @@ const ST_LG_R = 1800;
 let stLgBoss = null, stLgPend = 0, stLgLast = 0, stLgSendAt = 0, stLgBanT = 0, stLgSg = 0, stLgParts = {};
 function stLgCenter() { const o = snOrigin(); return { x: -o.x, y: -o.y }; }
 function stLegendReset() { SN.lg = null; SN.lgDone = 0; if (stLgBoss) stLgDrop(false); const e = document.getElementById('st-legend'); if (e) e.style.display = 'none'; }
+function legNetMsg(en, m) {   // mv, bd, col, pd: Strudel (vom Server) und Co-op (vom Gastgeber)
+  if (m.op === 'mv') { if (typeof m.n === 'string' && isFinite(m.at) && isFinite(m.ax) && isFinite(m.ay)) { const r = { n: m.n, at: +m.at, tid: m.tid == null ? null : +m.tid, ax: +m.ax, ay: +m.ay, sd: m.sd >>> 0, u: m.u | 0 };
+      if (en.type === 'tangmutter' && Object.prototype.hasOwnProperty.call(LEG_NET_ACT, m.n)) { if (LGN.uq.length < 8) LGN.uq.push(r); } else if (Object.prototype.hasOwnProperty.call(LEG_MOVES[en.type] || {}, m.n) && LGN.mvq.length < 4) LGN.mvq.push(r); } }
+  else if (m.op === 'bd') { if (isFinite(m.x) && isFinite(m.y) && isFinite(m.hd)) { const o = lgO(), u = LGN.bd && LGN.bd.used; LGN.bd = { x: m.x - o.x, y: m.y - o.y, hd: +m.hd, ca: isFinite(m.ca) && m.ca != null ? +m.ca : null, used: u }; en.netFocus = m.fo == null ? null : +m.fo;
+    if (Array.isArray(m.us)) { LGN.us = LGN.us || {}; m.us.slice(0, TANG.pool).forEach(function(r) { if (Array.isArray(r) && isFinite(r[0]) && isFinite(r[1]) && isFinite(r[2])) LGN.us[r[2] | 0] = { x: r[0] - o.x, y: r[1] - o.y, z: +r[3] || 0, own: +r[4] || 0, at: performance.now() }; }); } } }
+  else if (m.op === 'col') { if ((m.n | 0) > (en.nCollapse || 0)) legCollapse(en); }
+  else { const pr = en.pm && en.pm[String(m.pt)]; if (pr && !pr.dead) legNetKill(en, pr); }
+}
 function stLegendMsg(m) {
   if (m.op === 'st') {
     const ty = String(m.ty), d = Object.prototype.hasOwnProperty.call(BOSS_TYPES, ty) ? BOSS_TYPES[ty] : null; if (!d || !d.legend || !isFinite(m.id)) return;
@@ -17706,14 +17817,9 @@ function stLegendMsg(m) {
     else if (was !== 'fight' && lg.st === 'fight') { showToast('⚔ ' + d.name + ' ist im Großen Strudel erschienen – schwimm zur Mitte!'); Sfx.boss(); }
   } else if (m.op === 'mv' || m.op === 'bd' || m.op === 'col' || m.op === 'pd' || m.op === 'snq' || m.op === 'snap') {   // N1: nur wer selbst im Strudel kaempft, spielt mit
     const en = stLgBoss; if (!en || !en.net || !SN.lg || SN.lg.id !== m.id || en.dead) return;
-    if (m.op === 'mv') { if (typeof m.n === 'string' && isFinite(m.at) && isFinite(m.ax) && isFinite(m.ay)) { const r = { n: m.n, at: +m.at, tid: m.tid == null ? null : +m.tid, ax: +m.ax, ay: +m.ay, sd: m.sd >>> 0, u: m.u | 0 };
-        if (en.type === 'tangmutter' && Object.prototype.hasOwnProperty.call(LEG_NET_ACT, m.n)) { if (LGN.uq.length < 8) LGN.uq.push(r); } else if (LEG_MOVES[en.type] && LEG_MOVES[en.type][m.n] && LGN.mvq.length < 4) LGN.mvq.push(r); } }
-    else if (m.op === 'bd') { if (isFinite(m.x) && isFinite(m.y) && isFinite(m.hd)) { const o = snOrigin(), u = LGN.bd && LGN.bd.used; LGN.bd = { x: m.x - o.x, y: m.y - o.y, hd: +m.hd, ca: isFinite(m.ca) && m.ca != null ? +m.ca : null, used: u }; en.netFocus = m.fo == null ? null : +m.fo;
-      if (Array.isArray(m.us)) { LGN.us = LGN.us || {}; m.us.slice(0, TANG.pool).forEach(function(r) { if (Array.isArray(r) && isFinite(r[0]) && isFinite(r[1]) && isFinite(r[2])) LGN.us[r[2] | 0] = { x: r[0] - o.x, y: r[1] - o.y, z: +r[3] || 0, own: +r[4] || 0, at: performance.now() }; }); } } }
-    else if (m.op === 'snq') { if (lgCd() && !(en.dying > 0)) legSnap(en, m.f); }
+    if (m.op === 'snq') { if (lgCd() && !(en.dying > 0)) legSnap(en, m.f); }
     else if (m.op === 'snap') legSnapIn(en, m.sn);
-    else if (m.op === 'col') { if ((m.n | 0) > (en.nCollapse || 0)) legCollapse(en); }
-    else { const pr = en.pm && en.pm[String(m.pt)]; if (pr && !pr.dead) legNetKill(en, pr); }
+    else legNetMsg(en, m);
   } else if (m.op === 'end') {
     if (!SN.lg || SN.lg.id !== m.id) return;
     const win = !!m.win, ty = SN.lg.ty; SN.lgDone = win ? SN.lg.id : 0; SN.lg = null;
@@ -22714,7 +22820,7 @@ function initOnlineUI() {
    ============================================================ */
 // Adresse des Online-Servers: nach dem Einrichten bei Cloudflare hier eintragen (siehe blobfisch-online/README.md)
 const ONLINE_SERVER = 'https://blobfisch-online.blobfish-survivors.workers.dev';
-const NET_PROTOCOL = 18;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
+const NET_PROTOCOL = 19;             // Spielversion fürs Netz: Räume mischen nur gleiche Versionen (der Server nimmt jede ab 3; ab 4 Leitfisch und Teams; ab 5 auch PvP 'Jeder gegen jeden'; 6: PvP-Treffer mit Ort, Laufzeit rs)
 const NET_NEAR = 1600;              // Sync-Reichweite: deine Gegner jagen einen Mitspieler nur, wenn er so nah ist (er sieht sie dann sicher)
 const NET_LIVE = 2400;              // ab dieser Nähe gehen deine Gegner, Schüsse und Zonen an den Mitspieler (wie beim Server)
 const NET_TICK_NEAR = 100, NET_TICK_FAR = 1000, NET_TICK_IDLE = 2000;   // ms zwischen zwei Nachrichten: Freund in der Nähe / sonst / Pause, Menü
@@ -22939,6 +23045,7 @@ function netGoSolo() {
 }
 function netClearRemote() {
   Net.peers.clear(); remoteEnemyList = []; remoteFrozen = []; Net.shots = []; Legend = null;
+  if (LC && !LC.host) legCoopDrop(false);
   Net.fxIn = []; Net.hitsIn = []; Net.fxOut = []; Net.hitsOut.clear(); Net.toOut.clear(); Net.needTo.clear();
   for (let i = 0; i < enemies.length; i++) if (enemies[i].helpers) enemies[i].helpers = null;
 }
@@ -23017,7 +23124,7 @@ function netOnWelcome(m) {
   Net.mode = cleanOnlineMode(m.mode);
   netPing();
   Net.rt = null; Net.multi = false; Net.wasAnchor = false; Net.doneB = 0; Net.doneC = 0;
-  Net.v4 = (m.v | 0) >= 4; Net.team = Net.v4 && netPvp() && (m.tm === 0 || m.tm === 1) ? m.tm : -1; Net.lb = null;
+  Net.ver = m.v | 0; Net.v4 = Net.ver >= 4; Net.team = Net.v4 && netPvp() && (m.tm === 0 || m.tm === 1) ? m.tm : -1; Net.lb = null;
   // Schwarmpunkte zählen pro Raum; nach dem Neuladen (oder Wiederkommen) bringt der Server deine bisherigen mit
   if (Net.ptsRoom !== m.code) { Net.pts = Math.max(0, +m.pts || 0); Net.ptsRoom = m.code; } else Net.pts = Math.max(Net.pts, +m.pts || 0);
   (m.players || []).forEach(function(p){ netAddPeer(p, false); });
@@ -23126,7 +23233,8 @@ function netOnTick(m) {
     else if (f[0] === 'u') netOnPileUpdate(pe, f[2]);
     else if (f[0] === 'ho') { if (f[2] === Net.id) netAdoptEnemies(pe, f[3]); }
     else if (f[0] === 'x') netOnKnockout(pe, f);
-    else if (f[0] === 'lg') legendResult(false);                      // Legende abgetaucht
+    else if (f[0] === 'lg') { legendResult(false); if (LC && !LC.host && LC.pe === pe) legCoopDrop(false); }   // Legende abgetaucht
+    else if (f[0] === 'lv') legCoopMsg(pe, f[2]);                      // Protokoll 19: v2-Legende (Zuege, Stand)
     else if (f[0] === 'no') { if (f[2] === Net.id) netClaimRefused(pe, f[3]); }
     else Net.fxIn.push({ pe: pe, f: f, due: t - (f[1] || 0) + (f[0] === 'p' && netPvp() && netFoe(pe) ? 0 : pe.delay) });   // Schüsse von PvP-Gegnern: so aktuell wie ihr Blobi
   }
@@ -23190,7 +23298,7 @@ function netApplyEnemies(pe, list, t) {
     if (en.ink && ex) { en.face = ex.f === -1 ? -1 : 1; en.pvx = ex.m === 1 ? 30 : 0; en.atkV = ex.m === 2; en.carry = ex.m === 3; en.ci = ex.ci == null ? -1 : ex.ci | 0; en.ro = ex.ro === 'g' || ex.ro === 'p' ? ex.ro : ''; }
     if (en.isBoss && ex) {
       en.state = NET_STATES[ex.s] || 'walk'; en.stT = ex.st || 0; en.phase = ex.ph || 1; en.ang = ex.an || 0; en.gap = ex.gp || 0; en.encounterNumber = ex.n || 1;
-      en.tgId = ex.tg || 0;
+      en.tgId = ex.tg || 0; en.lg2 = ex.v2 === 1 && !!BOSS_TYPES[en.type].legend;
     }
     en.stamp = stamp;
   }
@@ -23322,7 +23430,7 @@ function netRebuildLists() {
   Net.peers.forEach(function(pe){
     if (pe.asleep || !pe.seen) return;
     const frozen = !netPeerActive(pe);
-    pe.enemies.forEach(function(en){ if (en.dead) return; en.frozen = frozen; act.push(en); });
+    pe.enemies.forEach(function(en){ if (en.dead || en.lg2) return; en.frozen = frozen; act.push(en); });   // lg2: die Kopie (LC) steht schon in enemies
   });
   remoteEnemyList = act; remoteFrozen = [];
 }
@@ -23354,7 +23462,7 @@ function netProcessHits(now) {
     for (let j = 0; j < enemies.length; j++) if (enemies[j].id === h.id) { en = enemies[j]; break; }
     if (!en || en.dead) continue;
     if (h.fl & NET_HIT_VAMPIR) vampirHeal(en);
-    if (h.dmg > 0) applyDamageToEnemy(en, h.dmg, h.fl, h.src);
+    if (h.dmg > 0) { if (h.fl & NET_HIT_WEAK && en.v2) en.v2w = true; applyDamageToEnemy(en, h.dmg, h.fl, h.src); if (en.v2) en.v2w = false; }
     if (h.fl & NET_HIT_SLOW) en.slowTimer = 1.5;
   }
 }
@@ -23403,6 +23511,7 @@ function netApplyFx(pe, f, late) {
 function netApplyKill(pe, f) {
   const en = pe.enemies.get(f[2]);
   if (en) { en.dead = true; pe.enemies.delete(f[2]); }
+  if (LC && !LC.host && LC.pe === pe && LC.rid === f[2]) legCoopDrop(true);
   const type = NET_TYPES[f[6]] || 'qualle', def = BOSS_TYPES[type] || ENEMY_TYPES[type];
   if (Math.abs(f[4] - camera.x) < W / 2 + 80 && Math.abs(f[5] - camera.y) < H / 2 + 80) spawnBurst(f[4], f[5], def.color, (f[8] & 4) ? 26 : 10);
   const helpers = Array.isArray(f[3]) ? f[3] : [];
@@ -23585,7 +23694,7 @@ function netPredictHit(en, dmg) {
 // (bis 40) kommen mit, damit die Welt nicht plötzlich leer ist.
 function netHandover() {
   if (!Net.on || !Net.peers.size || !player) return;
-  const big = enemies.filter(function(e){ return !e.dead && (e.isBoss || e.champ); });
+  const big = enemies.filter(function(e){ return !e.dead && !e.led && (e.isBoss || e.champ); });
   let heir = null, hd = Infinity, hAct = false;
   Net.peers.forEach(function(pe){
     if (!pe.seen || pe.asleep || (pe.fl & (NF_DEAD | NF_DOWN))) return;
@@ -23612,6 +23721,7 @@ function netAdoptEnemies(pe, list) {
   for (let i = 0; i < list.length && i < 60; i++) {
     const r = list[i];
     if (!r || typeof r !== 'object' || !(ENEMY_TYPES[r.type] || BOSS_TYPES[r.type])) continue;
+    if (r.v2 === true && BOSS_TYPES[r.type] && BOSS_TYPES[r.type].legend) { const lg = legCoopAdopt(r); if (lg) names.push(lg.name); continue; }
     const en = Object.assign({}, r, { id: ++enemySeq, hitByMe: false, helpers: null, dead: false, hitFlash: 0, orbitHitTimer: 0, contactTimer: 0, adopted: true, tg: null, lead: null });
     en.isBoss = !!BOSS_TYPES[r.type];
     en.hp = netClamp(r.hp, 1e9); en.maxHp = Math.max(1, netClamp(r.maxHp, 1e9)); en.dmg = netClamp(r.dmg, NET_MAX_DMG); en.r = Math.max(4, netClamp(r.r, 200));
@@ -24064,7 +24174,7 @@ function netHudLeitfisch() {
 function netGrowBosses() {
   for (let i = 0; i < enemies.length; i++) {
     const en = enemies[i];
-    if (en.dead || !(en.isBoss || en.champ)) continue;
+    if (en.dead || en.led || !(en.isBoss || en.champ)) continue;
     const n = netNearbyPeers(en.x, en.y).length;
     const rate = en.isBoss ? WORLD_BOSS_HP : (en.grpR || NET_GROUP_HP);     // 7.20: Champions behalten die Rate ihres Erzeugers
     const was = en.isBoss ? (en.nearN || 0) : Math.round(((en.grp || 1) - 1) / rate);
@@ -24177,7 +24287,7 @@ function netWorldList() {
   if (bossWarningTimer > 0) out.push([1, Net.wbSeq || 0, Net.wbType >= 0 ? Net.wbType : NET_TYPE_IDX[bossPending || stageOf().boss], Math.round(player.x), Math.round(player.y), 100, 0]);
   for (let i = 0; i < enemies.length && out.length < 8; i++) {
     const en = enemies[i];
-    if (en.dead || !(en.isBoss || en.champ)) continue;
+    if (en.dead || en.led || !(en.isBoss || en.champ)) continue;
     out.push([en.isBoss ? 2 : 3, en.id, NET_TYPE_IDX[en.type], Math.round(en.x), Math.round(en.y), Math.round(Math.max(0, en.hp) / en.maxHp * 100),
       en.champ ? en.champ.map(function(t){ return CHAMPION_TRAIT_KEYS.indexOf(t); }) : 0]);
   }
@@ -24573,6 +24683,7 @@ function netFullRec(en, fl, mh, rr, dm) {                 // ein vollständiger 
     ex.s = Math.max(0, NET_STATES.indexOf(en.state)); ex.st = netR2(en.stT || 0); ex.ph = en.phase; ex.an = netR2(en.ang || 0); ex.gp = netR2(en.gap || 0);
     ex.n = en.encounterNumber; ex.tg = (en.tg && en.tg !== player && en.tg.id) ? en.tg.id : 0;
     if (en.twin && !en.twin.dead) ex.tw = en.twin.id;
+    if (en.v2) ex.v2 = 1;
   }
   if (en.vv) { ex = ex || {}; ex.vv = netR2(en.vv); }               // Aussehen (aufgebläht, Schatten, Truhe …)
   if (ex) r.push(ex);
@@ -24585,7 +24696,7 @@ function netEnemyRecords() {
   if (!near.length) return out;
   for (let i = 0; i < enemies.length; i++) {
     const en = enemies[i];
-    if (en.dead) continue;
+    if (en.dead || en.led || (en.proxyOf && en.proxyOf.v2)) continue;      // v2-Legende: Kopien und Teile gehen nie als Gegner hinaus
     let mask = 0, fresh0 = false;              // welche Mitspieler diesen Gegner gerade bekommen (ein Bit pro Spieler; ohne freies Bit: immer vollständig)
     for (let j = 0; j < near.length; j++) if (distXY(near[j].x, near[j].y, en.x, en.y) <= NET_NEAR) { if (near[j].bit >= 0) mask |= 1 << near[j].bit; else fresh0 = true; Net.needTo.add(near[j].id); }
     if (!mask && !fresh0) { en.netMask = 0; continue; }
@@ -24712,6 +24823,7 @@ function netFrame(dt) {
   netUpdatePeers(now, dt);
   netRoomUpdate(dt, now);
   legendSync(dt);                                        // Legenden-Boss: Warnung, Arena, Kampf (7.2)
+  legCoopFrame(dt);
   if (gameState !== 'gameover' && gameState !== 'menu') netProcessHits(now);
   netProcessClaims();
   netClaimTimeouts(now);
