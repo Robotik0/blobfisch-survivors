@@ -1611,7 +1611,7 @@ const Storage = {
    Die Statistik liest nur: kein Math.random (Kennungen kommen aus crypto), kein Eingriff ins Spiel, jeder Fehler bleibt still.
    ============================================================ */
 const STATS_ON = true;               // false: es wird nie etwas gesendet (der Datenschutz-Bildschirm bleibt)
-const GAME_VERSION = '7.45';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
+const GAME_VERSION = '8.0';        // Spielversion für die Statistik: bei jeder neuen Version mitziehen
 const STATS_STORE = 'blobfischSurvivorsStats';
 const STATS_Q_MAX = 12000;           // Zeichen: so gross darf die Warteschlange in localStorage höchstens werden
 const STATS_EV_MAX = 40;             // Ereignisse pro Paket (wie der Server)
@@ -7456,7 +7456,7 @@ function spawnLegend(area, x, y, guest) {   // guest: Co-op, meine Kopie der Leg
     accessory: def.accessory, xp: def.xp, behavior: 'chase', hitFlash: 0, orbitHitTimer: 0, contactTimer: 0, slowTimer: 0, specialTimer: 1e9, heavyTimer: 1e9, abil: 4, state: 'walk', stT: 0,
     ang: 0, wobble: 0, phase: 1, tier: 3, waveLeft: 0, waveT: 0, waveIdx: 0, gap: 0, dashLeft: 0, grp: 1, nearN: n - 1, born: runTime, anim: 0, busy: true, legend: true, parts0: n, lgT: 0, addT: 12 };
   enemies.push(en); bossEntity = en; en.r0 = en.r;
-  if (legV2On(type)) { if (Net.on) legCoopLink(en, guest || { host: true }); else { LC = null; en.net = en.led = lgNetOn() && !LEG_V2[type]; } if (en.net && Legend) en.rs = (Math.imul(Legend.seq | 0, 2654435761) >>> 0) || 1; en.pc = 0; en.hd = ps.length ? Math.atan2(ps[0].y - y, ps[0].x - x) : Math.PI / 2; legV2Init(en); }
+  if (legV2On(type)) { if (Net.on) legCoopLink(en, guest || { host: true }); else { LC = null; en.net = en.led = lgNetOn() && LEG_NET[type] === true; } if (en.net && Legend) en.rs = (Math.imul(Legend.seq | 0, 2654435761) >>> 0) || 1; en.pc = 0; en.hd = ps.length ? Math.atan2(ps[0].y - y, ps[0].x - x) : Math.PI / 2; legV2Init(en); }
   bossMet(type);
   Sfx.boss();
   return en;
@@ -7759,9 +7759,9 @@ function legendGrab(p, dt) {
 }
 
 // ---------- Legenden 2.0 (Web 8, Session L1; Plan legends-and-faction.md): Gerüst, Züge, Aufmerksamkeit, Stagger ----------
-// Je Legende hinter LEG_V2: solange false, läuft der alte Kampf (LEGEND_SIG) unverändert. Sandbox: ?legend=<typ>&v2=1 (legSandboxBoot).
+// Je Legende hinter LEG_V2 (seit 8.0 alle an): false = der alte Kampf (LEGEND_SIG). Sandbox: ?legend=<typ>&v2=1 (legSandboxBoot).
 // Kein Teil dieses Blocks läuft ausserhalb einer Legende mit en.v2 (Einzelspieler-Läufe bleiben gleich).
-const LEG_V2 = { atollon: false, tangmutter: false, abyssos: false, magmaros: false };
+const LEG_V2 = { atollon: true, tangmutter: true, abyssos: true, magmaros: true };
 // N1 (Protokoll 15): im Grossen Strudel spielen alle dieselbe Legende nach (Dirigent waehlt Zuege, Server zaehlt Stagger und Teile). Atollon zuerst; die anderen drei bleiben beim alten Weg, bis ihre Koepfe / Arme / Haende nachgespielt werden.
 const LEG_NET = { atollon: true, tangmutter: true, abyssos: true, magmaros: true };
 const LGN = { off: -1e15, ts: 0, mvq: [], uq: [], us: null, bdT: 0, sn: null, stepAt: 1e15 };   // sn: { t, n } solange ich als Folger auf die Momentaufnahme des Dirigenten warte
