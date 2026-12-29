@@ -513,6 +513,8 @@ body:has(#screen-levelup.active, #screen-pause.active, #screen-gameover.active) 
 .lord-pic { display: block; width: 100%; aspect-ratio: 440 / 250; border-radius: 16px; border: 1px solid rgba(242,189,88,0.45); margin-bottom: 12px; }
 #screen-lord h2 { font-size: 20px; margin: 0; }
 .lord-time { font-family: 'Baloo 2', sans-serif; font-weight: 800; font-size: 60px; line-height: 1.05; background: linear-gradient(180deg, #fff6d2, #f2bd58 55%, #c07a30); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#screen-lord.won .lord-time { background: linear-gradient(180deg, #eef8ff, #7fc4ff 55%, #2f6fc4); -webkit-background-clip: text; background-clip: text; }
+#screen-lord.won .panel, #screen-lord.won .lord-pic { border-color: rgba(127,196,255,0.6); }
 .lord-new { margin: 0; font-weight: 800; color: #ff9ec4; }
 .lord-why { white-space: pre-line; margin: 2px 0 10px; font-size: 13px; line-height: 1.35; font-weight: 700; color: #ffb3a6; }
 .lord-why:empty { display: none; }
@@ -1562,12 +1564,12 @@ function sbxNoNet() {
   try { window.WebSocket = function(){ throw new Error('Testmodus: kein Netz'); }; } catch (e) {}
   try { navigator.sendBeacon = function(){ return false; }; } catch (e) {}
 }
-// Zweiter Testmodus ?lord=1 (phase 1-5; phase 5 = Prime, dazu move cut|erase|weight|leftovers|crowns|nothing, round 1-3; fall 1: der Lord stirbt wirklich, dann Prime; god 1, enter 0, suit 1, dark 1, lie 1, move flop|tide|gulp|arms|guard|fruit|ship|tiles|night|towers|ato|kelp|aby|mag, end 1, why hp|speed|damage|armor|cool|pearls|touch|inv|lost|godmode|givePearls|name|kick, arm <Waffe>, fake 1, take near|far (zusehen, wie er einen anderen holt; jeer 0: ohne Spott), area, char): ebenso ohne Speicher und Netz
+// Zweiter Testmodus ?lord=1 (phase 1-5; phase 5 = Prime, dazu move cut|erase|weight|leftovers|crowns|nothing, law fast|wide|floor|crowd|ahead|heart, round 1-3, win 1 = sein Ende; fall 1: der Lord stirbt wirklich, dann Prime; god 1, enter 0, suit 1, dark 1, lie 1, move flop|tide|gulp|arms|guard|fruit|ship|tiles|night|towers|ato|kelp|aby|mag, end 1, why hp|speed|damage|armor|cool|pearls|touch|inv|lost|godmode|givePearls|name|kick, arm <Waffe>, fake 1, take near|far (zusehen, wie er einen anderen holt; jeer 0: ohne Spott), area, char): ebenso ohne Speicher und Netz
 const LBX = (function(){
   try {
     const q = new URLSearchParams(location.search); if (q.get('lord') !== '1') return null;
     sbxNoNet(); const mv = q.get('move'), fall = q.get('fall') === '1', ph = fall ? 4 : Math.max(1, Math.min(5, parseInt(q.get('phase'), 10) || 1));
-    return { phase: ph, god: q.get('god') === '1', enter: q.get('enter') !== '0' && !fall && ph < 5, round: parseInt(q.get('round'), 10) || 1, pmove: ph > 4 && ['cut', 'erase', 'weight', 'leftovers', 'crowns', 'nothing'].indexOf(mv) !== -1 ? mv : null, kick: q.get('kick') === '1', suit: q.get('suit') === '1', dark: q.get('dark') === '1', lie: q.get('lie') === '1', end: q.get('end') === '1', why: q.get('why') || 'hp', hold: q.get('tap') === '1' || !navigator.webdriver, take: q.get('take'), jeer: q.get('jeer') !== '0', arm: q.get('arm'), side: q.get('side'), move: ['flop', 'tide', 'gulp', 'arms', 'guard', 'fruit', 'ship', 'tiles', 'night', 'towers', 'ato', 'kelp', 'aby', 'mag'].indexOf(mv) !== -1 ? mv : null, fake: fall || q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
+    return { phase: ph, god: q.get('god') === '1', enter: q.get('enter') !== '0' && !fall && ph < 5, round: parseInt(q.get('round'), 10) || 1, pmove: ph > 4 && ['cut', 'erase', 'weight', 'leftovers', 'crowns', 'nothing'].indexOf(mv) !== -1 ? mv : null, law: ph > 4 && ['fast', 'wide', 'floor', 'crowd', 'ahead', 'heart'].indexOf(q.get('law')) !== -1 ? q.get('law') : null, win: ph > 4 && q.get('win') === '1', kick: q.get('kick') === '1', suit: q.get('suit') === '1', dark: q.get('dark') === '1', lie: q.get('lie') === '1', end: q.get('end') === '1', why: q.get('why') || 'hp', hold: q.get('tap') === '1' || !navigator.webdriver, take: q.get('take'), jeer: q.get('jeer') !== '0', arm: q.get('arm'), side: q.get('side'), move: ['flop', 'tide', 'gulp', 'arms', 'guard', 'fruit', 'ship', 'tiles', 'night', 'towers', 'ato', 'kelp', 'aby', 'mag'].indexOf(mv) !== -1 ? mv : null, fake: fall || q.get('fake') === '1', area: q.get('area') || 'riff', char: q.get('char') || 'standard' };
   } catch (e) { return null; }
 })();
 const TESTBOX = !!(SBX || LBX);
@@ -2281,6 +2283,12 @@ const I18N_DATA = [["Lord Blobfisch","Lord Blobfish","Лорд Блобфіш"],
 ["Ausser einem.","Except one.","Крім одного."],
 ["Hallo, Kazuma.","Hello, Kazuma.","Привіт, Кадзумо."],
 ["Lord Blobfisch besiegt. Gegen Prime überlebt:","Lord Blobfish defeated. Survived against Prime:","Лорда Блобфіша переможено. Проти Прайма витримано:"],
+["Schnelle Zeit","Fast time","Швидкий час"],
+["Breite Klingen","Wide blades","Широкі леза"],
+["Kein Boden","No floor","Нема підлоги"],
+["Überfüllt","Crowded","Тіснява"],
+["Vorahnung","Foresight","Передбачення"],
+["Schweres Herz","Heavy heart","Важке серце"],
 ["Du hast Lord Blobfisch Prime besiegt!","You defeated Lord Blobfish Prime!","Лорда Блобфіша Прайма переможено!"],
 ["Bestzeit","Best time","Рекорд"],["Phase","Phase","Фаза"],["Blobi","Blobi","Блобі"],
 ["Nochmal","Again","Ще раз"],
@@ -16640,7 +16648,7 @@ function renderWorld() {
     }
     rtry(drawTethers);                               // Lebensband des Vampirkalmars
     if (strategyMode) rtry(drawStrategyTroops);
-    if (player.weapons.ring && playerDown <= 0) rtry(drawRingBubbles);
+    if (player.weapons.ring && playerDown <= 0 && !(Lord && Lord.pr)) rtry(drawRingBubbles);
     if (player.weapons.begleiter && playerDown <= 0) {
       for (let mi=0; mi<minionEntities.length; mi++) {
         const min = minionEntities[mi];
@@ -25319,7 +25327,7 @@ function lordUpdate(dt) {
   invulnTimer = me.inv; p.hitFlash = me.flash;                      // nur Anzeige: Leben, Tempo und Schaden gehören hier dem Reich
   const slime = L.st === 'fight' && lordInSlime(p.x, p.y);
   p.damage = me.dmg; p.slowTimer = 0;
-  p.speed = me.spd * (L.pr ? primeSlow(p.x, p.y) : slime ? LB.tide.slow : 1) * (L.st === 'enter' ? (L.t < 1.3 && !L.quick ? 0 : 0.55) : 1);
+  p.speed = me.spd * (L.pr ? primeSlow(p.x, p.y) * primeBoost() : slime ? LB.tide.slow : 1) * (L.st === 'enter' ? (L.t < 1.3 && !L.quick ? 0 : 0.55) : 1);
   const lv = p.passives.schild || 0;
   if (lv && !me.shOn && L.st === 'fight') { me.sh -= dt; if (me.sh <= 0) me.shOn = true; }
   p.shieldReady = me.shOn;
@@ -25338,7 +25346,8 @@ function lordUpdate(dt) {
   else if (L.st === 'fall') primeFall(dt);
   else if (L.st === 'out') { primeOut(dt); if (L.st === 'card') return; }
   else if (L.st === 'eat') { lordEat(dt); if (Lord !== L || L.st !== 'eat') return; }
-  if (L.st === 'fight' || L.st === 'fake') updateWeapons(dt);
+  if (L.pr) { if (L.st === 'fight') primeMana(dt); }      // die Waffen des Laufs schweigen gegen Prime
+  else if (L.st === 'fight' || L.st === 'fake') updateWeapons(dt);
   updateProjectiles(dt); updateParticles(dt);
   L.dps += (L.dealt / Math.max(dt, 1e-4) - L.dps) * (1 - Math.exp(-dt / (L.T < 6 ? 2.5 : 7))); L.dealt = 0;
   if (L.numT > 0) L.numT -= dt; else if (L.num >= 1) {              // Schadenszahlen gesammelt, alle 0,22 s eine
@@ -25368,11 +25377,11 @@ function lordInSlime(x, y) {
 function lordOnLane(z, x, y, reach) { const dx = x - z.x, dy = y - z.y, u = dx * z.c + dy * z.s; return u > 70 && u < reach && Math.abs(dy * z.c - dx * z.s) < LB.tide.w / 2 + 6; }
 // Treffer am Lord: der Balken fällt nach Zeit (etwa LB.bar Sekunden), nicht nach Stärke. Er geht nie unter 1
 function lordHit(en, dmg) {
-  const L = Lord; if (!L || L.st !== 'fight' || !(dmg > 0)) return;
+  const L = Lord; if (!L || L.st !== 'fight' || L.pr || !(dmg > 0)) return;      // Prime trifft nur primeStrike
   if (en.guard) { lordGuardHit(en, dmg); return; }
   dmg = Math.min(dmg, 1e6); L.dealt += dmg; L.num += dmg; L.hurt = 0.12; L.sqV += 0.25; Sfx.hit();
   const per = Math.max(L.dps, dmg / 1.2, 1);                        // geschätzter Schaden je Sekunde
-  L.hp = Math.max(1, L.hp - L.maxHp * dmg / (per * (L.pr ? PR.bar : LB.bar))); en.hp = L.hp;
+  L.hp = Math.max(1, L.hp - L.maxHp * dmg / (per * LB.bar)); en.hp = L.hp;
 }
 function lordHurt(dmg, fx, fy, push) {                              // eigener Schaden des Reichs: damagePlayer und onPlayerDeath bleiben draussen
   const L = Lord, me = L.me, p = player;
@@ -25978,22 +25987,29 @@ function lordEnd(dt) {
 }
 
 // ---------- Phase 5: Prime (Plan docs/plans/lord-prime.md). Nach Phase 4 stirbt der Lord wirklich, die Karte findet heraus, wer du bist, dann kommt Prime ----------
-// Bau P1: Regeln und grobe flache Formen. Fremde Gesetze, Implantat, Mana-Waffen und die beiden Enden kommen in P2, das 3D ab P3.
+// Bau P1 + P2: Regeln (Züge, fremde Gesetze, Implantat, Mana-Waffen, beide Enden) mit flachen Bildern. Das 3D kommt ab P3.
 // Jeder Angriff ist eine Zone in L.pr.zones. primeIn(z, x, y, t) sagt als einzige Stelle, ob ein Punkt zur Zonenzeit t getroffen wird: Treffer, Bild und Tests fragen alle sie.
-const PR = { arena: 640, r: 60, bar: 90, intro: 1.9, hard: 0.25, haste: 0.06, floor: 0.45, walk: 62, dmg: 55, rest: 0.45,      // hard, haste: Zuwachs je 15 s; floor: keine Warnung ist je kürzer
+const PR = { arena: 640, r: 60, bar: 60, intro: 1.9, hard: 0.25, haste: 0.06, floor: 0.45, walk: 62, dmg: 55, rest: 0.55,      // hard, haste: Zuwachs je 15 s; floor: keine Warnung ist je kürzer
   swing: { near: 118, r: 138, half: 0.85, warn: 0.6, every: 1.7 },
   cut: { n: 5, step: 0.2, warn: 0.75, w: 20, live: 0.09 },
   erase: { n: 4, step: 0.7, warn: 0.7, min: 0.6, live: 0.3, band: 104, lead: 50 },
   weight: { warn: 0.9, len: 4.8, r: 165, v: 80, slow: 0.28, first: 0.5, every: 1.2, slam: 90, slamWarn: 0.8, slamMin: 0.7 },
   left: { n: 2, step: 0.8, r: 108, warn: 0.95, min: 0.8, v: 240, to: 330, late: 0.3, gaps: 3, gapW: 0.62, lane: 28, laneWarn: 0.85, laneMin: 0.7, off: 380 },
   crowns: { warn: 0.75, len: 4.4, w: 13, mid: 270, in: [3, 0.55], out: [4, 0.26] },
-  nothing: { warn: 1.8, min: 1.5, live: 0.3, hole: 60, n: 6 } };
+  nothing: { warn: 1.8, min: 1.5, live: 0.3, hole: 60, n: 6 },
+  law: { warn: 1.2, len: 8, first: 5, fast: 1.4, wide: 1.5, pull: 40, lead: 0.4, crowd: 3.2, tile: 150, tileR: 330, tiles: 2.4 },
+  imp: { fill: 1.2, dim: 0.25, len: 5, cd: 15, hp: 40, speed: 1.5 },                          // dim: ab so viel Ladung gehen die Waffen aus
+  mana: { near: 190, blade: 0.25, spear: 0.5, chain: 0.6, ham: 2.5, hamCd: 3, hair: 30 } };     // Treffer in "Sekunden seines Balkens" (bar)
+const PR_LAWS = { fast: 'Schnelle Zeit', wide: 'Breite Klingen', floor: 'Kein Boden', crowd: 'Überfüllt', ahead: 'Vorahnung', heart: 'Schweres Herz' };
+const PR_ROWS = ['SPEED x1.5', 'HP +40', 'PRIME: PAUSE'];                                        // Menüzeilen bleiben in jeder Sprache Englisch
 const PR_ORDER = ['cut', 'erase', 'leftovers', 'weight', 'crowns'];
 const PR_CLASH = { weight: ['erase', 'crowns'], erase: ['weight'], crowns: ['weight'] };      // was zusammen keinen Ausweg liesse
-function primeHaste() { return 1 + PR.haste * Lord.pr.T / 15; }
+function primeGrow() { return 1 + PR.haste * Lord.pr.T / 15; }
+function primeHaste() { return primeGrow() * (primeLaw('fast') ? PR.law.fast : 1); }
+function primeLaw(k) { return Lord.pr.laws.some(function(s){ return s.k === k && s.t >= PR.law.warn; }); }
 function primeHard() { return 1 + PR.hard * Lord.pr.T / 15; }
 function primeWarn(w, min) { return Math.max(min || PR.floor, w / primeHaste()); }
-function primeReach(w) { return Math.max(18, (w - 0.35) * 140); }      // so weit kommt auch der langsamste Blobi (170) bis zum Schlag: 0,35 s Schreck und schräge Wege abgezogen
+function primeReach(w) { return Math.max(18, (w - 0.35) * (140 - (primeLaw('heart') ? PR.law.pull : 0))); }      // so weit kommt auch der langsamste Blobi (170) bis zum Schlag: 0,35 s Schreck und schräge Wege abgezogen
 
 // A. Er stirbt wirklich: kein Lachen, das Licht geht aus, der Anzug zerfällt, die Krone schwimmt. Dann die Karte, die sich selbst berichtigt
 const PF = { dark: 0.3, parts: [0.8, 1.05, 1.3, 1.55, 1.55, 1.8], sink: 1.7, crown: 2.7, card: 4, fix: [5.5, 6.4, 7.4, 8.3], strike: 6.95, hello: 9.4, white: 11, len: 11.6 };
@@ -26018,7 +26034,8 @@ function primeStart() {
   p.x = L.cx; p.y = L.cy + 120; L.cam = { x: L.cx, y: L.cy }; projectiles = []; minionEntities = [];
   Object.assign(me, { hp: me.mh, shOn: true, inv: 0, vx: 0, vy: 0 });      // volles Leben und ein Schild für jeden
   Object.assign(L.en, { hp: L.maxHp, r: PR.r, name: 'Lord Blobfisch Prime', color: '#e9dcc0', untouch: true });
-  L.pr = { T: 0, wait: PR.intro, r: 0, did: -1, oi: 0, only: LBX && LBX.pmove ? [LBX.pmove] : null, zones: [], lords: [], heavy: null, gone: false, calm: 0, swing: 0.8, sw: 0, step: 0, slots: [{ mv: null, gap: 0 }, { mv: null, gap: 1 }, { mv: null, gap: 0.6 }], white: 1, flash: 0, won: false };
+  L.pr = { T: 0, wait: PR.intro, r: 0, did: -1, oi: 0, only: LBX && LBX.pmove ? [LBX.pmove] : null, zones: [], lords: [], heavy: null, gone: false, calm: 0, swing: 0.8, sw: 0, step: 0, slots: [{ mv: null, gap: 0 }, { mv: null, gap: 1 }, { mv: null, gap: 0.6 }], white: 1, flash: 0, won: false, lit: false, swap: 0, husks: [],
+    laws: [], li: Math.floor(Math.random() * 6), thr: 0, lawOnly: LBX && LBX.law ? [LBX.law] : null, imp: { fill: 0, t: 0, cd: 0, row: -1, n: 0 }, mana: { on: false, mode: 'spears', cd: 0, ham: 0, side: 1, fx: [] } };
   if (LBX && LBX.round > 1) L.hp = L.en.hp = L.maxHp * (1 - (LBX.round - 1) / 3) - 1;
   L.sayName = 0; lordSfx('steel');
 }
@@ -26031,7 +26048,7 @@ function primePick() {
   return null;
 }
 function primeSlow(x, y, ahead) {                   // Gewicht: ausserhalb des Lichtrings kriechst du
-  const L = Lord, H = L.pr.heavy; if (L.st !== 'fight') return 0; if (!H) return 1; const t = H.t + (ahead || 0);
+  const L = Lord, H = L.pr.heavy; if (L.st !== 'fight') return 0; if (!H || primePaused()) return 1; const t = H.t + (ahead || 0);
   return t < H.warn || t > H.warn + PR.weight.len || Math.hypot(x - H.x - H.vx * (ahead || 0), y - H.y - H.vy * (ahead || 0)) < PR.weight.r ? 1 : PR.weight.slow;
 }
 function primeIn(z, x, y, t) {                      // trifft die Zone den Punkt zu ihrer Zeit t? (gewarnt wird von 0 bis warn)
@@ -26040,6 +26057,7 @@ function primeIn(z, x, y, t) {                      // trifft die Zone den Punkt
   if (z.k === 'line') { const u = dx * z.c + dy * z.s; return u > z.from && u < z.to && Math.abs(dy * z.c - dx * z.s) < z.w; }
   if (z.k === 'half') return dx * z.c + dy * z.s > 0;
   if (z.k === 'quad') return (dx * z.c + dy * z.s) * (dy * z.c - dx * z.s) > 0;
+  if (z.k === 'tile') return Math.abs(dx) < z.h && Math.abs(dy) < z.h;
   const d = Math.hypot(dx, dy);
   if (z.k === 'rings') return Math.floor((d + z.ph) / z.b) % 2 === 0;
   if (z.k === 'disc') return d < z.r;
@@ -26048,15 +26066,86 @@ function primeIn(z, x, y, t) {                      // trifft die Zone den Punkt
   if (z.k === 'hands') { if (d < z.r0 || d > z.r1) return false; const st = 6.2832 / z.n, q = normalizeAngle(Math.atan2(dy, dx) - z.a - z.v * t), o = q - Math.round(q / st) * st; return Math.abs(o) < 1.2 && Math.abs(Math.sin(o)) * d < z.w; }
   return Math.hypot(x - z.hx, y - z.hy) > z.hr;     // all: alles ausser einem Fleck
 }
-function primeZone(z) { Lord.pr.zones.push(Object.assign({ t: 0, dmg: PR.dmg, hit: false }, z)); }
+function primeZone(z) { if (primeLaw('wide') && (z.k === 'line' || z.k === 'hands' || z.k === 'wave')) { z.w *= PR.law.wide; z.wide = true; } Lord.pr.zones.push(Object.assign({ t: 0, dmg: PR.dmg, hit: false }, z)); }
 function primeInside(x, y, m) { return Math.hypot(x - Lord.cx, y - Lord.cy) < PR.arena - m; }
 function primeBlink(x, y) { const L = Lord; spawnBurst(L.x, L.y, '#cfc8bb', 12); L.x = x; L.y = y; L.pr.calm = 0.7; spawnBurst(x, y, '#fff0cc', 12); }
+
+function primeAim() { const p = player, me = Lord.me, k = primeLaw('ahead') ? p.speed * PR.law.lead : 0; return { x: p.x + me.mx * k, y: p.y + me.my * k }; }      // Vorahnung: dahin, wohin du schwimmst
+function primeThrow(i) {                            // ein weggeworfener Lord: Bauchplatscher (gerade) oder Schleimflut (ungerade)
+  const L = Lord, P = L.pr, p = player, F = PR.left, q = primeAim();
+  if (i % 2 === 0) {
+    const w = primeWarn(F.warn, F.min), r = Math.min(F.r, primeReach(w)), x = q.x + L.me.mx * 45, y = q.y + L.me.my * 45, a0 = Math.atan2(p.y - y, p.x - x) + (Math.random() - 0.5) * 1.4, gaps = []; for (let k = 0; k < F.gaps; k++) gaps.push(normalizeAngle(a0 + k * 6.2832 / F.gaps));
+    primeZone({ k: 'disc', x: x, y: y, r: r, warn: w, live: 0.14, sfx: 'slam' }); primeZone({ k: 'wave', x: x, y: y, r: r, v: F.v, w: 12, gaps: gaps, gapW: F.gapW, warn: w + F.late, live: (F.to - r) / F.v, dmg: PR.dmg * 0.8 });
+    P.lords.push({ x: x, y: y, t: 0, d: w, k: 'flop', v: i });
+  } else {
+    const w = primeWarn(F.laneWarn, F.laneMin); let a = Math.random() * 6.2832; for (let k = 0; k < 12 && !primeInside(q.x + Math.cos(a) * F.off, q.y + Math.sin(a) * F.off, 0); k++) a += 0.5236;
+    const x = q.x + Math.cos(a) * F.off, y = q.y + Math.sin(a) * F.off; for (let k = -1; k <= 1; k++) { const b = a + 3.1416 + k * 0.4; primeZone({ k: 'line', x: x, y: y, c: Math.cos(b), s: Math.sin(b), a: b, from: 40, to: 1300, w: F.lane, warn: w, live: 0.3, sfx: k ? null : 'tide', tide: true }); }
+    P.lords.push({ x: x, y: y, t: 0, d: w * 0.5, k: 'tide', v: i });
+  }
+}
+// Fremde Gesetze: sie ziehen wie ein Tuch über den Boden (1,2 s Warnung), gelten 8 s. Eines in Runde 1, zwei in 2, drei in 3. Bei "Nichts" und im Gewicht ruhen Boden, Gedränge und Zug
+function primeHushed() { const L = Lord, P = L.pr; return (!P.only && P.did < P.r && L.hp < L.maxHp * (1 - (P.r + 0.4) / 3)) || P.slots.some(function(s){ return !!s.mv && s.mv.k === 'nothing'; }); }
+function primeTiles() {                             // Kein Boden: jede vierte Kachel um dich bricht weg, auch deine
+  const L = Lord, p = player, F = PR.law, s = F.tile, pi = Math.floor((p.x - L.cx) / s), pj = Math.floor((p.y - L.cy) / s), n = Math.ceil(F.tileR / s), w = primeWarn(1.1, 0.9); let first = true;
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { if (i % 2 || j % 2 || Math.hypot(i, j) * s > F.tileR) continue; const x = L.cx + (pi + i + 0.5) * s, y = L.cy + (pj + j + 0.5) * s; if (!primeInside(x, y, -40)) continue; primeZone({ k: 'tile', x: x, y: y, h: s / 2, warn: w, live: 0.5, dmg: PR.dmg * 0.6, sfx: first ? 'tile' : null, gone: true }); first = false; }
+}
+function primeLaws(dt) {
+  const L = Lord, P = L.pr, F = PR.law, names = Object.keys(PR_LAWS), only = P.lawOnly, n = only ? only.length : P.only ? 0 : P.r + 1;
+  for (let i = 0; i < n; i++) {
+    const s = P.laws[i] || (P.laws[i] = { k: null, t: 0, cd: 0, gap: only ? 0 : i ? 1 : F.first });
+    if (s.k && (s.t += dt) >= F.warn + F.len) { s.k = null; s.gap = 0; }
+    if (!s.k) {
+      if ((s.gap -= dt) > 0) continue;
+      let k = only && only[i]; for (let j = 0; !k && j < names.length; j++) { const c = names[P.li++ % names.length]; if (P.laws.every(function(q){ return q.k !== c; })) k = c; }
+      s.k = k; s.t = 0; s.cd = 0; lordSfx('glitch');
+    }
+    if (s.t < F.warn || P.heavy || primeHushed() || (s.cd -= dt) > 0) continue;
+    if (s.k === 'floor') { s.cd = F.tiles; primeTiles(); } else if (s.k === 'crowd') { s.cd = F.crowd; primeThrow(P.thr++); }
+  }
+}
+function primePull(x, y) {                          // Schweres Herz: ein stetiger Zug zu ihm
+  const L = Lord, P = L.pr; if (!primeLaw('heart') || P.gone || P.heavy || primeHushed()) return [0, 0];
+  const dx = L.x - x, dy = L.y - y, d = Math.hypot(dx, dy) || 1, v = d > 90 ? PR.law.pull : 0; return [dx / d * v, dy / d * v];
+}
+// Das gestörte Implantat: stillstehen, dann fliesst deine Magie in den Kreis statt in die Waffen, und eine Menüzeile bricht durch
+function primePaused() { const I = Lord.pr.imp; return I.row === 2 && I.t > 0; }
+function primeBoost() { const I = Lord.pr.imp; return I.row === 0 && I.t > 0 ? PR.imp.speed : 1; }
+function primeImplant(dt) {
+  const me = Lord.me, I = Lord.pr.imp, C = PR.imp;
+  if (I.t > 0) I.t -= dt;
+  if (I.cd > 0) { I.cd -= dt; return; }
+  if (me.mx || me.my || me.inv > 0) { I.fill = 0; return; }                    // Bewegen oder ein Treffer bricht ab
+  if ((I.fill += dt / C.fill) < 1) return;
+  I.fill = 0; I.row = I.n++ % 3; I.t = C.len; I.cd = C.cd; if (I.row === 1) me.hp = Math.min(me.mh, me.hp + C.hp); lordSfx('lights');
+}
+// Mana-Waffen: erst nach seinem ersten Schlag, sie wechseln von selbst. Klingen nah, Speere fern, Kette bei mehreren Lords, Hammer nach einem knapp entkommenen Treffer
+function primeStrike(secs) { const L = Lord; if (L.en.untouch) return; L.hp = Math.max(1, L.hp - L.maxHp * secs / PR.bar); L.en.hp = L.hp; L.hurt = 0.12; L.num += secs * 80; }
+function primeHair(z) {                             // die Zone hat dich nicht, aber fast
+  const p = player, r = PR.mana.hair; for (let i = 0; i < 8; i++) if (primeIn(z, p.x + Math.cos(i * 0.7854) * r, p.y + Math.sin(i * 0.7854) * r, z.t)) return true; return false;
+}
+function primeHammer() { const L = Lord, P = L.pr, M = P.mana; if (M.ham > 0 || P.imp.fill > PR.imp.dim || L.en.untouch) return; M.ham = PR.mana.hamCd; M.fx.push({ k: 'hammer', t: 0, d: 0.3 }); }
+function primeMana(dt) {
+  const L = Lord, P = L.pr, p = player, M = PR.mana, W = P.mana;
+  if (W.ham > 0) W.ham -= dt;
+  for (let i = W.fx.length - 1; i >= 0; i--) {
+    const f = W.fx[i], was = f.t; f.t += dt;
+    if (was < f.d && f.t >= f.d) { if (f.k === 'spear') primeStrike(M.spear); else if (f.k === 'hammer') { primeStrike(M.ham); lordQuake(L.x, L.y, 9); lordSfx('clang', 5); spawnBurst(L.x, L.y - 40, '#dff2ff', 16); } }
+    if (f.t >= f.d + (f.k === 'spear' ? 0 : 0.22)) W.fx.splice(i, 1);
+  }
+  W.on = P.lit && P.wait <= 0 && P.imp.fill <= PR.imp.dim && !L.en.untouch;
+  if (!W.on) return;
+  W.mode = P.lords.length >= 2 ? 'chain' : Math.hypot(L.x - p.x, L.y - p.y) < M.near ? 'blades' : 'spears';
+  if ((W.cd -= dt) > 0) return; const rest = W.cd > -dt ? W.cd : 0;
+  if (W.mode === 'blades') { W.cd = rest + M.blade; primeStrike(M.blade); }
+  else if (W.mode === 'chain') { W.cd = rest + M.chain; primeStrike(M.chain); W.fx.push({ k: 'chain', t: 0, d: 0, P: [[p.x, p.y]].concat(P.lords.map(function(q){ return [q.x, q.y]; }), [[L.x, L.y - 30]]) }); }
+  else { W.cd = rest + M.spear; W.side = -W.side; const a = Math.atan2(L.y - p.y, L.x - p.x), c = Math.cos(a), s = Math.sin(a); W.fx.push({ k: 'spear', t: 0, d: 0.3, x: p.x - c * 46 - s * 30 * W.side, y: p.y - s * 46 + c * 30 * W.side }); }
+}
 
 const PRIME = {                                     // jeder Zug: (m, dt) -> true, wenn er vorbei ist. m.t läuft, m.i zählt
   cut: function(m) {                                // er ist weg; fünf Linien erscheinen nacheinander und schlagen in derselben Reihenfolge zu
     const L = Lord, P = L.pr, p = player, C = PR.cut;
     if (!m.i) { m.a = Math.random() * 3.1416; m.warn = primeWarn(C.warn); P.gone = true; L.en.untouch = true; spawnBurst(L.x, L.y, '#cfc8bb', 14); }
-    while (m.i < C.n && m.t >= m.i * C.step) { m.a += 0.65 + Math.random() * 1.8; const c = Math.cos(m.a), s = Math.sin(m.a), o = (Math.random() - 0.5) * 24; primeZone({ k: 'line', x: p.x - s * o, y: p.y + c * o, c: c, s: s, a: m.a, from: -1500, to: 1500, w: Math.min(C.w, primeReach(m.warn) * 0.5), warn: m.warn, live: C.live, sfx: 'stab', cut: true }); m.i++; }
+    while (m.i < C.n && m.t >= m.i * C.step) { m.a += 0.65 + Math.random() * 1.8; const c = Math.cos(m.a), s = Math.sin(m.a), o = (Math.random() - 0.5) * 24, q = primeAim(); primeZone({ k: 'line', x: q.x - s * o, y: q.y + c * o, c: c, s: s, a: m.a, from: -1500, to: 1500, w: Math.min(C.w, primeReach(m.warn) * 0.5), warn: m.warn, live: C.live, sfx: 'stab', cut: true }); m.i++; }
     if (m.t < (C.n - 1) * C.step + m.warn + C.live) return false;
     if (P.gone) { let x = L.cx, y = L.cy; for (let i = 0; i < 12; i++) { const a = m.a + i * 0.5236, X = p.x + Math.cos(a) * 250, Y = p.y + Math.sin(a) * 250; if (primeInside(X, Y, 40)) { x = X; y = Y; break; } } P.gone = false; L.en.untouch = false; primeBlink(x, y); }
     return true;
@@ -26078,23 +26167,12 @@ const PRIME = {                                     // jeder Zug: (m, dt) -> tru
     H.t += dt; const on = H.t - H.warn; if (on >= G.len) { P.heavy = null; return true; } if (on < 0) return false;
     H.a += Math.sin(H.t * 1.7) * dt * 1.4; if (!primeInside(H.x, H.y, 230)) H.a += normalizeAngle(Math.atan2(L.cy - H.y, L.cx - H.x) - H.a) * Math.min(1, dt * 4);
     H.vx = Math.cos(H.a) * G.v; H.vy = Math.sin(H.a) * G.v; H.x += H.vx * dt; H.y += H.vy * dt;
-    if (on >= H.next && on < G.len - 1) { H.next += G.every / primeHaste(); const w = primeWarn(G.slamWarn, G.slamMin); primeZone({ k: 'disc', x: p.x, y: p.y, r: Math.min(G.slam, primeReach(w)), warn: w, live: 0.14, sfx: 'slam' }); }
+    if (on >= H.next && on < G.len - 1) { H.next += G.every / primeHaste(); const w = primeWarn(G.slamWarn, G.slamMin), q = primeAim(); primeZone({ k: 'disc', x: q.x, y: q.y, r: Math.min(G.slam, primeReach(w)), warn: w, live: 0.14, sfx: 'slam' }); }
     return false;
   },
   leftovers: function(m) {                          // er wirft andere Lords weg: Bauchplatscher und Schleimflut
-    const L = Lord, P = L.pr, p = player, F = PR.left, n = F.n + P.r;
-    if (m.i < n && m.t >= m.i * F.step) {
-      if (m.i % 2 === 0) {
-        const w = primeWarn(F.warn, F.min), r = Math.min(F.r, primeReach(w)), x = p.x + L.me.mx * 45, y = p.y + L.me.my * 45, a0 = Math.atan2(p.y - y, p.x - x) + (Math.random() - 0.5) * 1.4, gaps = []; for (let i = 0; i < F.gaps; i++) gaps.push(normalizeAngle(a0 + i * 6.2832 / F.gaps));
-        primeZone({ k: 'disc', x: x, y: y, r: r, warn: w, live: 0.14, sfx: 'slam' }); primeZone({ k: 'wave', x: x, y: y, r: r, v: F.v, w: 12, gaps: gaps, gapW: F.gapW, warn: w + F.late, live: (F.to - r) / F.v, dmg: PR.dmg * 0.8 });
-        P.lords.push({ x: x, y: y, t: 0, d: w, k: 'flop', v: m.i });
-      } else {
-        const w = primeWarn(F.laneWarn, F.laneMin); let a = Math.random() * 6.2832; for (let i = 0; i < 12 && !primeInside(p.x + Math.cos(a) * F.off, p.y + Math.sin(a) * F.off, 0); i++) a += 0.5236;
-        const x = p.x + Math.cos(a) * F.off, y = p.y + Math.sin(a) * F.off; for (let i = -1; i <= 1; i++) { const b = a + 3.1416 + i * 0.4; primeZone({ k: 'line', x: x, y: y, c: Math.cos(b), s: Math.sin(b), a: b, from: 40, to: 1300, w: F.lane, warn: w, live: 0.3, sfx: i ? null : 'tide', tide: true }); }
-        P.lords.push({ x: x, y: y, t: 0, d: w * 0.5, k: 'tide', v: m.i });
-      }
-      m.i++;
-    }
+    const F = PR.left, n = F.n + Lord.pr.r;
+    if (m.i < n && m.t >= m.i * F.step) primeThrow(m.i++);
     return m.t >= (n - 1) * F.step + 1.2;
   },
   crowns: function(m) {                             // die zerbrochenen Kronen kreisen: Strahlen wie Uhrzeiger, innen andersherum als aussen
@@ -26121,8 +26199,14 @@ function primeUpdate(dt) {
   const L = Lord, P = L.pr, p = player, h = primeHaste(); P.white = Math.max(0, P.white - dt * 1.3);
   if (P.wait > 0) { if ((P.wait -= dt) <= 0) L.en.untouch = false; return; }
   P.T += dt; if (P.flash > 0) P.flash -= dt; if (P.calm > 0) P.calm -= dt; P.sw = Math.max(0, P.sw - dt * 2.6);
+  if (LBX && LBX.win) L.hp = 1;
   if (L.hp <= 1.001) { primeOver(true); return; }
   const r = Math.min(2, Math.floor((1 - L.hp / L.maxHp) * 3 + 1e-6)); if (r > P.r) primeRound(r);
+  primeImplant(dt);
+  if (P.swap > 0) { if ((P.swap -= dt) <= 0) L.en.untouch = false; return; }      // er steigt aus dem alten Körper
+  if (primePaused()) return;                                                     // PRIME: PAUSE
+  primeLaws(dt);
+  const pull = primePull(p.x, p.y); p.x += pull[0] * dt; p.y += pull[1] * dt;
   P.slots.forEach(function(s, i){
     if (i > (P.r ? 2 : 1) || (P.only && i >= P.only.length)) return;
     if (!s.mv) { if ((s.gap -= dt * h) > 0) return; const k = primePick(); if (!k) return; s.mv = { k: k, t: 0, i: 0 }; }
@@ -26134,7 +26218,7 @@ function primeUpdate(dt) {
   if (P.hold > 0) P.hold -= dt; else if (!still && d > 74) { const v = PR.walk * h * (P.heavy ? 1.6 : 1) * dt; L.x += dx / d * v; L.y += dy / d * v; if ((P.step += v) > 46) { P.step = 0; lordSfx('step', 0, L.x); } }      // er geht, er hat es nie eilig
   for (let i = P.zones.length - 1; i >= 0; i--) {
     const z = P.zones[i], a = z.t; z.t += dt;
-    if (a < z.warn && z.t >= z.warn) { if (z.sfx) lordSfx(z.sfx, 0, z.x); if (z.k === 'disc') { lordQuake(z.x, z.y, 12); spawnBurst(z.x, z.y, '#d9d3c6', 18); } else if (z.kill) lordQuake(p.x, p.y, 16); }
+    if (a < z.warn && z.t >= z.warn) { P.lit = true; if (!primeIn(z, p.x, p.y, z.t) && primeHair(z)) primeHammer(); if (z.sfx) lordSfx(z.sfx, 0, z.x); if (z.k === 'disc') { lordQuake(z.x, z.y, 12); spawnBurst(z.x, z.y, '#d9d3c6', 18); } else if (z.kill) lordQuake(p.x, p.y, 16); }
     if (!z.hit && primeIn(z, p.x, p.y, z.t)) {
       if (z.k !== 'hands') z.hit = true; if (z.kill) { L.me.inv = 0; L.me.shOn = false; }      // Nichts: tödlich, egal wie viel Leben oder Schild
       lordHurt(z.kill ? 1e9 : z.dmg, z.k === 'half' || z.k === 'quad' || z.k === 'rings' || z.k === 'all' ? p.x - 1 : z.x, z.y, 0); if (L.st !== 'fight') return;
@@ -26143,17 +26227,19 @@ function primeUpdate(dt) {
   }
   for (let i = P.lords.length - 1; i >= 0; i--) if ((P.lords[i].t += dt) > P.lords[i].d + 0.9) P.lords.splice(i, 1);
 }
-function primeRound(r) {                            // ein Drittel des Balkens ist weg: Platten springen ab, kurze Stille, dann mehr zugleich
-  const L = Lord, P = L.pr; P.r = r; P.zones = []; P.lords = []; P.heavy = null; if (P.gone) { P.gone = false; L.en.untouch = false; P.calm = 0.7; }
-  P.slots.forEach(function(s, i){ s.mv = null; s.gap = 1.1 + i * 0.35; }); P.flash = 0.5; P.swing = 1.4; lordSfx('clang', 5); lordSfx('crack', r - 1); lordQuake(L.x, L.y, 14); lordSparks(L.x, L.y - 40, 26, '#ffd27a', '#fff6e0');
+function primeRound(r) {                            // ein Drittel des Balkens ist weg: der alte Körper bleibt leer stehen, er tritt aus dem nächsten, dann mehr zugleich
+  const L = Lord, P = L.pr; P.husks.push({ x: L.x, y: L.y, r: P.r, face: player.x < L.x ? -1 : 1 }); P.r = r; P.zones = []; P.lords = []; P.heavy = null; P.gone = false; P.mana.fx = []; P.swap = 1; L.en.untouch = true;
+  const a = Math.atan2(player.y - L.y, player.x - L.x); for (const q of [1.5708, -1.5708, 3.1416]) { const x = L.x + Math.cos(a + q) * 110, y = L.y + Math.sin(a + q) * 110; if (primeInside(x, y, 40)) { L.x = x; L.y = y; break; } }
+  P.slots.forEach(function(s, i){ s.mv = null; s.gap = 0.3 + i * 0.35; }); P.flash = 0.5; P.swing = 1.4; lordSfx('clang', 5); lordSfx('crack', r - 1); lordQuake(L.x, L.y, 14); lordSparks(L.x, L.y - 40, 26, '#ffd27a', '#fff6e0');
 }
-function primeOver(won) {                           // vorläufige Enden (P2 baut beide aus): Stille, schwarz, Karte
-  const L = Lord, P = L.pr; P.won = won; P.zones = []; P.lords = []; P.heavy = null; P.gone = false; L.st = 'out'; L.t = 0; L.say = null; L.en.untouch = true; projectiles = []; minionEntities = [];
-  if (won) { lordSfx('glass'); lordQuake(L.x, L.y, 20); for (let i = 0; i < 5; i++) spawnBurst(L.x, L.y - i * 26, i % 2 ? '#e9dcc0' : '#8f8b85', 16); } else lordSfx('die');
+function primeOver(won) {                           // die beiden Enden: Sieg = der Hammer fällt, er zerfällt zu Asche; Niederlage = die Klingen erlöschen, dann der Kreis, er geht
+  const L = Lord, P = L.pr; P.won = won; P.laws = []; P.mana.fx = []; P.mana.on = false; P.imp.fill = 0; P.imp.t = 0; P.swap = 0; P.zones = []; P.lords = []; P.heavy = null; P.gone = false; L.st = 'out'; L.t = 0; L.say = null; L.en.untouch = true; projectiles = []; minionEntities = [];
+  if (!won) lordSfx('die');
 }
 function primeOut(dt) {
   const L = Lord, P = L.pr; if (!P.won) L.y -= PR.walk * 0.8 * dt;      // er dreht sich um und geht
-  if (L.t > 1.3) L.black = Math.min(1, L.black + dt * 1.4); if (L.t >= 2.4) lordCard();
+  if (P.won && L.t >= 0.35 && L.t - dt < 0.35) { lordSfx('crash'); lordSfx('glass'); lordQuake(L.x, L.y, 20); for (let i = 0; i < 5; i++) spawnBurst(L.x, L.y - i * 26, i % 2 ? '#e9dcc0' : '#8f8b85', 16); }
+  if (L.t > (P.won ? 2 : 1.6)) L.black = Math.min(1, L.black + dt * 1.4); if (L.t >= 2.9) lordCard();
 }
 function primeBody(dt) {                            // Kamera und Beben (statt lordBody)
   const L = Lord, p = player, P = L.pr, sm = function(k){ return Math.min(1, dt * k); };
@@ -26179,6 +26265,9 @@ function primeWorld() {
   for (let i = 0; i < 46; i++) { const a = i * 2.39996, d = 90 + 30 * i * (0.72 + 0.28 * bhash(i * 1.7)), X = x + Math.cos(a) * d, Y = y + Math.sin(a) * d; if (X < -50 || X > W + 50 || Y < -50 || Y > H + 50) continue; ctx.globalAlpha = d < R ? 0.55 : 0.4; primeCrown(X, Y, 13 + 9 * bhash(i * 3.3), (bhash(i * 5.1) - 0.5) * 2.4, false); }
   ctx.globalAlpha = 1;
 }
+function primeLight(x, y, r, a) {                   // das Licht seines letzten Planeten: wo es hinfällt, schlägt er nie zu
+  const g = ctx.createLinearGradient(x + 260, y - 520, x, y); g.addColorStop(0, 'rgba(206,232,255,0)'); g.addColorStop(1, 'rgba(206,232,255,' + 0.34 * a + ')'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + 245, y - 530); ctx.lineTo(x + 295, y - 500); ctx.lineTo(x + r * 0.88, y + r * 0.47); ctx.lineTo(x - r * 0.88, y - r * 0.47); ctx.closePath(); ctx.fill();
+}
 function primePath(z, ox, oy) {                     // Umriss einer Zone, genau wie primeIn sie prüft
   const x = z.x - ox, y = z.y - oy, M = 2200, bar = function(u0, u1, v0, v1){ [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(function(q, i){ ctx[i ? 'lineTo' : 'moveTo'](x + q[0] * z.c - q[1] * z.s, y + q[0] * z.s + q[1] * z.c); }); ctx.closePath(); };
   ctx.beginPath();
@@ -26187,12 +26276,13 @@ function primePath(z, ox, oy) {                     // Umriss einer Zone, genau 
   else if (z.k === 'quad') { bar(0, M, 0, M); bar(-M, 0, -M, 0); }
   else if (z.k === 'rings') for (let j = Math.floor(z.ph / z.b); j * z.b - z.ph < PR.arena + 60; j++) { if (j % 2) continue; const a = Math.max(0, j * z.b - z.ph), b = (j + 1) * z.b - z.ph; ctx.moveTo(x + b, y); ctx.arc(x, y, b, 0, 6.2832); if (a > 0) { ctx.moveTo(x + a, y); ctx.arc(x, y, a, 0, 6.2832, true); } }
   else if (z.k === 'disc') ctx.arc(x, y, z.r, 0, 6.2832);
+  else if (z.k === 'tile') ctx.rect(x - z.h, y - z.h, 2 * z.h, 2 * z.h);
   else if (z.k === 'arc') { ctx.moveTo(x, y); ctx.arc(x, y, z.r, z.a - z.half, z.a + z.half); ctx.closePath(); }
   else if (z.k === 'all') { ctx.rect(-20, -20, W + 40, H + 40); ctx.moveTo(z.hx - ox + z.hr, z.hy - oy); ctx.arc(z.hx - ox, z.hy - oy, z.hr, 0, 6.2832, true); }
 }
 function primeGround() {
   const L = Lord, P = L.pr, ox = camera.x - W / 2, oy = camera.y - H / 2, cx = L.cx - ox, cy = L.cy - oy; ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, PR.arena + 24, 0, 6.2832); ctx.clip(); ctx.lineJoin = 'round';
-  if (P.heavy) { const H0 = P.heavy, k = Math.min(1, H0.t / H0.warn), x = H0.x - ox, y = H0.y - oy, r = PR.weight.r; ctx.beginPath(); ctx.rect(-20, -20, W + 40, H + 40); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832, true); ctx.fillStyle = 'rgba(24,22,30,' + 0.5 * k + ')'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = 'rgba(255,246,214,' + 0.3 * k + ')'; ctx.fill(); ctx.strokeStyle = 'rgba(255,240,190,' + k + ')'; ctx.lineWidth = 5; ctx.stroke(); }
+  if (P.heavy) { const H0 = P.heavy, k = Math.min(1, H0.t / H0.warn), x = H0.x - ox, y = H0.y - oy, r = PR.weight.r; ctx.beginPath(); ctx.rect(-20, -20, W + 40, H + 40); ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832, true); ctx.fillStyle = 'rgba(24,22,30,' + 0.5 * k + ')'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fillStyle = 'rgba(214,234,255,' + 0.3 * k + ')'; ctx.fill(); ctx.strokeStyle = 'rgba(226,241,255,' + k + ')'; ctx.lineWidth = 5; ctx.stroke(); primeLight(x, y, r, k); }
   P.zones.forEach(function(z){
     const k = Math.min(1, z.t / z.warn), on = z.t >= z.warn, x = z.x - ox, y = z.y - oy;
     if (z.k === 'hands') {
@@ -26207,8 +26297,9 @@ function primeGround() {
     primePath(z, ox, oy);
     if (on) { ctx.fillStyle = z.gone ? '#0a090b' : z.cut ? '#fffaf0' : z.tide ? '#3a1220' : z.k === 'arc' ? '#fff2cc' : '#1c1416'; ctx.fill(); ctx.strokeStyle = '#d6202c'; ctx.lineWidth = 4; ctx.stroke(); }
     else { ctx.fillStyle = 'rgba(12,8,10,' + (0.2 + 0.42 * k) + ')'; ctx.fill(); ctx.strokeStyle = 'rgba(224,32,44,' + (0.65 + 0.35 * k) + ')'; ctx.lineWidth = z.cut ? 2.5 : 3.5; ctx.stroke(); }
+    if (z.wide) { ctx.setLineDash([12, 9]); ctx.strokeStyle = 'rgba(255,170,176,0.9)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
     if (z.k === 'disc' && !on) { ctx.beginPath(); ctx.arc(x, y, z.r * k, 0, 6.2832); ctx.stroke(); }
-    if (z.k === 'all') { ctx.beginPath(); ctx.arc(z.hx - ox, z.hy - oy, z.hr, 0, 6.2832); ctx.strokeStyle = '#f0cf7a'; ctx.lineWidth = 4; ctx.stroke(); }
+    if (z.k === 'all') { ctx.beginPath(); ctx.arc(z.hx - ox, z.hy - oy, z.hr, 0, 6.2832); ctx.strokeStyle = '#e2f1ff'; ctx.lineWidth = 4; ctx.stroke(); primeLight(z.hx - ox, z.hy - oy, z.hr, k); }
     if (z.C) z.C.forEach(function(c, i){ primeCrown(c.x - ox, c.y - oy, 25, c.whole ? 0 : 0.4 * (i % 2 ? 1 : -1), c.whole); });
   });
   ctx.restore();
@@ -26344,9 +26435,49 @@ function primeFigure(P, t, face) {
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= fire; primePut(glow(cr));
   ctx.restore();
 }
+function primeHusk(h) {                             // eine verlassene Rüstung bleibt stehen: leer, ohne Glut und Schwert
+  ctx.save(); ctx.translate(h.x - camera.x + W / 2, h.y - camera.y + H / 2 - 14); ctx.scale(76, 76); ctx.globalAlpha = 0.5; ctx.scale(h.face, 1);
+  if (primeArt) primePut(primeArt['body' + h.r]); else primePut(primePic('armor' + (h.r < 2 ? 0 : 2), 200, 300, 100, 175, function(g){ primeArmor(g, h.r < 2 ? 0 : 2); }));
+  ctx.restore();
+}
 function primeDraw() {
-  const L = Lord, P = L.pr; if (P.gone || (P.won && L.t > 0.25)) return; const x = L.x - camera.x + W / 2, y = L.y - camera.y + H / 2;
-  ctx.save(); ctx.fillStyle = 'rgba(20,18,20,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 74, 70, 15, 0, 0, 6.2832); ctx.fill(); ctx.translate(x + (L.hurt > 0 ? Math.sin(L.at * 90) * 1.5 : 0), y - 14 + 1.5 * Math.sin(P.step / 46 * 3.1416)); ctx.scale(76, 76); ctx.lineJoin = 'round'; primeFigure(P, L.at, player.x < L.x ? -1 : 1); ctx.restore();
+  const L = Lord, P = L.pr; P.husks.forEach(primeHusk); const u = P.won ? Math.max(0, (L.t - 0.35) / 1.5) : 0; if (P.gone || u >= 1) return; const x = L.x - camera.x + W / 2, y = L.y - camera.y + H / 2;
+  ctx.save(); ctx.fillStyle = 'rgba(20,18,20,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 74, 70, 15, 0, 0, 6.2832); ctx.fill(); ctx.translate(x + (L.hurt > 0 ? Math.sin(L.at * 90) * 1.5 : 0), y - 14 + 1.5 * Math.sin(P.step / 46 * 3.1416)); ctx.scale(76, 76); ctx.lineJoin = 'round';
+  if (u > 0) { ctx.save(); ctx.beginPath(); ctx.rect(-3, -2.5 + u * 3.8, 6, 5); ctx.clip(); }      // er zerfällt von oben
+  primeFigure(P, L.at, player.x < L.x ? -1 : 1);
+  if (u > 0) { ctx.restore(); for (let i = 0; i < 70; i++) { const at = bhash(i * 1.9), q = u - at * 0.8; if (q < 0) continue; ctx.globalAlpha = Math.max(0, 1 - q * 1.6); ctx.fillStyle = i % 4 ? '#77716b' : '#ffd9a0'; ctx.fillRect((bhash(i * 3.7) - 0.5) * 1.1 + q * (bhash(i * 5.3) - 0.3), -2 + at * 3 - q * 1.1, 0.05, 0.05); } }
+  ctx.restore();
+}
+function primeBlade(x, y, a, s) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.scale(s, s); primePoly([[-16, 0], [-8, -4], [18, 0], [-8, 4]], '#ffffff', '#7fc4ff', 2); ctx.restore(); }
+function primeMallet(x, y, u) {                     // der Hammer fällt (u 0..1), dann ein Ring aus Licht
+  const fall = Math.min(1, u); ctx.save(); ctx.translate(x, y - 40 - 230 * (1 - fall * fall)); ctx.rotate(-0.9 * (1 - fall));
+  primePoly([[-7, -90], [7, -90], [7, 0], [-7, 0]], '#bfe4ff'); primePoly([[-46, -20], [46, -20], [52, 0], [46, 20], [-46, 20], [-52, 0]], '#eef8ff', '#7fc4ff', 5); ctx.restore();
+  if (u > 1) { ctx.strokeStyle = 'rgba(190,230,255,' + Math.max(0, 1 - (u - 1) * 1.4) + ')'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y - 30, 40 + (u - 1) * 120, 0, 6.2832); ctx.stroke(); }
+}
+function primeWeapons(ox, oy) {                     // die Mana-Waffen, hellblau und weiss
+  const L = Lord, P = L.pr, p = player, W = P.mana, px = p.x - ox, py = p.y - oy;
+  if (L.st === 'out') { if (P.won) primeMallet(L.x - ox, L.y - oy, L.t / 0.35); else for (let i = 0; i < 4; i++) if (L.t < 0.25 + i * 0.2) primeBlade(px + Math.cos(i * 1.5708) * 58, py + Math.sin(i * 1.5708) * 58, i * 1.5708 + 1.5708, 1); return; }
+  if (W.on && W.mode === 'blades') for (let i = 0; i < 4; i++) { const a = L.at * 6 + i * 1.5708, r = 82; primeBlade(px + Math.cos(a) * r, py + Math.sin(a) * r, a + 1.5708, 1.25); }
+  W.fx.forEach(function(f){
+    if (f.k === 'spear') { const u = Math.min(1, f.t / f.d), e = u * u, x = f.x + (L.x - f.x) * e - ox, y = f.y + (L.y - 30 - f.y) * e - oy; primeBlade(x, y, Math.atan2(L.y - 30 - f.y, L.x - f.x), 1.5); }
+    else if (f.k === 'chain') { ctx.globalAlpha = Math.max(0, 1 - f.t / 0.22); ctx.lineJoin = 'round'; ctx.beginPath(); f.P.forEach(function(q, i){ if (!i) { ctx.moveTo(q[0] - ox, q[1] - oy); return; } const o = f.P[i - 1], mx = (o[0] + q[0]) / 2 - ox + (bhash(i + Math.floor(L.at * 30)) - 0.5) * 50, my = (o[1] + q[1]) / 2 - oy + (bhash(i * 7 + Math.floor(L.at * 30)) - 0.5) * 50; ctx.lineTo(mx, my); ctx.lineTo(q[0] - ox, q[1] - oy); }); ctx.strokeStyle = '#7fc4ff'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; }
+    else primeMallet(L.x - ox, L.y - oy, f.t / f.d);
+  });
+}
+function primeScreen() {                            // Bildschirm-Pixel: das dunkle Implantat am Rand, darüber die fremden Gesetze
+  const L = Lord, P = L.pr, I = P.imp, x = SW - 36, y = Math.round(SH * 0.48), R = 21, dead = L.st === 'out' && !P.won ? Math.max(0, 1 - (L.t - 0.9) * 2) : 1; if (!dead) return;
+  ctx.save(); ctx.globalAlpha = dead; ctx.lineCap = 'round'; ctx.fillStyle = 'rgba(6,10,24,0.75)'; ctx.beginPath(); ctx.arc(x, y, R + 6, 0, 6.2832); ctx.fill();
+  const lit = I.t > 0 || (P.won && L.st === 'out'); ctx.strokeStyle = lit ? '#9fd8ff' : '#1f3666'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.stroke();
+  if (I.fill > 0) { ctx.strokeStyle = '#5fb4ff'; ctx.beginPath(); ctx.arc(x, y, R, -1.5708, -1.5708 + 6.2832 * I.fill); ctx.stroke(); }
+  else if (I.cd > 0 && !lit) { ctx.strokeStyle = '#34558f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, R - 7, -1.5708, -1.5708 + 6.2832 * (1 - I.cd / PR.imp.cd)); ctx.stroke(); }
+  if (!(P.won && L.st === 'out')) { ctx.strokeStyle = 'rgba(2,4,10,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 24, y - 9); ctx.lineTo(x - 13, y - 6); ctx.lineTo(x - 15, y + 2); ctx.moveTo(x + 9, y + 24); ctx.lineTo(x + 8, y + 14); ctx.lineTo(x + 16, y + 10); ctx.stroke(); }      // gesprungen
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; const say = function(s, ty, col, px){ ctx.font = '800 ' + px + 'px Nunito, sans-serif'; ctx.strokeStyle = 'rgba(6,6,10,0.9)'; ctx.lineWidth = 4; ctx.strokeText(s, SW - 12, ty); ctx.fillStyle = col; ctx.fillText(s, SW - 12, ty); };
+  if (I.t > 0) say(PR_ROWS[I.row], y + R + 20, '#bfe4ff', 15);
+  let n = 0; P.laws.forEach(function(s){
+    if (!s.k) return; const ty = y - R - 22 - 22 * n++, u = s.t / PR.law.warn; say(tr(PR_LAWS[s.k]), ty, u < 1 ? '#ffffff' : '#ffb9bd', 14);
+    if (u < 1) { const sx = SW * u, g = ctx.createLinearGradient(sx - 90, 0, sx, 0); g.addColorStop(0, 'rgba(214,32,44,0)'); g.addColorStop(1, 'rgba(214,32,44,0.22)'); ctx.fillStyle = g; ctx.fillRect(sx - 90, 0, 90, SH); ctx.fillStyle = 'rgba(255,190,194,0.7)'; ctx.fillRect(sx - 2, 0, 2, SH); }      // die Kante des Tuchs zieht herein
+  });
+  ctx.restore();
 }
 function primeAbove() {                             // über dem Blobi: die weggeworfenen Lords, das Weiss am Anfang
   const L = Lord, P = L.pr, ox = camera.x - W / 2, oy = camera.y - H / 2;
@@ -26355,6 +26486,7 @@ function primeAbove() {                             // über dem Blobi: die wegg
     ctx.save(); ctx.globalAlpha = 0.92 * a; ctx.translate(q.x - ox, q.y - oy - z); ctx.scale(r / f, r * f); ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(-1, 0.5); ctx.bezierCurveTo(-1.1, -0.5, -0.5, -0.95, 0, -0.95); ctx.bezierCurveTo(0.5, -0.95, 1.1, -0.5, 1, 0.5); ctx.bezierCurveTo(0.6, 0.78, -0.6, 0.78, -1, 0.5); ctx.fillStyle = ['#2a1319', '#1c1826', '#251a12', '#14201f'][q.v % 4]; ctx.fill(); ctx.strokeStyle = 'rgba(190,110,120,0.55)'; ctx.lineWidth = 0.03; ctx.stroke(); ctx.restore();
   });
+  primeWeapons(ox, oy);
   if (P.white > 0) { ctx.fillStyle = 'rgba(236,233,226,' + P.white + ')'; ctx.fillRect(0, 0, W, H); }
 }
 function primeFallDraw() {                          // Bildschirm-Pixel: die Karte gleitet herein, bleibt stehen und berichtigt sich
@@ -26441,6 +26573,7 @@ function lordCard() {                                              // die Überl
   setHudVisible(false); showScreen('screen-lord');
 }
 function lordCardFill(s, old) {
+  const sc = document.getElementById('screen-lord'); if (sc && sc.classList) sc.classList.toggle('won', !!(Lord.pr && Lord.pr.won));      // der Sieg gegen Prime ist blau, nicht golden
   const L = Lord, fresh = s > old, mmss = function(v){ return Math.floor(v / 60) + ':' + String(v % 60).padStart(2, '0'); }, set = function(id, v){ const n = document.getElementById(id); if (n) n.textContent = v; };
   set('lord-title', tr(L.pr ? (L.pr.won ? 'Du hast Lord Blobfisch Prime besiegt!' : 'Lord Blobfisch besiegt. Gegen Prime überlebt:') : L.st === 'fall' ? 'Du hast Lord Blobfisch besiegt.' : 'Du hast Lord Blobfisch überlebt …'));
   set('lord-time', mmss(L.pr ? Math.floor(L.pr.T) : s)); set('lord-best', mmss(Math.max(s, old))); set('lord-phase', String(L.n + 1)); set('lord-who', charName(selectedCharacterId).replace('-Blobi', '')); set('lord-why', L.proof && !L.pr && L.st !== 'fall' ? tr(L.proof.text) + (L.proof.v ? '\n' + lordProofLine(L.proof) : '') : '');
@@ -28333,6 +28466,7 @@ function drawLordText() {                                           // Bildschir
   if (L.st === 'lie') drawLordLie(L);
   if (L.st === 'fall') primeFallDraw();
   if (L.pr && L.pr.wait > 0) primeName();
+  if (L.pr && (L.st === 'fight' || L.st === 'out')) primeScreen();
   if (L.scare > 0) drawLordScare(L);
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (L.hold) {
@@ -28371,7 +28505,7 @@ function lordHud() {
 }
 function lordPicture(cv, lit) {                                        // Bild auf der Karte: der Lord, davor ganz klein dein Blobi
   if (!cv) return; const w = 440, h = 250; cv.width = w * 2; cv.height = h * 2;
-  if (Lord.pr) { const real = ctx; try { ctx = cv.getContext('2d'); ctx.fillStyle = '#77736f'; ctx.fillRect(0, 0, w * 2, h * 2); bkHalo(ctx, w, h * 0.8, h * 1.1, '225,214,196', 0.6); ctx.save(); ctx.translate(w, h * 1.64); ctx.scale(h * 0.66, h * 0.66); ctx.lineJoin = 'round'; if (Lord.pr.won) primeCrown(0, -0.9, 0.5, 0.2, false); else primeFigure(Lord.pr, 1.3, 1); ctx.restore(); drawPlayerSprite(w * 0.5, h * 1.72, 27, { wobble: 0, angle: 0, glow: 26 }); } finally { ctx = real; } return; }      // Platzhalter bis P6
+  if (Lord.pr) { const real = ctx; try { ctx = cv.getContext('2d'); ctx.fillStyle = Lord.pr.won ? '#3d5874' : '#77736f'; ctx.fillRect(0, 0, w * 2, h * 2); bkHalo(ctx, w, h * 0.8, h * 1.1, Lord.pr.won ? '190,226,255' : '225,214,196', 0.6); ctx.save(); ctx.translate(w, h * 1.64); ctx.scale(h * 0.66, h * 0.66); ctx.lineJoin = 'round'; if (Lord.pr.won) primeCrown(0, -0.9, 0.5, 0.2, false); else primeFigure(Lord.pr, 1.3, 1); ctx.restore(); drawPlayerSprite(w * 0.5, h * 1.72, 27, { wobble: 0, angle: 0, glow: 26 }); } finally { ctx = real; } return; }      // Platzhalter bis P6
   const g = cv.getContext('2d'), keep = [ctx, Lord.at, Lord.lid, Lord.oneEye, Lord.md, Lord.sq, Lord.sag, Lord.look, Lord.fl, Lord.hp, Lord.sub, Lord.vis, Lord.lit]; let q = g.createRadialGradient(w, h * 0.7, 20, w, h, w * 1.1); q.addColorStop(0, '#1b6078'); q.addColorStop(0.5, '#08263a'); q.addColorStop(1, '#01050c'); g.fillStyle = q; g.fillRect(0, 0, w * 2, h * 2);
   try {
     ctx = g; Lord.at = 1.3; Lord.lid = 0.24; Lord.oneEye = false; Lord.md = 0.8; Lord.sq = Lord.sag = Lord.sub = 0; Lord.fl = 1; Lord.look = { x: 0, y: 0.9 }; Lord.hp = Lord.maxHp; Lord.hurt = 0; Lord.flash = 0; Lord.vis = 1; Lord.lit = lit === undefined ? 1 : lit;
