@@ -26400,34 +26400,33 @@ function primeGlow(g, cr) {                         // Glut hinter dem Visier un
     chest: function(){ if (cr > 0) crack(-22, -56, 0.9, 11, 11); if (cr > 1) { crack(25, -60, 2.2, 10, 23); crack(4, -20, 0.4, 5, 31); } }, arm: function(sd){ if (cr > (sd === 24 ? 0 : 1)) crack(-52, -12, 1.5, 6, sd); }, leg: function(sd){ if (cr > (sd === 2 ? 0 : 1)) crack(-22, 48, 1.4, 8, sd + 40); } });
 }
 // Das gemalte Bild (web/lord/prime_*.webp, gebaut von lite/tools/prime_paint/paint.js): geladen ab Phase 4 des Lords. Fehlt es (heruntergeladene Kopie), bleibt der Ritter oben.
-const PRIME_ART = { v: '2', at: { body0: [250, 372, 130, 246], body1: [250, 372, 130, 246], body2: [250, 372, 130, 246], fire0: [250, 372, 130, 246], fire1: [250, 372, 130, 246], fire2: [250, 372, 130, 246], sword: [80, 200, 40, 42], hand: [40, 60, -48, 92], blade: [30, 100, 15, 24] }, kaz: [190, 310, 95, 180], grip: [0.68, -0.568] };
+const PRIME_ART = { v: '3', at: { body0: [250, 372, 130, 246], body1: [250, 372, 130, 246], body2: [250, 372, 130, 246], fire0: [250, 372, 130, 246], fire1: [250, 372, 130, 246], fire2: [250, 372, 130, 246], sword: [80, 200, 40, 42], hand: [40, 60, -48, 92], blade: [30, 100, 15, 24] }, kaz: [150, 256, 72, 130], grip: [0.68, -0.568] };
 let primeArt = null, primeArtAsk = false, kazArt = null;
 function primeArtLoad() {
   if (primeArtAsk) return; primeArtAsk = true; const got = {}, names = Object.keys(PRIME_ART.at); let left = names.length;
   names.forEach(function(n){ const i = new Image(), q = PRIME_ART.at[n]; i.onload = function(){ const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); got[n] = primeMips(c, q[0], q[1], q[2], q[3]); if (!--left) primeArt = got; }; i.onerror = function(){ console.warn('Prime-Bild fehlt: ' + n); }; i.src = 'lord/prime_' + n + '.webp?' + PRIME_ART.v; });
-  const kz = {}, kn = ['front', 'back', 'legf', 'legb', 'tailf', 'tailb', 'firefront', 'fireback'], b = PRIME_ART.kaz; let kl = kn.length; kn.forEach(function(n){ const i = new Image(); i.onload = function(){ const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); kz[n] = primeMips(c, b[0], b[1], b[2], b[3]); if (!--kl) kazArt = kz; }; i.onerror = function(){ console.warn('Kazuma-Bild fehlt: ' + n); }; i.src = 'lord/kazuma_' + n + '.webp?' + PRIME_ART.v; });
+  const kz = {}, kn = ['front', 'back', 'legf', 'legb'], b = PRIME_ART.kaz; let kl = kn.length; kn.forEach(function(n){ const i = new Image(); i.onload = function(){ const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); kz[n] = primeMips(c, b[0], b[1], b[2], b[3]); if (!--kl) kazArt = kz; }; i.onerror = function(){ console.warn('Kazuma-Bild fehlt: ' + n); }; i.src = 'lord/kazuma_' + n + '.webp?' + PRIME_ART.v; });
 }
-// Kazuma: ab Primes Auftritt die Spielfigur (Bilder: lite/tools/prime_paint/kazuma.js). Trefferkreis, Tempo und Leben bleiben die des gewählten Blobis; fehlt ein Bild, bleibt der Blobi zu sehen.
+// Kazuma: ab Primes Auftritt die Spielfigur, wie ihn sein Erfinder beschreibt: ein weisser Mensch, rote Haare, violette Augen, Anzug und Weste (Bilder: lite/tools/prime_paint/kazuma.js). Trefferkreis, Tempo und Leben bleiben die des gewählten Blobis; fehlt ein Bild, bleibt der Blobi zu sehen.
 function kazOn() { return !!(kazArt && Lord && Lord.pr); }
-function kazPose(q) {                                // q: w Schrittphase, go 0..1 läuft, back von hinten, face -1|1, lean, sway Schösse, fire Glut, breath. Sohlen bei y = 1.2, Hörner bis -1.72
-  const A = kazArt, leg = q.back ? A.legb : A.legf, s = Math.sin(q.w) * q.go, tail = function(){ ctx.save(); ctx.translate(0, -0.1); ctx.transform(1, 0, q.sway * q.face, 1 + 0.1 * q.go + 0.02 * Math.sin(q.w * 0.5), 0, 0); ctx.translate(0, 0.1); primePut(q.back ? A.tailb : A.tailf); ctx.restore(); };
-  ctx.save(); ctx.scale(q.face, 1); ctx.transform(1, 0, -q.lean * q.face, 1, 0.9 * q.lean * q.face, 0); if (!q.back) tail();
+function kazPose(q) {                                // q: w Schrittphase, go 0..1 läuft, back von hinten, face -1|1, lean, breath, eyes 0..1. Sohlen bei y = 1.2, Haar bei -1.24
+  const A = kazArt, leg = q.back ? A.legb : A.legf, s = Math.sin(q.w) * q.go;
+  ctx.save(); ctx.scale(q.face, 1); ctx.transform(1, 0, -q.lean * q.face, 1, 0.9 * q.lean * q.face, 0);
   [-1, 1].forEach(function(d){ const k = Math.max(0, d * s); ctx.save(); ctx.translate(d < 0 ? -0.01 : 0.01, 0.02); if (d > 0) ctx.scale(-1, 1); ctx.rotate((d < 0 ? 0.03 : 0.07) * (1 - q.go)); ctx.scale(1, 1 - 0.2 * k); primePut(leg); ctx.restore(); });      // das gehobene Bein ist verkürzt
-  if (q.back) tail();
   ctx.translate(0, -0.035 * Math.abs(Math.cos(q.w)) * q.go + q.breath); ctx.rotate(0.02 * s); primePut(q.back ? A.back : A.front);
-  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= q.fire; primePut(q.back ? A.fireback : A.firefront); ctx.restore();
+  if (!q.back && q.eyes) for (const x of [-0.04, 0.053]) bkHalo(ctx, x, -0.987, 0.05, '176,84,255', q.eyes); ctx.restore();
 }
 let kazCv = null;
 function kazWhole(q, a, white) {                     // blass (unverwundbar) oder weiss (Treffer): erst als ganzes Bild, sonst scheinen die Beine durch die Jacke
-  const T = ctx.getTransform(), k = Math.min(300, Math.hypot(T.a, T.b)), real = ctx, c = kazCv || (kazCv = document.createElement('canvas')), w = Math.ceil(2.4 * k), h = Math.ceil(3.3 * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  try { ctx = c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h); ctx.setTransform(k, 0, 0, k, 1.2 * k, 1.95 * k); kazPose(q); if (white > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(255,255,255,' + white + ')'; ctx.fillRect(0, 0, w, h); } } finally { ctx = real; }
-  ctx.save(); ctx.globalAlpha = a; ctx.drawImage(c, -1.2, -1.95, w / k, h / k); ctx.restore();
+  const T = ctx.getTransform(), k = Math.min(300, Math.hypot(T.a, T.b)), real = ctx, c = kazCv || (kazCv = document.createElement('canvas')), w = Math.ceil(2 * k), h = Math.ceil(2.8 * k); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  try { ctx = c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, w, h); ctx.setTransform(k, 0, 0, k, k, 1.45 * k); kazPose(q); if (white > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(255,255,255,' + white + ')'; ctx.fillRect(0, 0, w, h); } } finally { ctx = real; }
+  ctx.save(); ctx.globalAlpha = a; ctx.drawImage(c, -1, -1.45, w / k, h / k); ctx.restore();
 }
 function kazDraw(x, y, flash) {                      // x, y = Trefferkreis; der liegt sichtbar am Boden, die Füsse stehen darin
-  const p = player, P = Lord.pr, K = P.kaz || (P.kaz = { x: p.x, y: p.y, t: runTime, w: 0, go: 0, lean: 0, back: true, face: 1, hot: 0, sway: 0 }), dt = Math.min(0.1, Math.max(0, runTime - K.t)), k = 0.5, still = prefersReducedMotion;
+  const p = player, P = Lord.pr, K = P.kaz || (P.kaz = { x: p.x, y: p.y, t: runTime, w: 0, go: 0, lean: 0, back: true, face: 1, hot: 0 }), dt = Math.min(0.1, Math.max(0, runTime - K.t)), k = 0.52, still = prefersReducedMotion;
   const vx = dt ? (p.x - K.x) / dt : 0, vy = dt ? (p.y - K.y) / dt : 0, v = Math.hypot(vx, vy); K.t = runTime; K.x = p.x; K.y = p.y;
   if (dt) {
-    const e = 1 - Math.exp(-dt * 12), run = v > 25 && v < 1500; K.go += ((run ? 1 : 0) - K.go) * e; K.lean += ((run && !still ? Math.max(-0.16, Math.min(0.16, vx / 1500)) : 0) - K.lean) * e; K.sway += ((still ? 0 : 0.05 * Math.sin(runTime * 1.7) - (run ? Math.max(-0.4, Math.min(0.4, vx / 550)) * K.face : 0)) - K.sway) * (1 - Math.exp(-dt * 6)); if (run) K.w += dt * (6 + v * 0.028);
+    const e = 1 - Math.exp(-dt * 12), run = v > 25 && v < 1500; K.go += ((run ? 1 : 0) - K.go) * e; K.lean += ((run && !still ? Math.max(-0.16, Math.min(0.16, vx / 1500)) : 0) - K.lean) * e; if (run) K.w += dt * (6 + v * 0.028);
     if (Math.abs(Lord.y - p.y) > 26) K.back = Lord.y < p.y; if (Math.abs(Lord.x - p.x) > 20) K.face = Lord.x < p.x ? -1 : 1;      // er lässt Prime nicht aus den Augen
     K.hot += ((P.mana.on || P.imp.t > 0 ? 1 : P.imp.fill > 0 ? 0.5 : 0) - K.hot) * e;
   }
@@ -26436,11 +26435,11 @@ function kazDraw(x, y, flash) {                      // x, y = Trefferkreis; der
   ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(40,96,214,' + (0.5 + 0.4 * K.hot) + ')'; ctx.beginPath(); ctx.arc(0, 0, p.r, 0, 6.2832); ctx.stroke();      // so gross ist er für jeden Treffer
   if (P.imp.t > 0 || P.imp.fill > 0) kazCircle(P.imp.t > 0 ? 1 : P.imp.fill, still ? 0 : runTime);
   ctx.translate(0, p.r * 0.5 - 1.2 * k * 100); ctx.scale(k * 100, k * 100); if (down) { ctx.translate(0, 1.2); ctx.scale(1, 1 - 0.16 * down); ctx.rotate(0.12 * down * K.face); ctx.translate(0, -1.2); }
-  const q = { back: K.back, face: K.face, w: K.w, go: K.go, lean: K.lean, sway: K.sway, fire: (0.6 + 0.4 * K.hot) * (1 - 0.75 * down) * (still ? 1 : 0.88 + 0.12 * Math.sin(runTime * 3.3)), breath: still ? 0 : 0.008 * Math.sin(runTime * 2) }; bkHalo(ctx, 0, -0.1, 1.7, '110,160,255', 0.34);
-  ctx.save(); ctx.translate(0, -1.02); ctx.scale(0.0085, 0.0085); ctx.globalAlpha = base * (0.3 + 0.7 * K.hot) * (1 - down); kazCircle(1, still ? 0 : runTime * (0.3 + 0.7 * K.hot)); ctx.restore();      // sein Menü hinter dem Kopf: gestört nur ein matter Rest
-  if (!still) for (let i = 0; i < 9; i++) { const u = (runTime * 0.42 + bhash(i * 2.7)) % 1, d = i & 1 ? 1 : -1; ctx.save(); ctx.translate(d * (0.12 + 0.38 * bhash(i * 5.1)) + 0.08 * Math.sin(runTime * 2 + i * 2) - K.sway * u * K.face, 0.95 - 1.6 * u); ctx.scale(0.42, 1.5); bkHalo(ctx, 0, 0, 0.3 * (0.5 + u), i % 3 ? '18,26,70' : '60,110,235', 0.6 * Math.sin(u * 3.1416) * (1 - down)); ctx.restore(); }      // Schatten steigen von ihm auf
+  const q = { back: K.back, face: K.face, w: K.w, go: K.go, lean: K.lean, eyes: (0.55 + 0.45 * K.hot) * (1 - down), breath: still ? 0 : 0.008 * Math.sin(runTime * 2) }; bkHalo(ctx, 0, -0.1, 1.7, '110,160,255', 0.34);
+  ctx.save(); ctx.translate(0, -0.98); ctx.scale(0.0072, 0.0072); ctx.globalAlpha = base * (0.3 + 0.7 * K.hot) * (1 - down); kazCircle(1, still ? 0 : runTime * (0.3 + 0.7 * K.hot)); ctx.restore();      // sein Menü hinter dem Kopf: gestört nur ein matter Rest
+  if (!still) for (let i = 0; i < 9; i++) { const u = (runTime * 0.42 + bhash(i * 2.7)) % 1, d = i & 1 ? 1 : -1; ctx.save(); ctx.translate(d * (0.12 + 0.38 * bhash(i * 5.1)) + 0.08 * Math.sin(runTime * 2 + i * 2) - K.lean * 2 * u, 0.95 - 1.6 * u); ctx.scale(0.42, 1.5); bkHalo(ctx, 0, 0, 0.3 * (0.5 + u), i % 3 ? '18,26,70' : '60,110,235', 0.6 * Math.sin(u * 3.1416) * (1 - down)); ctx.restore(); }      // Schatten steigen von ihm auf
   if (flash > 0 || base < 1) kazWhole(q, base, Math.min(1, flash * 4)); else kazPose(q);
-  if (K.hot > 0.03) { const f = still ? 1 : 0.85 + 0.15 * Math.sin(runTime * 13); bkHalo(ctx, 0.6 * K.face, 0.14, 0.4 * f, '120,196,255', 0.8 * K.hot); bkHalo(ctx, 0.6 * K.face, 0.14, 0.14, '236,248,255', 0.9 * K.hot); }      // Mana in der offenen Hand
+  if (K.hot > 0.03) { const f = still ? 1 : 0.85 + 0.15 * Math.sin(runTime * 13); bkHalo(ctx, 0.57 * K.face, 0.14, 0.4 * f, '120,196,255', 0.8 * K.hot); bkHalo(ctx, 0.57 * K.face, 0.14, 0.14, '236,248,255', 0.9 * K.hot); }      // Mana in der offenen Hand
   ctx.restore();
 }
 function kazCircle(u, t) {                           // sein Menü: dunkelblauer Kreis am Boden, die Zeilen laufen auf den Ringen. Eigene Zeichnung
@@ -28547,7 +28546,7 @@ function lordHud() {
 }
 function lordPicture(cv, lit) {                                        // Bild auf der Karte: der Lord, davor ganz klein dein Blobi
   if (!cv) return; const w = 440, h = 250; cv.width = w * 2; cv.height = h * 2;
-  if (Lord.pr) { const real = ctx; try { ctx = cv.getContext('2d'); ctx.fillStyle = Lord.pr.won ? '#3d5874' : '#77736f'; ctx.fillRect(0, 0, w * 2, h * 2); bkHalo(ctx, w, h * 0.8, h * 1.1, Lord.pr.won ? '190,226,255' : '225,214,196', 0.6); ctx.save(); ctx.translate(w, h * 1.64); ctx.scale(h * 0.66, h * 0.66); ctx.lineJoin = 'round'; if (Lord.pr.won) primeCrown(0, -0.9, 0.5, 0.2, false); else primeFigure(Lord.pr, 1.3, 1); ctx.restore(); if (kazArt) { ctx.save(); ctx.translate(w * 0.5, h * 1.42); ctx.scale(h * 0.44, h * 0.44); kazPose({ back: false, face: 1, w: 0, go: 0, lean: 0, breath: 0, sway: 0, fire: 1 }); ctx.restore(); } else drawPlayerSprite(w * 0.5, h * 1.72, 27, { wobble: 0, angle: 0, glow: 26 }); } finally { ctx = real; } return; }      // Platzhalter bis P6
+  if (Lord.pr) { const real = ctx; try { ctx = cv.getContext('2d'); ctx.fillStyle = Lord.pr.won ? '#3d5874' : '#77736f'; ctx.fillRect(0, 0, w * 2, h * 2); bkHalo(ctx, w, h * 0.8, h * 1.1, Lord.pr.won ? '190,226,255' : '225,214,196', 0.6); ctx.save(); ctx.translate(w, h * 1.64); ctx.scale(h * 0.66, h * 0.66); ctx.lineJoin = 'round'; if (Lord.pr.won) primeCrown(0, -0.9, 0.5, 0.2, false); else primeFigure(Lord.pr, 1.3, 1); ctx.restore(); if (kazArt) { ctx.save(); ctx.translate(w * 0.5, h * 1.42); ctx.scale(h * 0.46, h * 0.46); kazPose({ back: false, face: 1, w: 0, go: 0, lean: 0, breath: 0, eyes: 0.5 }); ctx.restore(); } else drawPlayerSprite(w * 0.5, h * 1.72, 27, { wobble: 0, angle: 0, glow: 26 }); } finally { ctx = real; } return; }      // Platzhalter bis P6
   const g = cv.getContext('2d'), keep = [ctx, Lord.at, Lord.lid, Lord.oneEye, Lord.md, Lord.sq, Lord.sag, Lord.look, Lord.fl, Lord.hp, Lord.sub, Lord.vis, Lord.lit]; let q = g.createRadialGradient(w, h * 0.7, 20, w, h, w * 1.1); q.addColorStop(0, '#1b6078'); q.addColorStop(0.5, '#08263a'); q.addColorStop(1, '#01050c'); g.fillStyle = q; g.fillRect(0, 0, w * 2, h * 2);
   try {
     ctx = g; Lord.at = 1.3; Lord.lid = 0.24; Lord.oneEye = false; Lord.md = 0.8; Lord.sq = Lord.sag = Lord.sub = 0; Lord.fl = 1; Lord.look = { x: 0, y: 0.9 }; Lord.hp = Lord.maxHp; Lord.hurt = 0; Lord.flash = 0; Lord.vis = 1; Lord.lit = lit === undefined ? 1 : lit;
