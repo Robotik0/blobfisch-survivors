@@ -26400,7 +26400,7 @@ function primeGlow(g, cr) {                         // Glut hinter dem Visier un
     chest: function(){ if (cr > 0) crack(-22, -56, 0.9, 11, 11); if (cr > 1) { crack(25, -60, 2.2, 10, 23); crack(4, -20, 0.4, 5, 31); } }, arm: function(sd){ if (cr > (sd === 24 ? 0 : 1)) crack(-52, -12, 1.5, 6, sd); }, leg: function(sd){ if (cr > (sd === 2 ? 0 : 1)) crack(-22, 48, 1.4, 8, sd + 40); } });
 }
 // Das gemalte Bild (web/lord/prime_*.webp, gebaut von lite/tools/prime_paint/paint.js): geladen ab Phase 4 des Lords. Fehlt es (heruntergeladene Kopie), bleibt der Ritter oben.
-const PRIME_ART = { v: '4', at: { body0: [250, 372, 130, 246], body1: [250, 372, 130, 246], body2: [250, 372, 130, 246], fire0: [250, 372, 130, 246], fire1: [250, 372, 130, 246], fire2: [250, 372, 130, 246], sword: [80, 200, 40, 42], hand: [40, 60, -48, 92], blade: [30, 100, 15, 24] }, kaz: [190, 310, 95, 180], grip: [0.68, -0.568] };
+const PRIME_ART = { v: '5', at: { body0: [250, 372, 130, 246], body1: [250, 372, 130, 246], body2: [250, 372, 130, 246], fire0: [250, 372, 130, 246], fire1: [250, 372, 130, 246], fire2: [250, 372, 130, 246], sword: [80, 200, 40, 42], hand: [40, 60, -48, 92], blade: [30, 100, 15, 24] }, kaz: [190, 310, 95, 180], grip: [0.68, -0.568] };
 let primeArt = null, primeArtAsk = false, kazArt = null;
 function primeArtLoad() {
   if (primeArtAsk) return; primeArtAsk = true; const got = {}, names = Object.keys(PRIME_ART.at); let left = names.length;
