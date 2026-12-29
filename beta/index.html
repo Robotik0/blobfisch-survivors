@@ -25485,7 +25485,7 @@ function lordSuitAt(i) {                            // Lage eines Teils neben se
 }
 function lordClear() { const L = Lord; L.lanes = []; L.waves = []; L.shots = []; L.marks = []; L.beams = []; L.guards = []; L.salvo = null; L.rips = []; L.hulks = []; L.tiles = []; L.walls = []; L.pings = []; L.nightTo = 0; L.towers = []; L.ninja = null; L.blobi = null; L.plays = []; L.side = { mv: null, gap: 2, i: L.side.i }; L.legs = []; enemies = [L.en]; }
 function lordStart(n) {                             // die nächste Phase beginnt: ab Phase 2 im Exoskelett (beim ersten Mal steigt es aus dem Wasser), ab Phase 3 als der Dunkle
-  if (n >= 4) { primeStart(); return; }
+  if (n >= 3) primeArtLoad(); if (n >= 4) { primeStart(); return; }
   const L = Lord; L.n = n; L.t = 0; L.gap = 0.8; L.openTo = 0; L.flare = 0;
   if (n >= 1 && !L.suit && !(LBX && LBX.enter === false && !LBX.suit)) { L.st = 'suit'; L.en.untouch = true; L.mood = 1; lordSfx('rise'); return; }
   L.suit = n >= 1; L.pow = L.suit ? 1 : 0;
@@ -26213,25 +26213,140 @@ function primeGround() {
   });
   ctx.restore();
 }
-function primeFigure(P, t, face) {                  // Platzhalter bis P3: ein hoher schwarzer Umriss, nur die Fugen brennen. Kein Gesicht. Einheiten: Füsse bei 1, Helmspitze bei -1.5
-  const cr = P.r + (P.flash > 0 ? 1 : 0), dk = '#0d0b0e', pl = '#1f1a1c', S = function(Q, f){ primePoly(Q, f, 'rgba(214,190,140,0.5)', 0.014); }, M = function(Q, f){ S(Q, f); S(Q.map(function(q){ return [-q[0], q[1]]; }), f); }, fire = 0.75 + 0.25 * Math.sin(t * 3.1);
-  bkHalo(ctx, 0, -0.7, 1.25 + 0.3 * cr, '255,176,84', 0.3 + 0.14 * cr);
-  for (let i = 0; i < 9; i++) { const a = -1.5708 + (i - 4) * 0.42; if (P.r === 2 && i % 3 === 1) continue; const k = 0.62 + 0.05 * Math.sin(t * 0.9 + i * 1.7), l = i % 2 ? 0.5 : 0.82; ctx.save(); ctx.translate(Math.cos(a) * k, -0.8 + Math.sin(a) * k); ctx.rotate(a); S([[0, -0.03], [l * 0.8, -0.022], [l, 0], [l * 0.8, 0.022], [0, 0.03]], '#cdb88a'); ctx.restore(); }      // schwebende Klingen
-  const w = 0.05 * Math.sin(t * 1.1), w2 = 0.05 * Math.sin(t * 1.1 + 1.4);
-  primePoly([[-0.34, -0.78], [0.34, -0.78], [0.52, -0.1], [0.74 + w, 0.78], [0.6 + w, 1.12], [0.5, 0.84], [0.34 + w2, 1.2], [0.2, 0.9], [0.04 + w, 1.16], [-0.12, 0.88], [-0.3 + w2, 1.2], [-0.44, 0.84], [-0.62 + w, 1.1], [-0.76 + w2, 0.74], [-0.52, -0.1]], '#130a0d');      // zerrissener Umhang
-  M([[0.05, 0.1], [0.25, 0.08], [0.23, 0.55], [0.26, 1], [0.08, 1], [0.1, 0.55]], pl);
-  S([[-0.4, -0.82], [0.4, -0.82], [0.34, -0.36], [0.2, 0.02], [0.26, 0.3], [0, 0.44], [-0.26, 0.3], [-0.2, 0.02], [-0.34, -0.36]], dk);
-  if (P.r < 2) M([[0.26, -0.92], [0.52, -1.04], [0.6, -0.84], [0.74, -0.88], [0.68, -0.62], [0.4, -0.58]], pl); else S([[0.26, -0.92], [0.52, -1.04], [0.6, -0.84], [0.74, -0.88], [0.68, -0.62], [0.4, -0.58]], pl);      // Kronenzacken in den Schultern
-  M([[0.44, -0.62], [0.62, -0.62], [0.58, -0.1], [0.62, 0.22], [0.52, 0.24], [0.46, -0.12]], dk);
-  ctx.save(); ctx.translate(0.58 * face, 0.22); ctx.rotate(face * (2.75 - 2.9 * Math.sin(Math.min(1, P.sw) * 3.1416))); S([[-0.025, 0.3], [0.025, 0.3], [0.025, -0.04], [-0.025, -0.04]], dk); S([[-0.2, -0.02], [0.2, -0.02], [0.14, -0.08], [-0.14, -0.08]], pl); S([[-0.055, -0.08], [0.055, -0.08], [0.045, -1.25], [0, -1.5], [-0.045, -1.25]], '#d8d2c4'); ctx.restore();      // das Schwert schleift am Boden, bis er zuschlägt
-  S([[-0.15, -0.84], [-0.19, -1.1], [-0.13, -1.32], [0, -1.5], [0.13, -1.32], [0.19, -1.1], [0.15, -0.84], [0, -0.74]], pl);
-  const L = [[[-0.14, -1.13], [-0.03, -1.09]], [[0.14, -1.13], [0.03, -1.09]], [[0, -0.74], [0, -0.42], [-0.07, -0.2], [0, 0.04]], [[-0.3, -0.7], [-0.16, -0.5]], [[0.3, -0.7], [0.16, -0.5]]];
-  if (cr) L.push([[-0.3, -0.44], [-0.12, -0.3], [-0.2, -0.06]], [[0.18, 0.2], [0.12, 0.5], [0.2, 0.86]]); if (cr > 1) L.push([[0.32, -0.42], [0.1, -0.24], [0.2, 0]], [[-0.18, 0.2], [-0.14, 0.55], [-0.2, 0.9]], [[0.06, -1.42], [-0.02, -1.26], [0.08, -1.16]]);
-  ctx.lineCap = 'round'; for (const q of [['rgba(255,120,30,' + 0.4 * fire + ')', 0.085], ['rgba(255,226,170,' + fire + ')', 0.026]]) { ctx.beginPath(); L.forEach(function(l){ l.forEach(function(v, i){ ctx[i ? 'lineTo' : 'moveTo'](v[0], v[1]); }); }); ctx.strokeStyle = q[0]; ctx.lineWidth = q[1]; ctx.stroke(); }
+// Prime als Ritter: verwitterte Platten, altes Gold, zerrissener Umhang. Einmal gemalt (je Runde ein Bild), im Kampf nur noch kopiert. Einheiten in den Pfaden: Hundertstel, Füsse bei 118, Helm bis -165
+const primePics = {};
+function primePic(name, w, h, ox, oy, paint) {
+  let e = primePics[name]; if (e) return e; const f = 2.4, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w * f; c.height = h * f; g.setTransform(f, 0, 0, f, ox * f, oy * f); g.lineCap = g.lineJoin = 'round'; paint(g);
+  return primePics[name] = primeMips(c, w, h, ox, oy);
+}
+function primeMips(c, w, h, ox, oy) {                // dazu halb und viertel so gross: im Kampf klar und billig
+  const m = [c]; for (let i = 0; i < 2; i++) { const o = m[i], q = document.createElement('canvas'); q.width = o.width >> 1; q.height = o.height >> 1; q.getContext('2d').drawImage(o, 0, 0, q.width, q.height); m.push(q); }
+  return { c: c, m: m, w: w / 100, h: h / 100, ox: ox / 100, oy: oy / 100 };
+}
+function primePut(e) { const T = ctx.getTransform(), k = e.c.width / e.w / Math.hypot(T.a, T.b); ctx.drawImage(e.m[k >= 3.4 ? 2 : k >= 1.7 ? 1 : 0], -e.ox, -e.oy, e.w, e.h); }
+function primeSteel(g, d, o) {                      // eine Platte: Licht von links oben, dunkle Kanten, Kratzer, Russ, Goldrand. o: b [x0, y0, x1, y1], gold, trim, dark, seed
+  const p = new Path2D(d), b = o.b, k = o.dark || 0, C = o.gold ? ['#b5965a', '#765a2d', '#423018', '#1c130a'] : ['#b4b0a6', '#6c6861', '#383533', '#141314'], q = g.createLinearGradient(b[0], b[1], b[2], b[3]); C.forEach(function(c, i){ q.addColorStop([0, 0.34, 0.72, 1][i], c); });
+  g.save(); g.shadowColor = 'rgba(0,0,0,0.8)'; g.shadowBlur = 14; g.shadowOffsetX = 3; g.shadowOffsetY = 6; g.fillStyle = q; g.fill(p); g.restore();
+  g.save(); g.clip(p); if (k) { g.fillStyle = 'rgba(8,6,8,' + k + ')'; g.fill(p); }
+  for (const l of [[13, 0.13], [8, 0.17], [4.5, 0.1]]) { g.strokeStyle = 'rgba(10,7,8,' + l[1] + ')'; g.lineWidth = l[0]; g.stroke(p); }
+  const w = b[2] - b[0], h = b[3] - b[1], R = function(i){ return bhash(i * 1.37 + (o.seed || 1) * 9.1); };
+  for (let i = 0; i < 16; i++) { const x = b[0] + w * R(i), y = b[1] + h * R(i + 40), r = 2 + 7 * R(i + 80); const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, i % 3 ? 'rgba(20,14,12,0.34)' : 'rgba(96,58,30,0.3)'); s.addColorStop(1, 'rgba(20,14,12,0)'); g.fillStyle = s; g.fillRect(x - r, y - r, 2 * r, 2 * r); }      // Russ und Rost
+  for (let i = 0; i < 11; i++) { const x = b[0] + w * R(i + 120), y = b[1] + h * R(i + 160), a = -0.9 + 1.1 * R(i + 200), l = 3 + 9 * R(i + 240); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.strokeStyle = i % 3 ? 'rgba(12,9,9,0.5)' : 'rgba(255,248,230,0.4)'; g.lineWidth = 0.45; g.stroke(); }      // Schrammen
+  if (o.trim) { g.strokeStyle = 'rgba(110,84,44,0.5)'; g.lineWidth = 2.4; g.stroke(p); g.strokeStyle = 'rgba(226,196,136,0.22)'; g.lineWidth = 0.7; g.stroke(p); }
+  g.save(); g.translate(1.1, 1.4); g.strokeStyle = 'rgba(255,250,235,0.16)'; g.lineWidth = 1.6; g.stroke(p); g.restore(); g.restore();
+}
+function primeInk(g, d, c, w) { g.strokeStyle = c; g.lineWidth = w; g.stroke(new Path2D(d)); }
+function primeCloth(g, d, b, n, seed, top, low) {   // schwerer Stoff: Falten als weiche dunkle und helle Bahnen
+  const p = new Path2D(d), q = g.createLinearGradient(0, b[1], 0, b[3]); q.addColorStop(0, top); q.addColorStop(1, low); g.fillStyle = q; g.fill(p); g.save(); g.clip(p);
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) / n + (bhash(i + seed) - 0.5) * 0.06, x0 = b[0] + (b[2] - b[0]) * (0.24 + 0.52 * u), x1 = b[0] + (b[2] - b[0]) * u, m = (bhash(i * 2.3 + seed) - 0.5) * 12; for (const l of [[9, 'rgba(0,0,0,0.2)', 0], [4, 'rgba(0,0,0,0.34)', 0], [2.4, 'rgba(190,120,96,0.13)', 4.2]]) { g.beginPath(); g.moveTo(x0 + l[2], b[1]); g.bezierCurveTo(x0 + l[2] + m, b[1] + (b[3] - b[1]) * 0.35, x1 + l[2] - m, b[1] + (b[3] - b[1]) * 0.7, x1 + l[2], b[3]); g.strokeStyle = l[1]; g.lineWidth = l[0]; g.stroke(); } }
+  g.strokeStyle = 'rgba(0,0,0,0.16)'; for (const l of [14, 8]) { g.lineWidth = l; g.stroke(p); } g.restore();
+}
+function primeFlip(g, f) { g.save(); g.scale(-1, 1); f(); g.restore(); }
+function primeJoint(g, x, y, a, sx, sy, f) { g.save(); g.translate(x, y); g.rotate(a); g.scale(sx, sy); g.translate(-x, -y); f(); g.restore(); }
+function primePose(g, q) {                          // die Haltung: breiter Stand, Schwertarm hinten, Haupt gesenkt. q: ein Maler je Körperteil (Rüstung und Glut teilen sie)
+  g.save(); g.translate(0, -21.5); g.scale(0.9, 0.9); const J = function(x, y, a, sx, sy, f){ if (f) primeJoint(g, x, y, a, sx, sy, f); };
+  J(0, -92, 0.06, 1.02, 1.17, q.cape); if (q.leg) { primeFlip(g, function(){ J(-18, 12, 0.17, 0.92, 1.29, function(){ q.leg(6, 0, 0.2); }); }); J(-18, 12, 0.07, 0.95, 1.31, function(){ q.leg(2, 0, 0); }); }
+  J(0, 10, 0.03, 1, 1, function(){ if (q.hips) q.hips(); if (q.chest) q.chest(); if (q.arm) { J(-50, -64, 0.13, 0.86, 1.05, function(){ q.arm(24, 0); }); primeFlip(g, function(){ J(-50, -64, 0.2, 0.86, 1.05, function(){ q.arm(34, 0.22); }); }); } if (q.top) q.top(); J(-2, -88, -0.07, 0.74, 0.8, q.head); }); g.restore();
+}
+function primeCape(g) {
+  primeCloth(g, 'M-30,-92 C-50,-66 -56,-10 -66,42 L-80,102 L-68,90 L-63,114 L-52,88 L-46,106 L-38,94 L-33,121 L-22,96 L-14,110 L-6,92 L2,118 L12,95 L20,108 L27,93 L36,120 L45,92 L53,109 L60,86 L70,112 L78,96 C66,34 58,-52 32,-92 Z', [-80, -92, 80, 121], 13, 3, '#4a171b', '#0f0709');
+  for (const s of [[-55, 60, -47, 92], [40, 52, 46, 84], [-12, 74, -8, 96]]) { g.beginPath(); g.moveTo(s[0], s[1]); g.quadraticCurveTo(s[0] + 6, (s[1] + s[3]) / 2, s[2], s[3]); g.lineTo(s[0] + 1, s[3] - 8); g.closePath(); g.globalCompositeOperation = 'destination-out'; g.fill(); g.globalCompositeOperation = 'source-over'; }      // Risse
+}
+function primeArmor(g, r) {
+  const S = primeSteel, leg = function(sd, dy, k) {
+    S(g, 'M-31,12 C-38,28 -34,46 -29,58 L-10,58 C-5,42 -4,26 -4,12 Z', { b: [-36, 10, -2, 62], dark: 0.34 + k, seed: sd }); g.save(); g.translate(0, dy);
+    S(g, 'M-29,66 C-34,82 -30,98 -26,108 L-12,108 C-7,94 -7,80 -10,66 Z', { b: [-34, 62, -4, 112], dark: 0.12 + k, seed: sd + 1 }); primeInk(g, 'M-20,72 C-22,86 -20,98 -19,106', 'rgba(255,248,230,0.35)', 1);
+    S(g, 'M-27,102 L-11,102 L-9,111 L-15,118 L-38,118 L-43,115 L-33,108 Z', { b: [-40, 100, -8, 120], dark: 0.2 + k, seed: sd + 2 }); primeInk(g, 'M-31,109 L-14,107 M-35,113 L-12,112', 'rgba(0,0,0,0.6)', 1);
+    S(g, 'M-34,56 L-28,46 L-19,41 L-9,47 L-6,57 L-11,68 L-19,77 L-28,69 Z', { b: [-34, 42, -4, 78], trim: true, dark: k, seed: sd + 3 }); primeInk(g, 'M-19,46 L-19,72', 'rgba(255,244,214,0.5)', 1); g.restore();
+  };
+  const hips = function() {
+  // Kettenhemd unter allem
+  g.fillStyle = '#151214'; g.fill(new Path2D('M-32,-6 L32,-6 L36,34 L-36,34 Z')); g.save(); g.clip(new Path2D('M-34,-6 L34,-6 L37,34 L-37,34 Z')); for (let j = 0; j < 12; j++) for (let i = -10; i < 11; i++) { g.beginPath(); g.arc(i * 3.6 + (j % 2) * 1.8, -4 + j * 3.3, 1.7, 0.3, 2.9); g.strokeStyle = 'rgba(150,140,124,0.4)'; g.lineWidth = 0.7; g.stroke(); } g.restore();
+  primeCloth(g, 'M-14,8 L14,8 L19,62 L13,84 L8,68 L4,92 L-2,72 L-8,88 L-12,66 L-19,76 L-18,44 Z', [-19, 8, 19, 92], 5, 8, '#54191d', '#160a0b'); primeInk(g, 'M-12,12 L-15,60 M12,12 L15,56', 'rgba(176,132,62,0.75)', 1.5); primeInk(g, 'M0,26 L6,36 L0,50 L-6,36 Z M0,20 L0,60', 'rgba(196,150,76,0.7)', 1.2);
+  const tasset = function(sd, k) { S(g, 'M-41,20 L-11,16 L-13,38 L-27,50 L-42,38 Z', { b: [-42, 14, -8, 50], trim: true, dark: 0.12 + k, seed: sd }); S(g, 'M-38,2 L-7,4 L-9,24 L-40,28 Z', { b: [-40, 0, -6, 30], dark: 0.05 + k, seed: sd + 1 }); primeInk(g, 'M-39,14 L-8,13', 'rgba(0,0,0,0.6)', 1.3); };
+  tasset(11, 0); primeFlip(g, function(){ tasset(14, 0.18); });
+  };
+  const chest = function() {
+  // Bauchreifen, Brustplatte mit Grat
+  S(g, 'M-25,-12 C-26,0 -30,6 -33,12 C-14,19 14,19 33,12 C30,6 26,0 25,-12 Z', { b: [-30, -14, 32, 20], dark: 0.24, seed: 17 }); primeInk(g, 'M-27,-2 C-10,5 10,5 27,-2 M-30,6 C-12,13 12,13 30,6', 'rgba(0,0,0,0.7)', 1.5);
+  S(g, 'M-31,12 C-14,18 14,18 31,12 L32,18 C14,24 -14,24 -32,18 Z', { b: [-32, 10, 32, 24], gold: true, seed: 18 }); S(g, 'M0,9 L9,17 L0,27 L-9,17 Z', { b: [-9, 9, 9, 27], gold: true, trim: true, seed: 19 });
+  S(g, 'M-34,-80 C-18,-88 18,-88 34,-80 C42,-58 37,-36 27,-17 C17,-10 7,-6 0,-3 C-7,-6 -17,-10 -27,-17 C-37,-36 -42,-58 -34,-80 Z', { b: [-36, -84, 34, 4], trim: true, seed: 20 });
+  const sh = g.createLinearGradient(-2, 0, 34, 0); sh.addColorStop(0, 'rgba(6,4,6,0.42)'); sh.addColorStop(1, 'rgba(6,4,6,0.05)'); g.fillStyle = sh; g.fill(new Path2D('M0,-82 C18,-84 28,-82 32,-78 C38,-58 34,-36 25,-18 C15,-12 6,-8 0,-5 Z')); primeInk(g, 'M-0.6,-80 L-0.6,-7', 'rgba(255,250,232,0.32)', 0.9);
+  for (const s of [-1, 1]) primeInk(g, 'M' + 31 * s + ',-46 C' + 20 * s + ',-34 ' + 8 * s + ',-30 0,-26 M' + 29 * s + ',-36 C' + 19 * s + ',-26 ' + 8 * s + ',-21 0,-17', 'rgba(6,4,5,0.6)', 1.2);      // Lagen der Brustplatte
+  };
+  const arm = function(sd, k) {
+    S(g, 'M-55,-64 C-62,-48 -60,-34 -56,-26 L-41,-26 C-38,-38 -38,-52 -40,-64 Z', { b: [-60, -66, -38, -22], dark: 0.3 + k, seed: sd });
+    S(g, 'M-59,-16 C-65,0 -62,14 -57,26 L-43,26 C-38,12 -37,-4 -40,-16 Z', { b: [-62, -18, -38, 28], dark: 0.05 + k, seed: sd + 1 }); primeInk(g, 'M-60,-6 C-54,-3 -46,-3 -39,-6 M-58,18 C-54,21 -46,21 -42,18', 'rgba(176,132,62,0.9)', 2.2);
+    S(g, 'M-75,-31 L-58,-32 L-48,-38 L-37,-29 L-39,-16 L-49,-7 L-59,-14 Z', { b: [-66, -38, -36, -6], trim: true, dark: k, seed: sd + 2 });
+    S(g, 'M-62,24 L-41,24 L-38,31 L-41,37 L-61,37 L-65,31 Z', { b: [-64, 22, -38, 38], dark: 0.05 + k, seed: sd + 3 });
+    [[-61, 36, -66, 47, -61, 56], [-55, 37, -58, 50, -54, 60], [-49, 37, -49, 50, -46, 58], [-43, 36, -40, 45, -41, 53]].forEach(function(f, i){ S(g, 'M' + (f[0] - 2.8) + ',' + f[1] + ' L' + (f[0] + 2.8) + ',' + f[1] + ' L' + (f[2] + 2.4) + ',' + f[3] + ' L' + f[4] + ',' + f[5] + ' L' + (f[2] - 2.4) + ',' + f[3] + ' Z', { b: [f[0] - 4, f[1], f[0] + 4, f[5]], dark: 0.18 + k, seed: sd + 5 + i }); });      // Krallenhandschuh
+  };
+  const top = function() {
+  // Schulterplatten: drei Lagen, oben die Zacken einer geschlagenen Krone
+  const pauldron = function(sd, k, full) {
+    S(g, 'M-72,-62 C-66,-54 -52,-50 -37,-52 L-35,-64 L-74,-72 Z', { b: [-74, -72, -36, -48], dark: 0.22 + k, seed: sd }); S(g, 'M-79,-74 C-70,-62 -52,-57 -34,-60 L-33,-74 L-76,-86 Z', { b: [-78, -86, -34, -56], dark: 0.1 + k, trim: true, seed: sd + 1 });
+    if (full) S(g, 'M-78,-84 L-93,-112 L-73,-97 L-73,-124 L-61,-100 L-53,-114 L-44,-93 Z', { b: [-86, -134, -40, -84], gold: true, dark: k, seed: sd + 2 }); else S(g, 'M-74,-86 L-82,-101 L-68,-94 L-65,-105 L-56,-96 L-50,-98 L-42,-92 Z', { b: [-78, -112, -40, -84], gold: true, dark: k, seed: sd + 2 });
+    S(g, 'M-84,-78 C-82,-96 -64,-106 -34,-95 L-30,-78 C-46,-76 -62,-74 -84,-78 Z', { b: [-80, -104, -34, -70], trim: true, dark: k, seed: sd + 3 }); primeInk(g, 'M-72,-88 C-60,-97 -48,-96 -38,-91', 'rgba(255,248,226,0.45)', 1.4);
+  };
+  pauldron(44, 0, true); if (r < 2) primeFlip(g, function(){ pauldron(50, 0.18, false); });
+  primeCloth(g, 'M-47,-86 C-30,-101 30,-101 47,-86 C46,-74 38,-68 33,-57 L27,-66 L20,-50 L13,-60 L6,-41 L-1,-56 L-8,-45 L-14,-58 L-22,-38 L-27,-60 L-35,-52 C-42,-66 -48,-74 -47,-86 Z', [-47, -100, 47, -38], 9, 21, '#3c1518', '#13090b');
+  };
+  const head = function() {      // Helm: schmal und hoch, Sehspalt, eine zerbrochene Krone aus Dornen
+    const spike = function(k, broken){ S(g, broken ? 'M-19,-117 L-27,-134 L-22,-133 L-21,-138 L-13,-130 Z' : 'M-19,-115 L-31,-157 L-13,-131 Z', { b: [-32, -160, -10, -114], gold: true, dark: 0.1 + k, seed: 61 }); S(g, 'M-14,-128 L-19,-177 L-4,-139 Z', { b: [-20, -176, -4, -126], gold: true, dark: 0.1 + k, seed: 62 }); }; spike(0, false); primeFlip(g, function(){ spike(0.25, true); });
+    S(g, 'M-20,-96 C-12,-84 12,-84 20,-96 L18,-108 L-18,-108 Z', { b: [-22, -106, 20, -84], dark: 0.45, seed: 60 });
+    S(g, 'M-17,-98 C-21,-116 -19,-134 0,-149 C19,-134 21,-116 17,-98 L10,-86 L0,-76 L-10,-86 Z', { b: [-20, -146, 18, -80], seed: 63 }); const hs = g.createLinearGradient(0, 0, 20, 0); hs.addColorStop(0, 'rgba(6,4,6,0.6)'); hs.addColorStop(1, 'rgba(6,4,6,0.2)'); g.fillStyle = hs; g.fill(new Path2D('M0,-148 C19,-134 20,-114 16.5,-98 L10,-87 L0,-77 Z'));
+    S(g, 'M-19,-126 C-10,-125 10,-125 19,-126 L19,-118 C10,-116 -10,-116 -19,-118 Z', { b: [-18, -127, 16, -114], gold: true, dark: 0.15, seed: 64 });
+    g.fillStyle = '#030203'; g.fill(new Path2D('M-17,-114 L-1.6,-111 L-1.6,-106 L-16.4,-109.6 Z M17,-114 L1.6,-111 L1.6,-106 L16.4,-109.6 Z M-1.1,-104 L1.1,-104 L0.8,-84 L-0.8,-84 Z')); for (let i = 0; i < 5; i++) primeInk(g, 'M' + (-12 + i * 0.7) + ',' + (-102 + i * 3.4) + ' l3.6,0.9 M' + (12 - i * 0.7) + ',' + (-102 + i * 3.4) + ' l-3.6,0.9', '#050304', 1.2);      // Sehspalt und Luftlöcher
+    S(g, 'M-2.2,-118 L-3,-148 L0,-190 L3,-148 L2.2,-118 Z', { b: [-4, -188, 4, -116], gold: true, dark: 0.1, seed: 66 });
+  };
+  primePose(g, { leg: leg, hips: hips, chest: chest, arm: arm, top: top, head: head });
+  // ein Licht für alles: unten und rechts versinkt er im Dunkeln
+  g.globalCompositeOperation = 'source-atop'; const a = g.createLinearGradient(0, -120, 0, 125), b = g.createLinearGradient(-60, 0, 80, 0); a.addColorStop(0, 'rgba(10,7,10,0)'); a.addColorStop(0.55, 'rgba(10,7,10,0.16)'); a.addColorStop(1, 'rgba(10,7,10,0.62)'); b.addColorStop(0, 'rgba(255,214,150,0.09)'); b.addColorStop(0.4, 'rgba(10,7,12,0)'); b.addColorStop(1, 'rgba(10,7,12,0.42)'); for (const q of [a, b]) { g.fillStyle = q; g.fillRect(-100, -175, 200, 300); } g.globalCompositeOperation = 'source-over';
+}
+function primeGlow(g, cr) {                         // Glut hinter dem Visier und in den Brüchen: je Runde mehr
+  const crack = function(x, y, a, n, sd) { for (let i = 0; i < n; i++) { const l = 2.5 + 4.5 * bhash(sd + i * 1.9), k = 1 - i / n; a += (bhash(sd * 2.1 + i * 3.7) - 0.5) * 1.5; const X = x + Math.cos(a) * l, Y = y + Math.sin(a) * l; for (const q of [[5 * k + 1.5, 'rgba(255,80,14,0.16)'], [1.5 * k + 0.35, 'rgba(255,150,62,0.95)'], [0.55 * k, 'rgba(255,236,190,0.95)']]) { g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.strokeStyle = q[1]; g.lineWidth = q[0]; g.stroke(); } if (n > 5 && i % 3 === 1) crack(X, Y, a + (i % 2 ? 0.9 : -0.9), 3, sd + i * 5.3); x = X; y = Y; a += (1.57 - a) * 0.12; } };
+  primePose(g, { head: function(){ for (const q of [[7, 'rgba(255,96,20,0.22)'], [3, 'rgba(255,130,40,0.5)'], [1.1, 'rgba(255,222,160,1)']]) primeInk(g, 'M-12.5,-111 L-5.5,-109.4 M12.5,-111 L5.5,-109.4', q[1], q[0]); if (cr > 1) crack(9, -140, 1.9, 5, 5); },
+    chest: function(){ if (cr > 0) crack(-22, -56, 0.9, 11, 11); if (cr > 1) { crack(25, -60, 2.2, 10, 23); crack(4, -20, 0.4, 5, 31); } }, arm: function(sd){ if (cr > (sd === 24 ? 0 : 1)) crack(-52, -12, 1.5, 6, sd); }, leg: function(sd){ if (cr > (sd === 2 ? 0 : 1)) crack(-22, 48, 1.4, 8, sd + 40); } });
+}
+// Das gemalte Bild (web/lord/prime_*.webp, gebaut von lite/tools/prime_paint/paint.js): geladen ab Phase 4 des Lords. Fehlt es (heruntergeladene Kopie), bleibt der Ritter oben.
+const PRIME_ART = { v: '1', at: { body0: [250, 372, 130, 246], body1: [250, 372, 130, 246], body2: [250, 372, 130, 246], fire0: [250, 372, 130, 246], fire1: [250, 372, 130, 246], fire2: [250, 372, 130, 246], sword: [80, 200, 40, 42], hand: [40, 60, -48, 92], blade: [30, 100, 15, 24] }, grip: [0.68, -0.568] };
+let primeArt = null, primeArtAsk = false;
+function primeArtLoad() {
+  if (primeArtAsk) return; primeArtAsk = true; const got = {}, names = Object.keys(PRIME_ART.at); let left = names.length;
+  names.forEach(function(n){ const i = new Image(), q = PRIME_ART.at[n]; i.onload = function(){ const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); got[n] = primeMips(c, q[0], q[1], q[2], q[3]); if (!--left) primeArt = got; }; i.onerror = function(){ console.warn('Prime-Bild fehlt: ' + n); }; i.src = 'lord/prime_' + n + '.webp?' + PRIME_ART.v; });
+}
+function primePainted(P, t, face) {                 // Füsse bei 1.18, Krone bei -1.95, Strahlen der Sonne bis -2.4
+  const A = primeArt, cr = Math.min(2, P.r + (P.flash > 0 ? 1 : 0)), fire = 0.8 + 0.2 * Math.sin(t * 3.1), still = prefersReducedMotion, breath = still ? 0 : Math.sin(t * 1.5) * 0.007, G = PRIME_ART.grip;
+  bkHalo(ctx, 0, -1.5, 1.15 + 0.2 * cr, '255,184,100', 0.42 + 0.13 * cr); ctx.save(); ctx.scale(face, 1);
+  for (let i = 0; i < 9; i++) { if (P.r === 2 && i % 3 === 1) continue; const a = (i - 4) * 0.37, k = 1.26 + (still ? 0 : 0.035 * Math.sin(t * 0.9 + i * 1.7)); ctx.save(); ctx.translate(Math.sin(a) * k, -1.02 - Math.cos(a) * k); ctx.rotate(a + 3.1416); ctx.scale(0.5, 0.5); primePut(A.blade); ctx.restore(); }      // die schwebenden Klingen
+  ctx.save(); ctx.translate(0, 1.18); ctx.scale(1, 1 + breath); ctx.translate(0, -1.18); primePut(A['body' + P.r]);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= fire; primePut(A['fire' + cr]); ctx.restore();
+  ctx.save(); ctx.translate(G[0], G[1] + 0.13); ctx.translate(0, -0.13); ctx.rotate(-2.9 * Math.sin(Math.min(1, P.sw) * 3.1416)); ctx.translate(0, 0.13); ctx.scale(0.98, 1.06); primePut(A.sword); ctx.restore();      // aufgestützt; der Hieb schwingt um die Faust
+  primePut(A.hand); ctx.restore(); ctx.restore();
+}
+function primeFigure(P, t, face) {
+  if (primeArt) { primePainted(P, t, face); return; }                  // Einheiten: Füsse bei 1.18, Helmspitze bei -1.65. Platzhalter bis zum 3D (P3)
+  const cr = Math.min(2, P.r + (P.flash > 0 ? 1 : 0)), fire = 0.78 + 0.22 * Math.sin(t * 3.1), breath = prefersReducedMotion ? 0 : Math.sin(t * 1.5) * 0.008;
+  const armor = function(r){ const k = r < 2 ? 0 : 2; return primePic('armor' + k, 200, 300, 100, 175, function(g){ primeArmor(g, k); }); };
+  const glow = function(r){ return primePic('glow' + r, 200, 300, 100, 175, function(g){ primeGlow(g, r); g.globalCompositeOperation = 'destination-in'; g.drawImage(armor(r).c, -100, -175, 200, 300); }); };
+  if (!primePics.glow2) { if (primePics.armor2) glow(primePics.glow1 ? 2 : 1); else if (primePics.glow0) armor(2); }      // die späteren Runden schon im Auftritt malen, ein Bild je Frame
+  bkHalo(ctx, 0, -0.8, 1.3 + 0.25 * cr, '255,190,104', 0.34 + 0.13 * cr); ctx.save(); ctx.scale(face, 1);
+  const blade = primePic('blade', 90, 20, 4, 10, function(g){ primeSteel(g, 'M0,-3 L66,-2.6 L84,0 L66,2.6 L0,3 Z', { b: [0, -4, 30, 6], seed: 70 }); primeSteel(g, 'M8,-8 L13,-8 L13,8 L8,8 Z', { b: [8, -8, 13, 8], gold: true, seed: 71 }); });
+  for (let i = 0; i < 7; i++) { if (P.r === 2 && i % 3 === 1) continue; const a = -1.5708 + (i - 3) * 0.36, k = 0.92 + 0.04 * Math.sin(t * 0.9 + i * 1.7), s = i % 2 ? 0.62 : 0.8; ctx.save(); ctx.translate(Math.cos(a) * k, -0.72 + Math.sin(a) * k); ctx.rotate(a); ctx.scale(s, s); primePut(blade); ctx.restore(); }      // die schwebenden Klingen
+  ctx.save(); ctx.translate(0, -0.9); ctx.transform(1, 0, 0.05 * Math.sin(t * 1.1), 1 + 0.012 * Math.sin(t * 1.7), 0, 0); ctx.translate(0, 0.9); primePut(primePic('cape', 180, 230, 90, 100, function(g){ primePose(g, { cape: function(){ primeCape(g); } }); })); ctx.restore();
+  const sword = primePic('sword', 60, 240, 30, 190, function(g){
+    primeCloth(g, 'M-3.4,-2 L3.4,-2 L3,34 L-3,34 Z', [-4, -2, 4, 34], 3, 2, '#4a2c1c', '#1a0e09'); for (let i = 0; i < 6; i++) primeInk(g, 'M-3.4,' + (4 + i * 5) + ' L3.4,' + (1 + i * 5), 'rgba(180,136,74,0.6)', 1); primeSteel(g, 'M0,32 L6,38 L0,46 L-6,38 Z', { b: [-6, 32, 6, 46], gold: true, seed: 81 });
+    primeSteel(g, 'M-7.5,-8 L-8.5,-120 L-6,-152 L0,-178 L6,-152 L8.5,-120 L7.5,-8 Z', { b: [-12, -178, 14, -4], seed: 82 }); g.fillStyle = 'rgba(8,6,8,0.4)'; g.fill(new Path2D('M0,-172 L6,-150 L8.2,-120 L7.2,-8 L0,-8 Z')); primeInk(g, 'M0,-12 L0,-138', 'rgba(8,6,8,0.75)', 3); primeInk(g, 'M-1.4,-12 L-1.4,-136', 'rgba(255,246,222,0.35)', 0.8); primeInk(g, 'M-7.8,-20 L-8.4,-118 L-5.8,-151 L0,-176', 'rgba(255,252,240,0.8)', 0.9);
+    primeSteel(g, 'M-27,-13 L-20,-9 L-8,-12 L8,-12 L20,-9 L27,-13 L23,-1 L8,1 L-8,1 L-23,-1 Z', { b: [-26, -14, 24, 2], gold: true, trim: true, seed: 83 });
+  });
+  ctx.save(); ctx.translate(0.65, 0.25); ctx.rotate(2.2 - 2.4 * Math.sin(Math.min(1, P.sw) * 3.1416)); ctx.translate(0, -0.15); primePut(sword); ctx.restore();      // geschleift, die Spitze am Boden
+  ctx.translate(0, breath); primePut(armor(P.r));
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= fire; primePut(glow(cr));
+  ctx.restore();
 }
 function primeDraw() {
   const L = Lord, P = L.pr; if (P.gone || (P.won && L.t > 0.25)) return; const x = L.x - camera.x + W / 2, y = L.y - camera.y + H / 2;
-  ctx.save(); ctx.fillStyle = 'rgba(20,18,20,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 40, 46, 13, 0, 0, 6.2832); ctx.fill(); ctx.translate(x + (L.hurt > 0 ? Math.sin(L.at * 90) * 1.5 : 0), y - 14 + 1.5 * Math.sin(P.step / 46 * 3.1416)); ctx.scale(56, 56); ctx.lineJoin = 'round'; primeFigure(P, L.at, player.x < L.x ? -1 : 1); ctx.restore();
+  ctx.save(); ctx.fillStyle = 'rgba(20,18,20,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 74, 70, 15, 0, 0, 6.2832); ctx.fill(); ctx.translate(x + (L.hurt > 0 ? Math.sin(L.at * 90) * 1.5 : 0), y - 14 + 1.5 * Math.sin(P.step / 46 * 3.1416)); ctx.scale(76, 76); ctx.lineJoin = 'round'; primeFigure(P, L.at, player.x < L.x ? -1 : 1); ctx.restore();
 }
 function primeAbove() {                             // über dem Blobi: die weggeworfenen Lords, das Weiss am Anfang
   const L = Lord, P = L.pr, ox = camera.x - W / 2, oy = camera.y - H / 2;
@@ -28256,7 +28371,7 @@ function lordHud() {
 }
 function lordPicture(cv, lit) {                                        // Bild auf der Karte: der Lord, davor ganz klein dein Blobi
   if (!cv) return; const w = 440, h = 250; cv.width = w * 2; cv.height = h * 2;
-  if (Lord.pr) { const real = ctx; try { ctx = cv.getContext('2d'); ctx.fillStyle = '#77736f'; ctx.fillRect(0, 0, w * 2, h * 2); bkHalo(ctx, w, h * 0.8, h * 1.1, '225,214,196', 0.6); ctx.save(); ctx.translate(w, h * 1.12); ctx.scale(155, 155); ctx.lineJoin = 'round'; if (Lord.pr.won) primeCrown(0, 0.1, 0.5, 0.2, false); else primeFigure(Lord.pr, 1.3, 1); ctx.restore(); drawPlayerSprite(w * 0.5, h * 1.72, 27, { wobble: 0, angle: 0, glow: 26 }); } finally { ctx = real; } return; }      // Platzhalter bis P6
+  if (Lord.pr) { const real = ctx; try { ctx = cv.getContext('2d'); ctx.fillStyle = '#77736f'; ctx.fillRect(0, 0, w * 2, h * 2); bkHalo(ctx, w, h * 0.8, h * 1.1, '225,214,196', 0.6); ctx.save(); ctx.translate(w, h * 1.64); ctx.scale(h * 0.66, h * 0.66); ctx.lineJoin = 'round'; if (Lord.pr.won) primeCrown(0, -0.9, 0.5, 0.2, false); else primeFigure(Lord.pr, 1.3, 1); ctx.restore(); drawPlayerSprite(w * 0.5, h * 1.72, 27, { wobble: 0, angle: 0, glow: 26 }); } finally { ctx = real; } return; }      // Platzhalter bis P6
   const g = cv.getContext('2d'), keep = [ctx, Lord.at, Lord.lid, Lord.oneEye, Lord.md, Lord.sq, Lord.sag, Lord.look, Lord.fl, Lord.hp, Lord.sub, Lord.vis, Lord.lit]; let q = g.createRadialGradient(w, h * 0.7, 20, w, h, w * 1.1); q.addColorStop(0, '#1b6078'); q.addColorStop(0.5, '#08263a'); q.addColorStop(1, '#01050c'); g.fillStyle = q; g.fillRect(0, 0, w * 2, h * 2);
   try {
     ctx = g; Lord.at = 1.3; Lord.lid = 0.24; Lord.oneEye = false; Lord.md = 0.8; Lord.sq = Lord.sag = Lord.sub = 0; Lord.fl = 1; Lord.look = { x: 0, y: 0.9 }; Lord.hp = Lord.maxHp; Lord.hurt = 0; Lord.flash = 0; Lord.vis = 1; Lord.lit = lit === undefined ? 1 : lit;
